@@ -114,6 +114,18 @@ local function set_workspace_slide(enabled)
     end
 end
 
+-- Reveal an occupied destination before inserting a tiled window. This lets
+-- the normal windowsMove geometry animation run on a visible layout, instead
+-- of masking it with a workspace slide. Do not float or resize windows manually.
+local function has_visible_tile(id)
+    for _, candidate in ipairs(hl.get_workspace_windows(id)) do
+        if not candidate.floating and not candidate.hidden and not candidate.pinned then
+            return true
+        end
+    end
+    return false
+end
+
 local function move_and_follow_workspace(id)
     return function()
         local window = hl.get_active_window()
@@ -124,7 +136,12 @@ local function move_and_follow_workspace(id)
             and source.id ~= id and source.windows == 1 and not source.special
             and not window.pinned and (not target or (target.is_empty and not target.visible
                 and target.monitor and source.monitor and target.monitor.id == source.monitor.id))
-        if instant then
+        local insert = source and window.workspace and source.id == window.workspace.id
+            and source.id ~= id and not source.special and not window.pinned
+            and not window.floating and target and not target.special and not target.visible
+            and not target.is_empty and target.monitor and source.monitor
+            and target.monitor.id == source.monitor.id and has_visible_tile(id)
+        if instant or insert then
             workspace_animation_generation = workspace_animation_generation + 1
             local generation = workspace_animation_generation
             set_workspace_slide(false)
@@ -133,6 +150,13 @@ local function move_and_follow_workspace(id)
                     set_workspace_slide(true)
                 end
             end, { timeout = 100, type = "oneshot" })
+        end
+        if insert then
+            -- Capture the original window before focus changes. The destination
+            -- is now visible when the compositor recalculates the tiled layout.
+            hl.dispatch(hl.dsp.focus({ workspace = id }))
+            hl.dispatch(hl.dsp.window.move({ window = window, workspace = id, follow = true }))
+            return
         end
         hl.dispatch(hl.dsp.window.move({ workspace = id, follow = true }))
     end
