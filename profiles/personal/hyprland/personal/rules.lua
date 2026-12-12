@@ -1,5 +1,11 @@
 -- See https://wiki.hypr.land/configuring/core/rules/
 
+-- Keep the first five global workspaces available even when empty.
+-- Do not bind them to physical monitors; the profile is portable.
+for id = 1, 5 do
+    hl.workspace_rule({ workspace = tostring(id), persistent = true })
+end
+
 -- Example window rules that are useful
 
 local suppressMaximizeRule = hl.window_rule({
