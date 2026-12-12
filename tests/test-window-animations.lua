@@ -45,7 +45,7 @@ setup(1, 0, false); window = nil; binding(); assert(#calls == 0)
 setup(1, 0, false); monitor = nil; binding(); assert(#calls == 0)
 setup(0, 0, false); binding(); assert(#calls == 0)
 assert(load(read(arg[2])))()
-assert(leaves.windowsMove.enabled and leaves.windowsMove.speed == 3.0)
+assert(leaves.windowsMove.enabled and leaves.windowsMove.speed == 4.0)
 for _, leaf in ipairs({"specialWorkspace", "specialWorkspaceIn", "specialWorkspaceOut"}) do
     assert(leaves[leaf].enabled and leaves[leaf].style == "slidefadevert -50%")
 end

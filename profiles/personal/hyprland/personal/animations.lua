@@ -29,7 +29,7 @@ hl.animation({ leaf = "zoomFactor",    enabled = true,  speed = 7,    bezier = "
 
 -- Phase 3.6: smooth window geometry and a top-origin scratchpad transition.
 -- Keep special-workspace animations independent of normal workspace slides.
-hl.animation({ leaf = "windowsMove",         enabled = true, speed = 3.0, bezier = "easeOutQuint" })
+hl.animation({ leaf = "windowsMove",         enabled = true, speed = 4.0, bezier = "easeOutQuint" })
 hl.animation({ leaf = "specialWorkspace",    enabled = true, speed = 3.5, bezier = "easeOutQuint", style = "slidefadevert -50%" })
 hl.animation({ leaf = "specialWorkspaceIn",  enabled = true, speed = 3.5, bezier = "easeOutQuint", style = "slidefadevert -50%" })
 hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 2.8, bezier = "easeInOutCubic", style = "slidefadevert -50%" })
