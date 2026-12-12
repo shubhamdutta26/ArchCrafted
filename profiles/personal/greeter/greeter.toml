@@ -45,3 +45,4 @@ date_font_size = 18
 
 [output]
 use_synced_settings = false
+scale = 1.0

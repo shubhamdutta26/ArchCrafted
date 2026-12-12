@@ -29,7 +29,7 @@ class GreeterTests(unittest.TestCase):
         self.assertEqual(len(data['appearance']['palette']), 16)
         self.assertEqual(data['appearance']['wallpaper']['path'], str(g.WALL_DIR / 'default.png'))
         self.assertEqual(data['cursor'], {'theme': g.cursor.THEME, 'size': 24, 'path': str(g.CURSOR_DIR.parent)})
-        self.assertEqual(data['output'], {'use_synced_settings': False})
+        self.assertEqual(data['output'], {'use_synced_settings': False, 'scale': 1.0})
 
     def test_seed_split_and_first_login(self):
         static, seed = g.split_seed(self.desired)
@@ -43,7 +43,7 @@ class GreeterTests(unittest.TestCase):
             self.assertEqual(initial['appearance'][key], tomllib.loads(self.desired)['appearance'][key])
         self.assertEqual(config['cursor'], tomllib.loads(self.desired)['cursor'])
         self.assertEqual(config['clock'], tomllib.loads(self.desired)['clock'])
-        self.assertEqual(config['output'], {'use_synced_settings': False})
+        self.assertEqual(config['output'], {'use_synced_settings': False, 'scale': 1.0})
         target = self.root / 'sync.toml'
         self.assertEqual(g.sync_seed(target, seed), seed)
         target.write_text('[session]\nlast = "local"\n')
