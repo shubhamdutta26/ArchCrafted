@@ -465,16 +465,25 @@ command for the installing login user only. No general sudo permission or login
 bypass is granted. Vanilla retains Noctalia's default disabled auto-sync.
 To revoke the grant: `sudo noctalia-greeter passwordless-sync disable "$USER"`.
 Disable Auto-Sync in Noctalia settings if you do not want prompted synchronization.
-No username, monitor connector, display scale or mutable `sync.toml` is tracked.
+No username, monitor connector or mutable `sync.toml` is tracked; the greeter uses a default scale of 1.0.
+
+The custom greeter uses `[appearance.scheme_wallpapers]` in the tracked
+`greeter/greeter.toml`. Paths are under `/usr/local/share/arch-desktop/greeter/`
+and their relative paths must match files under the repository `wallpapers/`
+folder. The provisioner copies and validates the mapped PNG/JPEG images.
+To add a theme, add its image and an entry in this table; Synced and unmapped
+schemes use the ordinary wallpaper. Theme selection is local to the greeter,
+not a request to change the desktop. Set `corner_radius_scale` explicitly
+in the greeter config if rounded corners are desired.
 
 Six portable wallpaper favorites are provided: Nord, Gruvbox and Catppuccin
-Dark presets matching the repository folders. Select favorites from the wallpaper
+light/dark presets matching the repository folders. Select favorites from the wallpaper
 picker to restore wallpaper and palette together; choosing a palette alone does
 not change the wallpaper. Existing local favorites and GUI overrides are retained
 on profile reapplication. Capture preserves the tracked favorites, not local paths.
 The existing user-level font/cursor setup is unchanged (archives are retrieved
 again for the user installation). Do not run the full installer on a working
-system. The already-customized greeter is left untouched by this phase.
+system. The full personal installer builds the reviewed custom greeter; profile reapplication alone does not replace the system greeter.
 Validate on a clean Arch VM before release; test login, logout, cursor and
 font appearance, wallpaper, and monitor handling. If login fails, use a TTY
 and inspect `journalctl -b -u greetd`.

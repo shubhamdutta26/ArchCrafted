@@ -27,13 +27,16 @@ workflow_steps() {
     desktop_install
     if [[ ${1:-vanilla} == personal ]]; then
         sudo -n pacman -Syu --needed --noconfirm noto-fonts noto-fonts-emoji noto-fonts-cjk qt5ct qt6ct adw-gtk-theme gtk4 gsettings-desktop-schemas
-        sudo -n /usr/bin/python3 -B "$ROOT/scripts/install-personal-greeter.py"
-        # Official constrained appearance-sync authorization for this login user only.
-        sudo -n /usr/bin/noctalia-greeter passwordless-sync enable "$(id -un)"
     fi
     apps_install defer-lazyvim
     integration_install
     security_install
+    if [[ ${1:-vanilla} == personal ]]; then
+        greeter_install_custom install
+        sudo -n /usr/bin/python3 -B "$ROOT/scripts/install-personal-greeter.py"
+        # Official constrained appearance-sync authorization for this login user only.
+        sudo -n /usr/bin/noctalia-greeter passwordless-sync enable "$(id -un)"
+    fi
 }
 workflow_user_setup() {
     local profile=$1
@@ -108,6 +111,9 @@ workflow_update() (
     trap 'exit 130' INT
     trap 'exit 143' TERM
     sudo -n pacman -Syu --noconfirm 2>&1 | tee -a "$LOG_FILE"
+    if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
+        greeter_install_custom update 2>&1 | tee -a "$LOG_FILE"
+    fi
     pin=$(read_reviewed_commit "$ROOT/sources/brave-bin.commit") || die 'Official updates applied; Brave pin missing. Review and update separately.'
     brave_pin_current "$pin" || die 'Official updates applied; Brave pin is stale or unavailable. Review and publish a new pin promptly.'
     work=$(mktemp -d)

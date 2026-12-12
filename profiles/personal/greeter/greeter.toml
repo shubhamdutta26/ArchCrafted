@@ -7,6 +7,11 @@ corner_radius_scale = 0.0
 hide_logo = true
 power_buttons_position = "bottom-right"
 
+[appearance.scheme_wallpapers]
+Nord = "/usr/local/share/arch-desktop/greeter/nord/astronaut.png"
+Gruvbox = "/usr/local/share/arch-desktop/greeter/gruvbox/gruvbox_astro.jpg"
+Catppuccin = "/usr/local/share/arch-desktop/greeter/catpuccin/space.png"
+
 # Initial Nord Dark colors; deployed to sync.toml, not greeter.toml.
 [appearance.palette]
 primary = "#8fbcbb"

@@ -99,6 +99,30 @@ def validate_wallpaper(path):
             raise ValueError('Default wallpaper must be PNG.')
 
 
+def scheme_wallpaper_sources(template, source):
+    """Map static theme paths to tracked images; reject traversal and symlinks."""
+    mapping = tomllib.loads(template)['appearance']['scheme_wallpapers']
+    if not mapping:
+        raise ValueError('No scheme wallpapers configured.')
+    result = {}
+    for scheme, target in mapping.items():
+        if scheme == 'Synced' or not isinstance(target, str):
+            raise ValueError(f'Invalid scheme mapping: {scheme}')
+        relative = Path(target).relative_to(WALL_DIR)
+        if not relative.parts or '..' in relative.parts or relative == Path('default.png'):
+            raise ValueError(f'Unsafe scheme wallpaper: {target}')
+        image = checked_path(source / relative)
+        if not image.is_file() or image.stat().st_size == 0:
+            raise ValueError(f'Missing scheme wallpaper: {image}')
+        with image.open('rb') as stream:
+            magic = stream.read(8)
+        if not ((image.suffix.lower() == '.png' and magic == b'\x89PNG\r\n\x1a\n') or
+                (image.suffix.lower() in ('.jpg', '.jpeg') and magic.startswith(b'\xff\xd8\xff'))):
+            raise ValueError(f'Unsupported or invalid wallpaper: {image}')
+        result[relative] = image
+    return result
+
+
 def download(url, path):
     subprocess.run(['curl', '--fail', '--location', '--proto', '=https', '--proto-redir', '=https',
                     '--retry', '2', '--connect-timeout', '15', '--max-time', '180',
@@ -185,6 +209,7 @@ def main():
             check_system_path(destination)
         wallpaper = ROOT / 'wallpapers/nord/astronaut.png'
         validate_wallpaper(wallpaper)
+        scheme_images = scheme_wallpaper_sources(template, ROOT / "wallpapers")
         with tempfile.TemporaryDirectory(prefix='arch-desktop-greeter-') as tmp:
             work = Path(tmp)
             f, c, w = (work / item for item in ('fonts', 'cursor', 'wallpaper'))
@@ -195,6 +220,10 @@ def main():
             download(cursor.URL, work / 'cursor.tar.xz')
             cursor.extract(work / 'cursor.tar.xz', c)
             shutil.copyfile(wallpaper, w / 'default.png')
+            for relative, image in scheme_images.items():
+                target = w / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(image, target)
             trees = ((f, FONT_DIR), (c, CURSOR_DIR), (w, WALL_DIR))
             for stage, destination in trees:
                 check_tree(stage, destination)
@@ -205,7 +234,8 @@ def main():
                                           '-f', '%{family}', fonts.FAMILY], text=True)
         if fonts.FAMILY not in family.split(','):
             raise ValueError(f'Greeter font unavailable: {family}')
-        for asset in (CURSOR_DIR / 'cursors/left_ptr', WALL_DIR / 'default.png'):
+        for asset in (CURSOR_DIR / 'cursors/left_ptr', WALL_DIR / 'default.png',
+                      *(WALL_DIR / relative for relative in scheme_images)):
             subprocess.run(['runuser', '-u', 'greeter', '--', 'test', '-r', str(asset)], check=True)
         # Config last: do not reference missing or inaccessible assets on failure.
         initial = sync_seed(SYNC, seed)

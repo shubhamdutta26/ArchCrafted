@@ -325,9 +325,10 @@ pass 'combined workflow order and deferred plugin bootstrap'
     integration_install() { printf 'integration\n'; }
     security_install() { printf 'security\n'; }
     sudo() { printf '%s\n' "$*"; }
+    greeter_install_custom() { printf 'custom-greeter:%s\n' "$1"; }
     workflow_steps personal
 ) > "$TMP/personal-stages"
-printf 'desktop\n-n pacman -Syu --needed --noconfirm noto-fonts noto-fonts-emoji noto-fonts-cjk qt5ct qt6ct adw-gtk-theme gtk4 gsettings-desktop-schemas\n-n /usr/bin/python3 -B %s/scripts/install-personal-greeter.py\n-n /usr/bin/noctalia-greeter passwordless-sync enable %s\napps:defer-lazyvim\nintegration\nsecurity\n' "$ROOT" "$(id -un)" > "$TMP/expected-personal-stages"
+printf 'desktop\n-n pacman -Syu --needed --noconfirm noto-fonts noto-fonts-emoji noto-fonts-cjk qt5ct qt6ct adw-gtk-theme gtk4 gsettings-desktop-schemas\napps:defer-lazyvim\nintegration\nsecurity\ncustom-greeter:install\n-n /usr/bin/python3 -B %s/scripts/install-personal-greeter.py\n-n /usr/bin/noctalia-greeter passwordless-sync enable %s\n' "$ROOT" "$(id -un)" > "$TMP/expected-personal-stages"
 cmp -s "$TMP/personal-stages" "$TMP/expected-personal-stages"
 pass 'official fallback fonts and Qt configuration tools are personal-only'
 (
@@ -351,6 +352,28 @@ python3 tests/test-personal-cursor.py
 pass 'pinned cursor archive extraction and existing theme guards'
 python3 tests/test-personal-greeter.py
 pass 'personal greeter assets and declarative configuration guards'
+# shellcheck source=modules/greeter.sh
+source "$ROOT/modules/greeter.sh"
+bash -n packages/custom/noctalia-greeter/PKGBUILD
+(
+    cd packages/custom/noctalia-greeter
+    # Inspect recipe metadata without executing any packaging code.
+    grep -Fxq "pkgver=${GREETER_CUSTOM_VERSION%-*}" PKGBUILD
+    grep -Fxq "pkgrel=${GREETER_CUSTOM_VERSION##*-}" PKGBUILD
+    mapfile -t sums < <(sed -nE "s/^[[:space:]]*'([a-f0-9]{64})'$/\\1/p" PKGBUILD)
+    [[ ${#sums[@]} == 3 ]]
+    printf '%s  %s\n' "${sums[1]}" noctalia-greeter-square-corners.patch "${sums[2]}" noctalia-greeter-theme-wallpapers.patch | sha256sum -c -
+)
+greeter_version_supported 1.7.2-2
+expect_failure greeter_version_supported 1.7.3-1
+(
+    LOG_FILE=''
+    greeter_repository_version() { printf '1.7.3-1\n'; }
+    sudo() { fail 'unexpected privileged call for unreviewed greeter'; }
+    greeter_install_custom update
+    expect_failure greeter_install_custom install
+)
+pass 'custom greeter recipe integrity and upgrade version guard'
 # Exercise the same pipefail/errexit conditions as the full installer. Never run actual scripts.
 # shellcheck disable=SC2016
 expect_failure bash -c 'set -Eeuo pipefail; ROOT=$PWD; source modules/common.sh; source modules/workflow.sh; python3() { return 0; }; bash() { if [[ $1 == */apply-desktop.sh ]]; then return 19; fi; }; workflow_user_setup personal | cat; echo SHOULD_NOT_REACH'

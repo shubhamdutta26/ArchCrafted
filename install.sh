@@ -34,6 +34,8 @@ source "$ROOT/modules/integration.sh"
 
 # shellcheck source=modules/security.sh
 source "$ROOT/modules/security.sh"
+# shellcheck source=modules/greeter.sh
+source "$ROOT/modules/greeter.sh"
 # shellcheck source=modules/workflow.sh
 source "$ROOT/modules/workflow.sh"
 
@@ -49,7 +51,7 @@ Usage: bash install.sh [--check | --plan | --install | --update | --install-desk
   --install-apps     Install applications after the desktop, before reboot (reviewed pins required).
   --install-integration  Configure hardware and services after applications, before reboot.
   --install-security  Configure security after hardware and services, before reboot.
-  --update   Full Arch upgrade and current reviewed Brave recipe; installed systems only.
+  --update   Full Arch upgrade and reviewed custom packages; installed systems only.
   --help     Show this help.
   --version  Show installer version.
   --install  Run all components on a fresh Arch system from a local TTY.
@@ -79,7 +81,7 @@ main() {
                 printf 'Personal fonts: noto-fonts, noto-fonts-emoji, noto-fonts-cjk; pinned Maple Mono NF.\n'
                 printf 'Personal toolkit font settings: qt5ct, qt6ct; GTK 3/4.\n'
                 printf 'Personal cursor: pinned Bibata Modern Classic v2.0.7 archive.\n'
-                printf 'Personal greeter: pinned system assets, initial Nord appearance, automatic sync (scoped Polkit permission for installing user).\n'
+                printf 'Personal greeter: reviewed patched package, square corners, theme wallpapers, initial Nord appearance, 100%% scale, scoped native appearance sync.\n'
                 printf 'Personal GTK theming: adw-gtk-theme, gtk4, gsettings-desktop-schemas.\n'
                 printf 'Restore and validate the tracked desktop profile before first login; save private backups.\n'
             fi

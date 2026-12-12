@@ -13,3 +13,9 @@
 # Python runtime artifacts
 __pycache__/
 *.py[cod]
+
+# Local custom package build artifacts (source recipes and patches are tracked).
+/packages/custom/noctalia-greeter/src/
+/packages/custom/noctalia-greeter/pkg/
+/packages/custom/noctalia-greeter/noctalia-greeter/
+/packages/custom/noctalia-greeter/*.pkg.tar.*

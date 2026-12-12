@@ -164,25 +164,25 @@ palette_source = "builtin"
 builtin_palette = "Nord"
 
 [[wallpaper.favorite]]
-path = "~/Pictures/Wallpapers/gruvbox/gruvbox_astro.png"
+path = "~/Pictures/Wallpapers/gruvbox/gruvbox_astro.jpg"
 theme_mode = "dark"
 palette_source = "builtin"
 builtin_palette = "Gruvbox"
 
 [[wallpaper.favorite]]
-path = "~/Pictures/Wallpapers/gruvbox/canopy.png"
+path = "~/Pictures/Wallpapers/gruvbox/canopy.jpg"
 theme_mode = "light"
 palette_source = "builtin"
 builtin_palette = "Gruvbox"
 
 [[wallpaper.favorite]]
-path = "~/Pictures/Wallpapers/catpuccin/catpuccin_landscape.png"
+path = "~/Pictures/Wallpapers/catpuccin/space.png"
 theme_mode = "dark"
 palette_source = "builtin"
 builtin_palette = "Catppuccin"
 
 [[wallpaper.favorite]]
-path = "~/Pictures/Wallpapers/catpuccin/waves.jpg"
+path = "~/Pictures/Wallpapers/catpuccin/waves.png"
 theme_mode = "light"
 palette_source = "builtin"
 builtin_palette = "Catppuccin"

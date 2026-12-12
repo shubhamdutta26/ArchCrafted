@@ -1,0 +1,73 @@
+diff --git a/docs/user/configuration.md b/docs/user/configuration.md
+index c1bca11..1c048da 100644
+--- a/docs/user/configuration.md
++++ b/docs/user/configuration.md
+@@ -64,7 +64,7 @@ Set these keys in `greeter.toml`. A command-line `--session` or `--user` value t
+ | `[appearance].power_buttons_position` | Power controls: `bottom-right` (default), `bottom-left`, `top-left`, `top-right`, or `hidden` |
+ | `[appearance].scheme_selector_position` | Scheme picker: `top-right` (default), `top-left`, `bottom-left`, `bottom-right`, or `hidden` |
+ | `[appearance].theme_mode` | Theme mode for the Synced appearance, such as `dark` |
+-| `[appearance].corner_radius_scale` | Corner-radius scale for the Synced appearance |
++| `[appearance].corner_radius_scale` | Corner-radius scale for all color schemes; greeter.toml overrides sync.toml, defaults to `0.0` if neither sets it |
+ | `[appearance].font_family` | Fontconfig family for the Synced appearance |
+ | `[appearance.palette]` | Complete Synced palette; takes precedence over Sync appearance |
+ | `[appearance.wallpaper]` | Default wallpaper `path`, `fill_mode`, `fill_color`, `blur`, and `tint`; `fill_color` also works without an image, `fill_mode` accepts `center`, `crop`, `fit`, `stretch`, `repeat`, or `span`, and `blur`/`tint` take an intensity from `0.0` (off, default) to `1.0` |
+diff --git a/examples/greeter.toml b/examples/greeter.toml
+index 80ace2d..f357607 100644
+--- a/examples/greeter.toml
++++ b/examples/greeter.toml
+@@ -32,7 +32,8 @@ power_buttons_position = "bottom-right"
+ # Scheme picker: top-right (default), top-left, bottom-left, bottom-right, or hidden.
+ scheme_selector_position = "top-right"
+ theme_mode = "dark"
+-corner_radius_scale = 1.0
++# Corner geometry is independent of the selected color scheme.
++corner_radius_scale = 0.0
+ # Optional; empty / omit keeps the greeter default font.
+ font_family = "Inter"
+ 
+diff --git a/src/greeter/greeter_surface.cpp b/src/greeter/greeter_surface.cpp
+index 8fc3a68..dddaabc 100644
+--- a/src/greeter/greeter_surface.cpp
++++ b/src/greeter/greeter_surface.cpp
+@@ -2016,6 +2016,12 @@ void GreeterSurface::applyScheme(const std::size_t schemeIndex) {
+   }
+ 
+   m_selectedScheme = schemeIndex;
++  // Corner geometry is a user preference, not a property of a color scheme.
++  const auto config = greeter::config::loadConfig(greeter::appearance::packageConfPath());
++  const auto sync = greeter::config::loadSync(greeter::appearance::syncConfPath());
++  Style::setCornerRadiusScale(
++      config.appearance.cornerRadiusScale.value_or(sync.appearance.cornerRadiusScale.value_or(0.0f))
++  );
+   if (isSyncedScheme(schemeIndex)) {
+     if (!m_syncedAppearance.has_value()) {
+       m_syncedAppearance = loadGreeterSyncedAppearance();
+@@ -2028,7 +2034,6 @@ void GreeterSurface::applyScheme(const std::size_t schemeIndex) {
+     }
+ 
+     setPalette(m_syncedAppearance->palette);
+-    Style::setCornerRadiusScale(m_syncedAppearance->cornerRadiusScale);
+     if (m_renderContext != nullptr && !m_syncedAppearance->fontFamily.empty()) {
+       m_renderContext->setTextFontFamily(m_syncedAppearance->fontFamily);
+     }
+@@ -2039,7 +2044,6 @@ void GreeterSurface::applyScheme(const std::size_t schemeIndex) {
+   if (const auto* builtinPalette = noctalia::theme::findBuiltinPalette(m_schemeNames[schemeIndex])) {
+     setPalette(builtinPalette->dark.palette);
+   }
+-  Style::setCornerRadiusScale(1.0f);
+   applyConfiguredWallpaper();
+ }
+ 
+diff --git a/src/ui/style.cpp b/src/ui/style.cpp
+index 5543c11..151d1ba 100644
+--- a/src/ui/style.cpp
++++ b/src/ui/style.cpp
+@@ -3,7 +3,7 @@
+ #include <algorithm>
+ 
+ float Style::s_uiScale = 1.0f;
+-float Style::s_cornerRadiusScale = 1.0f;
++float Style::s_cornerRadiusScale = 0.0f;
+ 
+ void Style::setUiScale(float scale) noexcept { s_uiScale = std::clamp(scale, kMinUiScale, kMaxUiScale); }
+ 

@@ -1,0 +1,226 @@
+diff --git a/docs/user/configuration.md b/docs/user/configuration.md
+index 1c048da..e8484e0 100644
+--- a/docs/user/configuration.md
++++ b/docs/user/configuration.md
+@@ -68,6 +68,7 @@ Set these keys in `greeter.toml`. A command-line `--session` or `--user` value t
+ | `[appearance].font_family` | Fontconfig family for the Synced appearance |
+ | `[appearance.palette]` | Complete Synced palette; takes precedence over Sync appearance |
+ | `[appearance.wallpaper]` | Default wallpaper `path`, `fill_mode`, `fill_color`, `blur`, and `tint`; `fill_color` also works without an image, `fill_mode` accepts `center`, `crop`, `fit`, `stretch`, `repeat`, or `span`, and `blur`/`tint` take an intensity from `0.0` (off, default) to `1.0` |
++| `[appearance.scheme_wallpapers]` | Optional table of built-in scheme names to absolute image paths; switches immediately when a scheme is selected. Synced, unmapped schemes and missing files use the ordinary wallpaper. |
+ | `[appearance.wallpapers.<connector>]` | Per-output wallpaper override using the same fill modes |
+ | `[clock].enabled` | Show the clock; defaults to `true` |
+ | `[clock].position` | `above-panel` (default), `top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center`, or `bottom-right` |
+diff --git a/examples/greeter.toml b/examples/greeter.toml
+index f357607..d29b7fb 100644
+--- a/examples/greeter.toml
++++ b/examples/greeter.toml
+@@ -58,7 +58,7 @@ hover = "#9BFECE"
+ on_hover = "#0e0e43"
+ 
+ [appearance.wallpaper]
+-# Applied independently of scheme/palette selection.
++# Fallback wallpaper when no scheme-specific image is configured.
+ # Absolute path, or color:#RRGGBB.
+ # JPEG XL (.jxl) wallpapers are supported.
+ # fill_mode: center | crop | fit | stretch | repeat | span
+@@ -76,6 +76,13 @@ fill_mode = "crop"
+ # path = "/var/lib/noctalia-greeter/wallpaper-DP-1.webp"
+ # fill_mode = "crop"
+ 
++# Optional paths for built-in schemes; Synced retains its ordinary wallpaper.
++# Missing files or unmapped schemes fall back to the normal wallpaper.
++# [appearance.scheme_wallpapers]
++# Nord = "/usr/local/share/arch-desktop/greeter/nord.png"
++# Gruvbox = "/usr/local/share/arch-desktop/greeter/gruvbox.png"
++# Catppuccin = "/usr/local/share/arch-desktop/greeter/catppuccin.png"
++
+ [clock]
+ # Show the clock (default true). The default position centers it above the login panel.
+ enabled = true
+diff --git a/src/greeter/appearance_config.cpp b/src/greeter/appearance_config.cpp
+index cba82b4..d5e308f 100644
+--- a/src/greeter/appearance_config.cpp
++++ b/src/greeter/appearance_config.cpp
+@@ -87,6 +87,8 @@ namespace {
+                                                       : preferred.wallpaper;
+     }
+ 
++    // Scheme-specific wallpaper choices are administrator configuration only.
++    result.schemeWallpapers = preferred.schemeWallpapers;
+     result.wallpapers = fallback.wallpapers;
+     for (const auto& [connector, wallpaper] : preferred.wallpapers) {
+       const auto existing = result.wallpapers.find(connector);
+@@ -101,11 +103,12 @@ namespace {
+ 
+   [[nodiscard]] std::optional<GreeterWallpaperAppearance>
+   convertTomlWallpapers(const greeter::config::GreeterTomlAppearance& appearance) {
+-    if (!appearance.wallpaper.has_value() && appearance.wallpapers.empty()) {
++    if (!appearance.wallpaper.has_value() && appearance.wallpapers.empty() && appearance.schemeWallpapers.empty()) {
+       return std::nullopt;
+     }
+ 
+     GreeterWallpaperAppearance result;
++    result.schemeWallpapers = appearance.schemeWallpapers;
+     if (appearance.wallpaper.has_value()) {
+       GreeterOutputWallpaper wallpaper;
+       applyTomlWallpaper(*appearance.wallpaper, wallpaper);
+@@ -152,6 +155,28 @@ namespace {
+ 
+ } // namespace
+ 
++std::optional<GreeterOutputWallpaper> GreeterWallpaperAppearance::wallpaperForScheme(
++    std::string_view outputName, std::string_view scheme
++) const {
++  auto result = wallpaperForOutput(outputName);
++  // Synced always uses its usual wallpaper. Unmapped or missing files fall back to it.
++  if (scheme == greeter::appearance::kSyncedSchemeDisplayName) {
++    return result;
++  }
++  const auto it = schemeWallpapers.find(std::string(scheme));
++  if (it != schemeWallpapers.end()) {
++    const std::filesystem::path path(it->second);
++    std::error_code ec;
++    if (path.is_absolute() && std::filesystem::is_regular_file(path, ec) && !ec) {
++      if (!result.has_value()) {
++        result.emplace();
++      }
++      result->path = it->second;
++    }
++  }
++  return result;
++}
++
+ std::filesystem::path greeterAppearanceConfigPath() { return greeter::appearance::manifestPath(); }
+ 
+ std::optional<GreeterSyncedAppearance> loadGreeterSyncedAppearance() {
+diff --git a/src/greeter/appearance_config.h b/src/greeter/appearance_config.h
+index 925b69d..3401ad8 100644
+--- a/src/greeter/appearance_config.h
++++ b/src/greeter/appearance_config.h
+@@ -24,6 +24,12 @@ struct GreeterWallpaperAppearance {
+   std::optional<GreeterOutputWallpaper> wallpaper;
+   std::unordered_map<std::string, GreeterOutputWallpaper> wallpapersByOutput;
+ 
++  std::unordered_map<std::string, std::string> schemeWallpapers;
++
++  [[nodiscard]] std::optional<GreeterOutputWallpaper> wallpaperForScheme(
++      std::string_view outputName, std::string_view scheme
++  ) const;
++
+   [[nodiscard]] std::optional<GreeterOutputWallpaper> wallpaperForOutput(std::string_view outputName) const {
+     if (!outputName.empty()) {
+       const auto it = wallpapersByOutput.find(std::string(outputName));
+@@ -51,6 +57,6 @@ struct GreeterSyncedAppearance {
+ // legacy live appearance.json — migrated into sync.toml once when found.
+ [[nodiscard]] std::optional<GreeterSyncedAppearance> loadGreeterSyncedAppearance();
+ 
+-// Wallpaper source is independent of the selected color scheme. Declarative
++// Wallpaper source includes optional declarative scheme-specific paths. Declarative
+ // greeter.toml values override matching Sync-owned sync.toml values.
+ [[nodiscard]] std::optional<GreeterWallpaperAppearance> loadGreeterWallpaperAppearance();
+diff --git a/src/greeter/greeter_config_io.cpp b/src/greeter/greeter_config_io.cpp
+index 7d43340..7e63237 100644
+--- a/src/greeter/greeter_config_io.cpp
++++ b/src/greeter/greeter_config_io.cpp
+@@ -74,7 +74,8 @@ namespace {
+         || key == "font_family"
+         || key == "palette"
+         || key == "wallpaper"
+-        || key == "wallpapers";
++        || key == "wallpapers"
++        || key == "scheme_wallpapers";
+   }
+ 
+   [[nodiscard]] bool isKnownOutputKey(std::string_view key) {
+@@ -294,6 +295,16 @@ namespace {
+             } else {
+               kLog.warn("{}: appearance.wallpaper must be a table", path.string());
+             }
++          } else if (entryView == "scheme_wallpapers") {
++            if (const auto* schemes = entryNode.as_table()) {
++              for (const auto& [schemeKey, schemeNode] : *schemes) {
++                if (const auto value = stringValue(schemeNode)) {
++                  config.appearance.schemeWallpapers[std::string(schemeKey.str())] = *value;
++                }
++              }
++            } else {
++              kLog.warn("{}: appearance.scheme_wallpapers must be a table", path.string());
++            }
+           } else if (entryView == "wallpapers") {
+             if (const auto* wallpapersTable = entryNode.as_table()) {
+               for (const auto& [connectorKey, connectorNode] : *wallpapersTable) {
+@@ -542,6 +553,13 @@ namespace {
+         table.insert("wallpaper", std::move(wallpaper));
+       }
+     }
++    if (!appearance.schemeWallpapers.empty()) {
++      toml::table schemes;
++      for (const auto& [scheme, path] : appearance.schemeWallpapers) {
++        schemes.insert_or_assign(scheme, path);
++      }
++      table.insert("scheme_wallpapers", std::move(schemes));
++    }
+     if (!appearance.wallpapers.empty()) {
+       toml::table wallpapers;
+       for (const auto& [connector, wallpaper] : appearance.wallpapers) {
+diff --git a/src/greeter/greeter_config_store.h b/src/greeter/greeter_config_store.h
+index 0218515..63cc8a5 100644
+--- a/src/greeter/greeter_config_store.h
++++ b/src/greeter/greeter_config_store.h
+@@ -33,6 +33,7 @@ namespace greeter::config {
+     std::unordered_map<std::string, std::string> palette;
+     std::optional<GreeterTomlWallpaper> wallpaper;
+     std::unordered_map<std::string, GreeterTomlWallpaper> wallpapers;
++    std::unordered_map<std::string, std::string> schemeWallpapers;
+ 
+     [[nodiscard]] bool hasCompletePalette() const;
+   };
+diff --git a/src/greeter/greeter_surface.cpp b/src/greeter/greeter_surface.cpp
+index dddaabc..7dfd403 100644
+--- a/src/greeter/greeter_surface.cpp
++++ b/src/greeter/greeter_surface.cpp
+@@ -1995,7 +1995,9 @@ void GreeterSurface::applyConfiguredWallpaper() {
+     return;
+   }
+ 
+-  const auto wallpaper = m_wallpaperAppearance->wallpaperForOutput(m_boundOutputName);
++  const auto scheme = m_selectedScheme < m_schemeNames.size()
++      ? std::string_view(m_schemeNames[m_selectedScheme]) : std::string_view{};
++  const auto wallpaper = m_wallpaperAppearance->wallpaperForScheme(m_boundOutputName, scheme);
+   if (!wallpaper.has_value()) {
+     clearWallpaperDisplay();
+     return;
+diff --git a/tests/legacy_staging_compatibility_test.cpp b/tests/legacy_staging_compatibility_test.cpp
+index 3e3d375..dce9a8a 100644
+--- a/tests/legacy_staging_compatibility_test.cpp
++++ b/tests/legacy_staging_compatibility_test.cpp
+@@ -364,6 +364,29 @@ fill_mode = "center"
+       );
+     }
+ 
++    {
++      Fixture fixture(0700, 0600);
++      const auto image = fixture.runtimeDirectory / "gruvbox.png";
++      std::ofstream(image) << "fixture";
++      const auto configPath = fixture.runtimeDirectory / "greeter.toml";
++      std::ofstream(configPath)
++          << "[appearance.wallpaper]\npath = \"/default.png\"\nfill_mode = \"fit\"\n"
++          << "[appearance.scheme_wallpapers]\nGruvbox = \"" << image.string()
++          << "\"\nNord = \"/missing.png\"\n";
++      const ScopedStateDirectory stateDirectory(fixture.runtimeDirectory);
++      const auto appearance = loadGreeterWallpaperAppearance();
++      expect("scheme wallpaper map loads", appearance.has_value(), true, {}, passed);
++      if (appearance.has_value()) {
++        const auto gruvbox = appearance->wallpaperForScheme("", "Gruvbox");
++        expect("mapped scheme image", gruvbox && gruvbox->path == image.string(), true, {}, passed);
++        expect("mapped scheme retains fill mode", gruvbox && gruvbox->fillMode == WallpaperFillMode::Fit, true, {}, passed);
++        for (const auto* scheme : {"Synced", "Nord", "Catppuccin"}) {
++          const auto fallback = appearance->wallpaperForScheme("", scheme);
++          expect(std::string("fallback wallpaper: ") + scheme, fallback && fallback->path == "/default.png", true, {}, passed);
++        }
++      }
++    }
++
+     {
+       Fixture fixture(0700, 0600);
+       std::ofstream(fixture.runtimeDirectory / "greeter.toml") << R"toml(

@@ -1,0 +1,59 @@
+# Maintainer: Peter Jung <ptr1337@archlinux.org>
+# Maintainer: Robin Candau <antiz@archlinux.org>
+# Local customization: square corners and scheme-specific wallpapers.
+
+pkgname=noctalia-greeter
+pkgver=1.7.2
+pkgrel=2.1
+pkgdesc='Minimal greetd greeter matching the look and feel of Noctalia Shell'
+arch=('x86_64')
+url='https://github.com/noctalia-dev/noctalia-greeter'
+license=('MIT')
+depends=(
+  'bash' 'cairo' 'dbus' 'fontconfig' 'freetype2' 'glib2' 'glibc'
+  'greetd' 'libgcc' 'libglvnd' 'libinput' 'libjxl' 'librsvg'
+  'libstdc++' 'libwebp' 'libxkbcommon' 'libxml2' 'pango'
+  'tomlplusplus' 'wayland' 'wlroots0.20'
+)
+makedepends=('git' 'meson' 'nlohmann-json' 'stb' 'wayland-protocols')
+optdepends=(
+  'noctalia: wallpaper and palette sync from Noctalia Shell'
+  'polkit: authorize appearance sync from Noctalia Shell'
+  'xorg-xinit: start X11 sessions'
+)
+provides=('greetd-greeter')
+source=(
+  "git+${url}.git#tag=v${pkgver}?signed"
+  'noctalia-greeter-square-corners.patch'
+  'noctalia-greeter-theme-wallpapers.patch'
+)
+sha256sums=(
+  '1d9ca31de9c821a4edc79f1d8581d800cb1fb1120e59c26db16c9ef3035df90d'
+  '49c8cc6c21d055426638b1cc628876398da9c50e2db9d6d4ebe896d77caaba11'
+  '3ade8173cee97551f764db63de700dccba70d0935766d68cbab9a270edcda23b'
+)
+validpgpkeys=(5ED4FA03AA76CA17D2D50CEC19AE90196D0BA986  # Ly-sec (gh) <itslysec@gmail.com>
+              4F5283A4B2B96ED8FE4E3E38C07C158BA51C22AA) # Lemmy <lemmy@noctalia.dev>
+
+prepare() {
+  cd "${srcdir}/${pkgname}"
+  git apply --check "${srcdir}/noctalia-greeter-square-corners.patch" &&
+    git apply "${srcdir}/noctalia-greeter-square-corners.patch" || return 1
+  git apply --check "${srcdir}/noctalia-greeter-theme-wallpapers.patch" &&
+    git apply "${srcdir}/noctalia-greeter-theme-wallpapers.patch" || return 1
+}
+
+build() {
+  arch-meson "${pkgname}" build
+  meson compile -C build
+}
+
+check() {
+  meson test -C build --print-errorlogs
+}
+
+package() {
+  meson install -C build --destdir "${pkgdir}"
+  install -Dm 644 "${pkgname}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm 644 "${pkgname}/README.md" "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+}

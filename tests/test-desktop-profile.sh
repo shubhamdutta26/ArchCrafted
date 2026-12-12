@@ -252,7 +252,7 @@ for key, action in window_actions.items():
                if (m := re.match(r'hl\.bind\(\s*(mainMod\s*\.\.\s*)?"([^"]+)"', line))), f'wrong action for {key}'
 assert 'for i = 1, 10 do' in binds and 'local key = i % 10' in binds
 for modifiers, action in ((' + ', 'hl.dsp.focus({ workspace = i })'),
-                          (' + SHIFT + ', 'hl.dsp.window.move({ workspace = i, follow = true })'),
+                          (' + SHIFT + ', 'move_and_follow_workspace(i)'),
                           (' + SHIFT + ALT + ', 'hl.dsp.window.move({ workspace = i, follow = false })')):
     assert f'hl.bind(mainMod .. "{modifiers}" .. key, {action})' in binds
 # Phase 2.2b: verify exact dispatcher arguments and reserve old scratchpad chord.

@@ -41,6 +41,8 @@ class GreeterTests(unittest.TestCase):
         for key in ('theme_mode', 'palette', 'wallpaper'):
             self.assertNotIn(key, config['appearance'])
             self.assertEqual(initial['appearance'][key], tomllib.loads(self.desired)['appearance'][key])
+        self.assertEqual(config['appearance']['scheme_wallpapers'], tomllib.loads(self.desired)['appearance']['scheme_wallpapers'])
+        self.assertNotIn('scheme_wallpapers', initial['appearance'])
         self.assertEqual(config['cursor'], tomllib.loads(self.desired)['cursor'])
         self.assertEqual(config['clock'], tomllib.loads(self.desired)['clock'])
         self.assertEqual(config['output'], {'use_synced_settings': False, 'scale': 1.0})
@@ -108,6 +110,19 @@ class GreeterTests(unittest.TestCase):
         source['appearance']['palette']['primary'] = 'invalid'
         with self.assertRaises(ValueError):
             capture.capture(self.desired, source)
+
+    def test_scheme_wallpapers(self):
+        images = g.scheme_wallpaper_sources(self.desired, ROOT / 'wallpapers')
+        self.assertEqual(len(images), 3)
+        self.assertIn(Path('gruvbox/gruvbox_astro.jpg'), images)
+        self.assertIn(Path('catpuccin/space.png'), images)
+        for favorite in tomllib.loads((ROOT / 'profiles/personal/noctalia/config.toml').read_text())['wallpaper']['favorite']:
+            relative = favorite['path'].removeprefix('~/Pictures/Wallpapers/')
+            self.assertTrue((ROOT / 'wallpapers' / relative).is_file(), relative)
+        with self.assertRaises(ValueError):
+            g.scheme_wallpaper_sources(self.desired, self.root)
+        with self.assertRaises(ValueError):
+            g.scheme_wallpaper_sources(self.desired.replace('/greeter/nord/', '/greeter/../nord/'), ROOT / 'wallpapers')
 
     def test_wallpaper(self):
         image = self.root / 'default.png'

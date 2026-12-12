@@ -80,6 +80,33 @@ appropriate. Updates to Strata and LazyVim are not automated by this command;
 use Strata Settings > Updates for signed stable releases (see [Applications](APPLICATIONS.md#theme-and-updates)), and review LazyVim updates separately. Record revisions.
 No automatic unattended rolling system updates are enabled.
 
+### Personal greeter package maintenance
+
+The personal installer builds `packages/custom/noctalia-greeter/PKGBUILD`
+(1.7.2-2.1) after the official package transactions, under a temporary
+non-login build account with an isolated home. The two reviewed patches keep
+square corners and add immediate per-scheme wallpapers. Upstream signed tag
+and SHA256 checks remain mandatory; the signer key is imported into the
+isolated keyring, not the user's keyring. The package runs upstream tests.
+The vanilla profile continues to use the official package.
+
+A fresh personal installation refuses an official greeter version other than
+1.7.2-2 until the recipe and patches are reviewed. On `--update`, normal Arch
+upgrades take priority: if the official version is still reviewed, the custom
+package is rebuilt against current libraries; otherwise the official upgrade
+is retained and a warning reports that custom appearance features may be
+unavailable. Do not use IgnorePkg or downgrade to preserve visual effects.
+Review and rebase the recipe promptly. A manual `pacman -Syu` can also replace
+the customized package when the official version increases.
+
+From a TTY, rollback to the current signed official package with
+`sudo pacman -S extra/noctalia-greeter` (review the downgrade prompt if applicable).
+For the originally tested version, a cached signed official package can be
+restored with `sudo pacman -U /var/cache/pacman/pkg/noctalia-greeter-1.7.2-2-x86_64.pkg.tar.zst`
+only when compatible with installed libraries. Keep a VM snapshot. No login
+manager restart or authentication change is performed by the custom build.
+The new installer path still requires a clean Arch VM acceptance run.
+
 ## Reproducibility
 
 The source pins and version inventory enable auditing, not byte-identical
