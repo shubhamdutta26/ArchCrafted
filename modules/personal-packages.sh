@@ -71,8 +71,11 @@ personal_aur_build_install() (
         comparison=$(vercmp "$candidate" "${installed#* }") || die "Cannot compare versions: $package"
         [[ $comparison == 0 || $comparison == 1 ]] || die "Refusing downgrade: $package"
     fi
-    sudo -n pacman -U --needed --noconfirm -- "$artifact" || die "Package installation failed: $package"
-    pacman -Q -- "$package" || die "Installed package missing: $package"
+    if ! personal_pacman -U --needed --noconfirm -- "$artifact"; then
+        log "ERROR: Package installation failed: $package"
+        exit 70 # Mutation failed: caller must stop, not treat this as a build skip.
+    fi
+    pacman -Q -- "$package" || { log "ERROR: Installed package missing: $package"; exit 70; }
 )
 # Optional failures are kept in the calling shell until final reporting.
 PERSONAL_FAILURES=()
@@ -113,7 +116,7 @@ personal_report() {
     fi
 }
 personal_aur_install() {
-    local package commit
+    local package commit status
     while IFS= read -r package || [[ -n $package ]]; do
         [[ -z $package || $package == \#* ]] && continue
         if ! personal_aur_supported "$package" || ! commit=$(read_reviewed_commit "$ROOT/sources/$package.commit"); then
@@ -122,18 +125,30 @@ personal_aur_install() {
         if ! personal_aur_pin_current "$package" "$commit"; then
             personal_failure "$package" 'AUR pin stale or unavailable; review required'; continue
         fi
-        if ! personal_aur_build_install "$package" "$commit"; then
-            personal_failure "$package" 'isolated AUR installation failed'
+        if personal_aur_build_install "$package" "$commit"; then
+            :
+        else
+            status=$?
             personal_check_database
+            if (( status == 70 )); then die "AUR package transaction failed: $package; stop and inspect."; fi
+            personal_failure "$package" 'isolated AUR installation failed'
         fi
     done < "$(personal_package_dir)/aur.txt"
+}
+# Preserve failure status while recording package-manager diagnostics in the private log.
+personal_pacman() {
+    if [[ -n $LOG_FILE ]]; then
+        sudo -n pacman "$@" 2>&1 | tee -a "$LOG_FILE"
+    else
+        sudo -n pacman "$@"
+    fi
 }
 # Retry download-only operations, without disabling signature checks.
 personal_official_download() {
     local action=$1 attempt
     shift
     for attempt in 1 2 3; do
-        if sudo -n pacman "$action" --downloadonly --needed --noconfirm -- "$@"; then return 0; fi
+        if personal_pacman "$action" --downloadonly --needed --noconfirm -- "$@"; then return 0; fi
         if (( attempt < 3 )); then
             log "Download preparation failed (attempt $attempt/3); retrying with the existing pacman cache."
             sleep "$(( attempt * 5 ))"
@@ -151,63 +166,50 @@ personal_optional_one() {
         personal_check_database
         personal_failure "$package" 'downloads or dependency resolution failed'; return 0
     fi
-    if ! sudo -n pacman -S --needed --noconfirm -- "$package"; then
-        personal_failure "$package" 'package transaction failed'
+    if ! personal_pacman -S --needed --noconfirm -- "$package"; then
         personal_check_database
+        die "Optional package transaction failed: $package; stop and inspect."
     fi
 }
-personal_official_install() {
-    local directory package
-    local -a packages=()
+# Resolve optional targets from the manifest and reviewed per-recipe dependencies.
+personal_official_targets() {
+    local directory
+    local -a files
     directory=$(personal_package_dir)
-    while IFS= read -r package || [[ -n $package ]]; do
-        [[ -z $package || $package == \#* ]] && continue
-        packages+=("$package")
-    done < "$directory/official.txt"
-    # Build tooling and declared AUR runtime dependencies, all from official repositories.
-    if grep -qvE '^(#|$)' "$directory/aur.txt"; then
-        packages+=(base-devel git bash sqlite libxkbcommon r)
-    fi
-    # Positron's reviewed PKGBUILD declares these runtime dependencies.
-    # Install them before the isolated build; do not grant makepkg sudo access.
-    if grep -Fxq positron-ide-bin "$directory/aur.txt"; then
-        packages+=(alsa-lib at-spi2-core cairo dbus expat glib2 gtk3 libcups libsecret
-            libx11 libxcb libxcomposite libxdamage libxext libxfixes libxkbcommon
-            libxkbfile libxrandr mesa nspr nss pango systemd-libs xdg-utils)
-    fi
-    # LocalSend runtime dependencies from the reviewed binary recipe.
-    if grep -Fxq localsend-bin "$directory/aur.txt"; then
-        packages+=(fuse2 xdg-user-dirs libayatana-appindicator libayatana-indicator)
-    fi
-    if (( ${#packages[@]} )) || [[ ${1:-} == update ]]; then
-        # Deduplicate overlapping official/dependency entries.
-        local -A seen=()
-        local -a unique=()
-        for package in "${packages[@]}"; do
-            if [[ ! ${seen[$package]+present} ]]; then unique+=("$package"); seen[$package]=1; fi
-        done
-        # Complete a full upgrade first; optional transactions use the same databases.
-        personal_official_download -Syu || die 'Required system upgrade downloads failed; cannot safely continue.'
-        sudo -n pacman -Su --needed --noconfirm || die 'Required system upgrade failed; cannot safely continue.'
-        (( ${#unique[@]} )) || return 0
-        if personal_official_download -S "${unique[@]}"; then
-            if ! sudo -n pacman -S --needed --noconfirm -- "${unique[@]}"; then
-                personal_failure 'official package batch' 'transaction failed; inspect pacman output'
-                personal_check_database
-                # Do not replay the batch; isolate missing packages after checking consistency.
-                for package in "${unique[@]}"; do personal_optional_one "$package"; done
-            fi
-        else
+    files=("$directory/official.txt")
+    if grep -qvE '^(#|$)' "$directory/aur.txt"; then files+=("$directory/aur-common-deps.txt"); fi
+    if grep -Fxq positron-ide-bin "$directory/aur.txt"; then files+=("$directory/aur-positron-deps.txt"); fi
+    if grep -Fxq localsend-bin "$directory/aur.txt"; then files+=("$directory/aur-localsend-deps.txt"); fi
+    package_targets "${files[@]}"
+}
+personal_official_install() {
+    local mode=${1:-standalone} entries package
+    local -a unique=()
+    entries=$(personal_official_targets) || die 'Cannot collect optional package targets.'
+    if [[ -n $entries ]]; then mapfile -t unique <<< "$entries"; fi
+    case "$mode" in
+        prepared) ;; # Full combined transaction has already succeeded.
+        standalone|update)
+            personal_official_download -Syu || die 'Required system upgrade downloads failed; cannot safely continue.'
+            personal_pacman -Su --needed --noconfirm || die 'Required system upgrade failed; cannot safely continue.' ;;
+        *) die 'Invalid personal package mode.' ;;
+    esac
+    (( ${#unique[@]} )) || return 0
+    if personal_official_download -S "${unique[@]}"; then
+        if ! personal_pacman -S --needed --noconfirm -- "${unique[@]}"; then
             personal_check_database
-            log 'Optional batch downloads failed; isolating individual packages.'
-            for package in "${unique[@]}"; do personal_optional_one "$package"; done
+            die 'Optional package transaction failed; stop and inspect pacman output.'
         fi
+    else
+        personal_check_database
+        log 'Optional batch downloads failed; isolating individual packages.'
+        for package in "${unique[@]}"; do personal_optional_one "$package"; done
     fi
 }
 personal_packages_install() {
     validate_manifests "$ROOT/packages" "$(personal_package_dir)"
     personal_reset_failures
-    personal_official_install
+    personal_official_install "${1:-standalone}"
     personal_aur_install
 }
 personal_packages_standalone() (
@@ -221,4 +223,5 @@ personal_packages_standalone() (
     trap 'exit 143' TERM
     personal_packages_install
     personal_report "${LOG_FILE}.optional-failures.txt"
+    if (( ${#PERSONAL_FAILURES[@]} )); then exit 2; fi
 )

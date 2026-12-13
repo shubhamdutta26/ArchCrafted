@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+# shellcheck source=modules/common.sh
+source "$ROOT/modules/common.sh"
+# shellcheck source=modules/manifests.sh
+source "$ROOT/modules/manifests.sh"
+# shellcheck source=modules/workflow.sh
+source "$ROOT/modules/workflow.sh"
+# shellcheck source=modules/personal-packages.sh
+source "$ROOT/modules/personal-packages.sh"
+TMP=$(mktemp -d)
+trap 'rm -rf -- "$TMP"' EXIT
+LOG_FILE="$TMP/log"
+# Never call real nft, sudo, pacman or hardware detection in these fixtures.
+command() { return 1; }
+hardware_packages() { printf '%s\n' vulkan-intel intel-media-driver mesa; }
+greeter_repository_version() { printf '%s\n' 1.7.2-2; }
+greeter_version_supported() { [[ $1 == 1.7.2-2 ]]; }
+sudo() {
+    printf '%s\n' "$*" >> "$TMP/calls"
+    if [[ $* == '-n pacman -Syu '* ]]; then printf '%s\n' "$@" > "$TMP/args"; fi
+    return 0
+}
+# shellcheck disable=SC2032 # sudo is mocked in this test.
+pacman() { [[ $1 == -Q && $2 == -- && ${3:-} != "${MISSING_PACKAGE:-}" ]]; }
+for profile in vanilla personal; do
+    : > "$TMP/calls"
+    workflow_required_packages "$profile" >/dev/null
+    [[ $(wc -l < "$TMP/calls") == 1 ]]
+    for manifest in base desktop apps security; do
+        while IFS= read -r package; do grep -Fxq "$package" "$TMP/args"; done < <(package_targets "$ROOT/packages/$manifest.txt")
+    done
+    grep -Fxq vulkan-intel "$TMP/args"
+    [[ $(grep -Fxc mesa "$TMP/args") == 1 ]]
+    for manifest in desktop-required greeter-build; do
+        while IFS= read -r package; do
+            if [[ $profile == personal ]]; then
+                grep -Fxq "$package" "$TMP/args"
+            elif grep -Fxq "$package" "$TMP/args"; then
+                exit 1
+            fi
+        done < <(package_targets "$(personal_package_dir)/$manifest.txt")
+    done
+    if grep -Eq '^(brave-bin|zotero)$' "$TMP/args"; then exit 1; fi
+done
+: > "$TMP/calls"
+required_package_stage standalone "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt"
+[[ $(wc -l < "$TMP/calls") == 1 ]]
+required_package_stage prepared "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt"
+[[ $(wc -l < "$TMP/calls") == 1 ]]
+if (MISSING_PACKAGE=kitty; required_package_stage prepared "$ROOT/packages/desktop.txt") > "$TMP/error" 2>&1; then exit 1; fi
+grep -Fq 'Planned package missing: kitty' "$TMP/error"
+[[ $(wc -l < "$TMP/calls") == 1 ]]
+printf '%s\n' --noconfirm > "$TMP/bad.txt"
+if (required_package_stage standalone "$TMP/bad.txt") > "$TMP/error" 2>&1; then exit 1; fi
+grep -Fq 'Invalid package target' "$TMP/error"
+[[ $(wc -l < "$TMP/calls") == 1 ]]
+# Pipeline failure must prevent later configuration stages from running.
+# Use a separate bash invocation to avoid conditional errexit suppression.
+if bash -c 'set -Eeuo pipefail; ROOT=$1; LOG_FILE=$2; source "$ROOT/modules/common.sh"; LOG_FILE=$2; source "$ROOT/modules/manifests.sh"; source "$ROOT/modules/workflow.sh"; command(){ return 1; }; hardware_packages(){ echo mesa; }; sudo(){ return 19; }; desktop_install(){ echo SHOULD_NOT_REACH; }; workflow_steps vanilla' _ "$ROOT" "$LOG_FILE" > "$TMP/error" 2>&1; then exit 1; fi
+if grep -Fq SHOULD_NOT_REACH "$TMP/error"; then exit 1; fi
+printf '%s\n' 'PASS: package transaction fixtures'
+cat > "$TMP/completion-fixture" <<'MOCK'
+set -Eeuo pipefail
+ROOT=$1
+HOME=$2
+LOG_FILE=$HOME/check.log
+mkdir -p "$HOME"
+source "$ROOT/modules/common.sh"
+LOG_FILE=$HOME/check.log
+source "$ROOT/modules/workflow.sh"
+source "$ROOT/modules/personal-packages.sh"
+workflow_guard() { :; }
+workflow_inventory() { :; }
+sudo() { :; }
+workflow_steps() {
+    if [[ $FIXTURE == fatal ]]; then die 'mock required failure'; fi
+    if [[ $FIXTURE == optional ]]; then personal_failure localsend-bin 'mock build failure'; fi
+}
+strata_configure_portal() { :; }
+read_reviewed_commit() { printf '%040d\n' 1; }
+lazyvim_prepare() { :; }
+lazyvim_install() { mkdir -p "$HOME/.config/nvim"; printf '{}\n' > "$HOME/.config/nvim/lazy-lock.json"; }
+verify_manifest_packages() { :; }
+workflow_user_setup() { :; }
+required_package_stage() { :; }
+pacman() { :; }
+workflow_install personal
+MOCK
+for fixture in success optional fatal; do
+    status=0
+    FIXTURE=$fixture bash "$TMP/completion-fixture" "$ROOT" "$TMP/$fixture" > "$TMP/result-$fixture" 2>&1 || status=$?
+    run=$(cat "$TMP/$fixture/install.lock/run")
+    case "$fixture" in
+        success) [[ $status == 0 && -f $run/complete && ! -e $run/personal-package-failures.txt ]] ;;
+        optional) [[ $status == 2 && -f $run/complete ]]; grep -Fxq 'localsend-bin: mock build failure' "$run/personal-package-failures.txt" ;;
+        fatal) [[ $status == 1 && ! -e $run/complete ]] ;;
+    esac
+done
+printf '%s\n' 'PASS: complete, optional failure, and fatal installation status fixtures'

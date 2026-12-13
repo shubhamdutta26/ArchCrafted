@@ -83,7 +83,7 @@ main() {
             fi
             show_plan "$ROOT/packages"
             desktop_plan; apps_plan; hardware_plan; security_plan "$profile"
-            printf '\nInstallation workflow: combined setup, inventory and recovery record.\n'
+            printf '\nInstallation workflow: one required full upgrade, then configuration and optional packages; inventory and recovery record.\n'
             printf 'Desktop profile: %s\n' "$profile"
             printf 'User setup: Screenshots folder, Starship Bash prompt and Git defaults.\n'
             if [[ $profile == personal ]]; then
@@ -92,7 +92,11 @@ main() {
                 printf 'Personal cursor: pinned Bibata Modern Classic v2.0.7 archive.\n'
                 printf 'Personal greeter: reviewed patched package, square corners, theme wallpapers, initial Nord appearance, 100%% scale, scoped native appearance sync.\n'
                 printf 'Personal GTK theming: adw-gtk-theme, gtk4, gsettings-desktop-schemas.\n'
+                printf '\n[personal required desktop and greeter build packages]\n'
+                package_targets "$(personal_package_dir)/desktop-required.txt" "$(personal_package_dir)/greeter-build.txt" | sed 's/^/  /'
                 personal_package_plan
+                printf '\n[optional official targets including reviewed AUR dependencies]\n'
+                personal_official_targets | sed 's/^/  /'
                 printf 'Restore and validate the tracked desktop profile before first login; save private backups.\n'
             fi
             ;;

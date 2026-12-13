@@ -7,7 +7,7 @@ validate_manifests() {
     local -a files=()
     for name in "${MANIFEST_NAMES[@]}"; do files+=("$directory/$name.txt"); done
     if [[ -n $personal ]]; then
-        files+=("$personal/official.txt" "$personal/aur.txt")
+        files+=("$personal/desktop-required.txt" "$personal/greeter-build.txt" "$personal/official.txt" "$personal/aur.txt")
     fi
     for file in "${files[@]}"; do
         [[ -f $file && -r $file ]] || die "Missing manifest: $file"
@@ -21,6 +21,10 @@ validate_manifests() {
             count=$((count + 1))
         done < "$file"
     done
+    if [[ -n $personal ]]; then
+        # Dependency lists can intentionally overlap core and optional targets.
+        package_targets "$personal/aur-common-deps.txt" "$personal/aur-positron-deps.txt" "$personal/aur-localsend-deps.txt" >/dev/null || die 'Invalid personal AUR dependencies.'
+    fi
     (( count > 0 )) || die 'Package manifests are empty.'
     log "PASS: $count unique package names across selected manifests (syntax only)."
 }
@@ -38,24 +42,47 @@ show_plan() {
     printf '\nPlan only. No packages or services were changed.\n'
 }
 
-# Install common dependencies before the desktop/application stages use them.
-# The caller has already validated manifests and repository signature policy.
-install_base_and_packages() {
-    local entries
-    local -a base
-    entries=$(grep -vE '^(#|$)' "$ROOT/packages/base.txt") || die 'Cannot read base package manifest.'
-    mapfile -t base <<< "$entries"
-    sudo -n pacman -Syu --needed --noconfirm -- "${base[@]}" "$@"
+# Collect explicit targets from validated manifests and deduplicate overlapping
+# hardware or shared stage requirements. Never source package lists.
+package_targets() {
+    local file line
+    local -A seen=()
+    for file in "$@"; do
+        [[ -f $file && -r $file ]] || die "Cannot read package targets: $file"
+        while IFS= read -r line || [[ -n $line ]]; do
+            [[ -z $line || $line == \#* ]] && continue
+            [[ $line =~ ^[a-z0-9][a-z0-9@._+-]*$ ]] || die "Invalid package target: $file"
+            if [[ ! ${seen[$line]+present} ]]; then
+                printf '%s\n' "$line"
+                seen[$line]=1
+            fi
+        done < "$file"
+    done
+}
+
+# Only a combined workflow uses prepared mode. Standalone stages always run
+# a full upgrade. A failed required transaction is never replayed blindly.
+required_package_stage() {
+    local mode=$1 entries package
+    shift
+    local -a packages
+    entries=$(package_targets "$@") || die 'Cannot collect package targets.'
+    [[ -n $entries ]] || die 'No required package targets.'
+    mapfile -t packages <<< "$entries"
+    case "$mode" in
+        standalone) sudo -n pacman -Syu --needed --noconfirm -- "${packages[@]}" || die 'Required official package transaction failed; stop and inspect.' ;;
+        prepared)
+            for package in "${packages[@]}"; do
+                pacman -Q -- "$package" >/dev/null || die "Planned package missing: $package"
+            done ;;
+        *) die 'Invalid package stage mode.' ;;
+    esac
 }
 
 # Do not mark a full installation complete if a planned package was omitted.
 verify_manifest_packages() {
-    local name file package
-    for name in "${MANIFEST_NAMES[@]}"; do
-        file="$ROOT/packages/$name.txt"
-        while IFS= read -r package || [[ -n $package ]]; do
-            [[ -z $package || $package == \#* ]] && continue
-            pacman -Q -- "$package" >/dev/null || die "Planned package missing: $package"
-        done < "$file"
-    done
+    local name
+    local -a files=()
+    for name in "${MANIFEST_NAMES[@]}"; do files+=("$ROOT/packages/$name.txt"); done
+    required_package_stage prepared "${files[@]}"
 }

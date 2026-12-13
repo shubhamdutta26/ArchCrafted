@@ -116,7 +116,7 @@ security_install() (
         rules=$(sudo -n nft list ruleset) || die 'Cannot inspect firewall.'
         [[ -z $rules ]] || die 'Existing live nftables rules; refusing to modify.'
     fi
-    sudo -n pacman -Syu --needed --noconfirm -- nftables 2>&1 | tee -a "$LOG_FILE"
+    required_package_stage "${2:-standalone}" "$ROOT/packages/security.txt" 2>&1 | tee -a "$LOG_FILE"
     security_guard_firewall "${1:-vanilla}"
     security_guard_nft_file "${1:-vanilla}"
     security_guard_config /etc/sysctl.d/90-arch-desktop.conf "$ROOT/config/security/90-arch-desktop.conf"
