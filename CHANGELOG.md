@@ -2,6 +2,10 @@
 
 ## 0.7.0-dev
 
+- Personal profile: retry missing LazyVim theme generation after Noctalia IPC is ready, preserving native palette generation and live updates. Add first-login acceptance checks. Native fresh-login validation pending.
+
+- Personal profile: make interactive `cat` and `bcat` equivalent and launch Proton VPN once per graphical login when installed. Preserve shell migration safeguards, manual VPN sign-in, user connection settings and vanilla defaults.
+
 - Make firewall loading mandatory during installation and before NetworkManager startup; verify live kernel policies. Disable only the personal top-bar shadow. Deduplicate optional failure reports, guard database consistency during download fallback and reduce repetitive retry test output.
 
 - Personal profile: configure a narrowly scoped IPv4 LocalSend firewall exception for standard Ethernet/Wi-Fi interfaces; preserve vanilla default-deny rules and provide a guarded existing-system migration. Native firewall syntax, post-reboot rules and LocalSend transfers reported working on the test PC.

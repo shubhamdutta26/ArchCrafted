@@ -9,7 +9,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from personal_shell import BEGIN, BLOCK, END, LEGACY_BLOCK, NAVIGATION_BLOCK, personal_entry
+from personal_shell import BEGIN, BLOCK, END, LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK, personal_entry
 from desktop_prompt import verify_bash
 
 
@@ -26,7 +26,7 @@ class PersonalShellTests(unittest.TestCase):
                 personal_entry((raw, 0o600))
 
     def test_upgrade_previous_block(self):
-        for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK):
+        for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK):
             old = (b'# before\n' + previous + b'# after\n', 0o644)
             new = personal_entry(old)
             self.assertEqual(new, (b'# before\n' + BLOCK + b'# after\n', 0o644))
@@ -39,7 +39,7 @@ class PersonalShellTests(unittest.TestCase):
             home = Path(tmp)
             binpath = home / 'bin'
             binpath.mkdir()
-            commands = {'nvim': '', 'eza': "printf 'eza %s\\n' \"$*\"", 'bat': '', 'fastfetch': '',
+            commands = {'nvim': '', 'eza': "printf 'eza %s\\n' \"$*\"", 'bat': "printf 'bat %s\\n' \"$*\"", 'fastfetch': '',
                         'fzf': "printf '%s\\n' '__fzf_history__() { :; }' 'echo fzf-init'",
                         'zoxide': "test \"$*\" = 'init bash --cmd cd' || exit 1; "
                                   "printf '%s\\n' 'cd() { builtin cd \"$@\"; }' 'cdi() { :; }' 'echo zoxide-init'"}
@@ -48,9 +48,9 @@ class PersonalShellTests(unittest.TestCase):
                 path.write_text('#!/bin/sh\n' + body + '\n')
                 path.chmod(0o700)
             rc = home / '.bashrc'
-            rc.write_bytes(personal_entry((b"alias ls='ls --color=auto'\nalias ll='custom'\nalias other='custom'\nexport EDITOR=vim\n", 0o600))[0])
+            rc.write_bytes(personal_entry((b"alias cat='custom'\nalias bcat='custom'\nalias ls='ls --color=auto'\nalias ll='custom'\nalias other='custom'\nexport EDITOR=vim\n", 0o600))[0])
             env = dict(os.environ, HOME=tmp, PATH=str(binpath) + ':/usr/bin:/bin', TERM='xterm')
-            cmd = 'source "$HOME/.bashrc"\nsource "$HOME/.bashrc"\nalias ls ll la lt bcat ff z zi other\ntype cd cdi\nls\nls -l\nll\nls -la\nla\nls -l "$HOME"\nls -la "$HOME"\nz "$HOME"\npwd\necho "$EDITOR"'
+            cmd = 'source "$HOME/.bashrc"\nsource "$HOME/.bashrc"\nalias ls ll la lt cat bcat ff z zi other\ntype cd cdi\nls\nls -l\nll\nls -la\nla\nls -l "$HOME"\nls -la "$HOME"\ncat sample.txt\nbcat sample.txt\nz "$HOME"\npwd\necho "$EDITOR"'
             result = subprocess.run(['bash', '--noprofile', '--norc', '-ic', cmd], env=env, capture_output=True, text=True, check=True)
             self.assertEqual(result.stdout.count('fzf-init'), 1)
             self.assertEqual(result.stdout.count('zoxide-init'), 1)
@@ -64,7 +64,9 @@ class PersonalShellTests(unittest.TestCase):
             self.assertEqual(result.stdout.count('eza --icons=auto --group-directories-first -l -a\n'), 2)
             self.assertIn(f'eza --icons=auto --group-directories-first -l {tmp}\n', result.stdout)
             self.assertIn(f'eza --icons=auto --group-directories-first -l -a {tmp}\n', result.stdout)
+            self.assertIn("alias cat='bat'", result.stdout)
             self.assertIn("alias bcat='bat'", result.stdout)
+            self.assertEqual(result.stdout.count('bat sample.txt\n'), 2)
             self.assertIn('cd is a function', result.stdout)
             self.assertIn('cdi is a function', result.stdout)
             self.assertIn(tmp + '\n', result.stdout)

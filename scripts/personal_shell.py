@@ -75,7 +75,7 @@ fi
 
 
 # Use one long-listing implementation for the familiar ls spellings.
-BLOCK = NAVIGATION_BLOCK.replace(
+LONG_LISTING_BLOCK = NAVIGATION_BLOCK.replace(
     b"    alias ls='eza --icons=auto --group-directories-first'\n"
     b"    alias ll='ls -l'\n"
     b"    alias la='ls -la'\n",
@@ -93,13 +93,27 @@ BLOCK = NAVIGATION_BLOCK.replace(
 )
 
 
+# Match cat and bcat on interactive sessions only; do not modify scripts.
+BLOCK = LONG_LISTING_BLOCK.replace(
+    b"    if command -v bat >/dev/null 2>&1; then\n"
+    b"        type -t bcat >/dev/null || alias bcat='bat'\n"
+    b"    fi\n", b"",
+).replace(
+    END,
+    b"if [[ $- == *i* ]] && command -v bat >/dev/null 2>&1; then\n"
+    b"    alias cat='bat'\n"
+    b"    alias bcat='bat'\n"
+    b"fi\n" + END,
+)
+
+
 def personal_entry(existing):
     old, mode = existing or (b'', 0o600)
     if BEGIN in old or END in old:
         if old.count(BEGIN) == 1 and old.count(END) == 1:
             if BLOCK in old:
                 return existing
-            for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK):
+            for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK):
                 if previous in old:
                     return (old.replace(previous, BLOCK, 1), mode)
         raise ValueError('Modified personal shell managed block; review ~/.bashrc manually.')

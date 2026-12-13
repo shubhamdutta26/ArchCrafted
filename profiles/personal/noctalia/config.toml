@@ -188,5 +188,22 @@ theme_mode = "light"
 palette_source = "builtin"
 builtin_palette = "Catppuccin"
 
+# Preserve the greeter handoff, then recover missing first-login LazyVim files.
 [hooks]
-started = "if [ -x /usr/bin/arch-desktop-greeter-apply-theme ]; then /usr/bin/arch-desktop-greeter-apply-theme; fi"
+started = [
+    "if [ -x /usr/bin/arch-desktop-greeter-apply-theme ]; then /usr/bin/arch-desktop-greeter-apply-theme; fi",
+    '''
+nvim_config="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
+[ -f "$nvim_config/lazyvim.json" ] || exit 0
+[ -s "$nvim_config/colors/noctalia.lua" ] && [ -s "$nvim_config/lua/plugins/noctalia.lua" ] && exit 0
+mkdir -p "$nvim_config/colors" || exit 1
+for attempt in 1 2 3; do
+    [ -s "$nvim_config/colors/noctalia.lua" ] && [ -s "$nvim_config/lua/plugins/noctalia.lua" ] && exit 0
+    timeout 10s noctalia msg templates-apply || true
+    sleep 5
+done
+[ -s "$nvim_config/colors/noctalia.lua" ] && [ -s "$nvim_config/lua/plugins/noctalia.lua" ] && exit 0
+printf '%s\n' 'LazyVim Noctalia theme not generated; check Templates and retry.' >&2
+exit 1
+''',
+]

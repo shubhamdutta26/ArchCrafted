@@ -35,6 +35,10 @@ env = (p / 'hypr/personal/environment.lua').read_text()
 assert 'hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")' in env
 assert 'hl.env("XCURSOR_SIZE", "24")' in env
 assert 'enable_hyprcursor = false' in env and 'sync_gsettings_theme = true' in env
+assert env.count('exec /usr/bin/protonvpn-app') == 1
+assert '[ -x /usr/bin/protonvpn-app ]' in env
+assert 'hl.on("hyprland.start"' in env
+assert all('protonvpn-app' not in (p / f'hypr/arch-desktop/{module}.lua').read_text() for module in ('integration', 'applications', 'services'))
 for toolkit in ('gtk-3.0', 'gtk-4.0'):
     settings = (p / toolkit / 'settings.ini').read_text()
     assert 'gtk-cursor-theme-name=Bibata-Modern-Classic' in settings
