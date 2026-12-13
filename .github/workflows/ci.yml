@@ -1,4 +1,4 @@
-name: Installer checks
+name: ArchCrafted installer checks
 on:
   push:
   pull_request:
@@ -21,3 +21,4 @@ jobs:
           python3 tests/test-desktop-apply.py
           python3 tests/test-git-setup.py
           python3 tests/test-personal-fonts.py
+          python3 tests/test-release-layout.py

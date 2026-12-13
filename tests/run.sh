@@ -21,7 +21,7 @@ else
     printf 'SKIP: ShellCheck not installed\n'
 fi
 help_output=$(bash install.sh --help)
-grep -Fxq "Arch Desktop Installer ($(cat VERSION))" <<< "$help_output"
+grep -Fxq "ArchCrafted Installer ($(cat VERSION))" <<< "$help_output"
 if grep -Eiq 'phase[[:space:]]+[0-9]+' <<< "$help_output"; then fail 'obsolete development label in help'; fi
 pass 'help'
 [[ $(bash install.sh --version) == "$(cat VERSION)" ]]

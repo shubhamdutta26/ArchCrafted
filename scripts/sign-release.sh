@@ -9,8 +9,8 @@ tag=$1 key=$2
 [[ $tag == *-dev ]] || { echo 'Stable signing is disabled during development.' >&2; exit 1; }
 [[ $(git show "refs/tags/$tag:VERSION") == "${tag#v}" ]] || { echo 'Tag/version mismatch.' >&2; exit 1; }
 mkdir -p build
-out="build/arch-desktop-$tag.tar.gz"
+out="build/archcrafted-$tag.tar.gz"
 [[ ! -e $out && ! -L $out && ! -e $out.sig && ! -L $out.sig ]] || { echo 'Existing release files; refusing to overwrite.' >&2; exit 1; }
-git archive --format=tar --prefix=arch-desktop/ "refs/tags/$tag" | gzip -n > "$out"
+git archive --format=tar --prefix=archcrafted/ "refs/tags/$tag" | gzip -n > "$out"
 gpg --local-user "$key" --detach-sign --output "$out.sig" "$out"
 sha256sum "$out" "$out.sig"

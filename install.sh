@@ -43,7 +43,7 @@ source "$ROOT/modules/greeter.sh"
 source "$ROOT/modules/workflow.sh"
 
 usage() {
-    printf 'Arch Desktop Installer (%s)\n' "$(cat "$ROOT/VERSION")"
+    printf 'ArchCrafted Installer (%s)\n' "$(cat "$ROOT/VERSION")"
     cat <<'HELP'
 Usage: bash install.sh [--check | --plan | --install | --update | --install-desktop | --install-apps | --install-personal-packages | --install-integration | --install-security | --help | --version]
   --check    Validate manifests and local Arch prerequisites (default).
@@ -99,7 +99,7 @@ main() {
         --check)
             (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
             init_log
-            log 'Arch Desktop Installer — checking local prerequisites.'
+            log 'ArchCrafted Installer — checking local prerequisites.'
             validate_manifests "$ROOT/packages" "$(personal_package_dir)"
             preflight
             log 'PASS: All prerequisite checks passed. No packages, configuration, or services changed.'

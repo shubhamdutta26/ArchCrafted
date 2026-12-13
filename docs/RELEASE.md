@@ -1,4 +1,4 @@
-# v0.7.0 release readiness
+# ArchCrafted v0.7.0 release readiness
 
 The v0.7.0-dev version prepares the next release without claiming stable
 acceptance. This review is based on the committed snapshot supplied by the
@@ -39,6 +39,7 @@ bash tests/test-desktop-profile.sh
 bash tests/test-desktop-capture.sh
 python3 tests/test-desktop-apply.py
 python3 tests/test-git-setup.py
+python3 tests/test-release-layout.py
 git diff --check
 ```
 

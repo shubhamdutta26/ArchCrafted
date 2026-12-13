@@ -1,4 +1,4 @@
-# Roadmap
+# ArchCrafted roadmap
 
 The combined vanilla installer and optional personal profile are implemented.
 A fresh personal installation has been reported working on physical hardware.
