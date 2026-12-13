@@ -7,6 +7,10 @@ workflow_guard() {
     systemctl --user show-environment >/dev/null || die 'Working systemd user session required.'
     pacman -Q linux >/dev/null || die 'Standard Arch linux kernel required.'
     [[ -z ${NOCTALIA_CONFIG_HOME:-} && -z ${NOCTALIA_STATE_HOME:-} ]] || die 'Custom Noctalia paths are not supported by the desktop installer.'
+    if [[ ${1:-vanilla} == personal ]]; then
+        [[ ! -e $HOME/.XCompose && ! -L $HOME/.XCompose ]] || die 'Existing XCompose; use a fresh VM or review separately.'
+        [[ -z ${XCOMPOSEFILE:-} || $XCOMPOSEFILE == "$HOME/.XCompose" ]] || die 'Custom XCompose path is not supported.'
+    fi
     desktop_guard_user "$HOME/.config" "$HOME/.local/state"
     desktop_guard_greeter
     desktop_guard_packages
@@ -85,6 +89,8 @@ workflow_user_setup() {
         python3 "$ROOT/scripts/install-personal-cursor.py"
         printf '%s\n' 'Applying personal desktop profile before first login.'
         bash "$ROOT/scripts/apply-desktop.sh" --apply
+        python3 "$ROOT/scripts/app-compat.py" --apply
+        python3 "$ROOT/scripts/personal-dotfiles.py" --apply
     fi
 }
 workflow_install() (
@@ -117,7 +123,7 @@ workflow_install() (
     lazy_commit=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit") || die 'Missing LazyVim pin.'
     work=$(mktemp -d)
     lazyvim_prepare "$work/lazyvim" "$lazy_commit"
-    lazyvim_install "$work/lazyvim"
+    lazyvim_install "$work/lazyvim" "$profile"
     cp -- "$HOME/.config/nvim/lazy-lock.json" "$run/lazy-lock.json"
     verify_manifest_packages
     workflow_user_setup "$profile" 2>&1 | tee -a "$LOG_FILE"

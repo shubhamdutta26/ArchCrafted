@@ -6,15 +6,27 @@ lazyvim_prepare() {
     log "Using reviewed LazyVim starter commit $commit"
 }
 lazyvim_install() {
-    local work=$1 config=$HOME/.config/nvim
+    local work=$1 profile=${2:-vanilla} config=$HOME/.config/nvim lockfile=$ROOT/sources/lazyvim-lock.json name
+    case "$profile" in
+        vanilla) ;;
+        personal)
+            for name in autocmds.lua keymaps.lua options.lua; do
+                install -m 600 -- "$ROOT/profiles/personal/nvim/lua/config/$name" "$work/lua/config/$name"
+            done
+            if [[ -s $ROOT/profiles/personal/nvim/lazy-lock.json ]]; then
+                lockfile=$ROOT/profiles/personal/nvim/lazy-lock.json
+            fi
+            ;;
+        *) die 'Invalid LazyVim profile.' ;;
+    esac
     mkdir -p "$HOME/.config"
     [[ ! -e $config && ! -L $config ]] || die 'Existing Neovim config; refusing to overwrite.'
     cp -a -- "$work" "$config"
     # Default LazyVim bootstrap runs as the ordinary user, never root.
-    if [[ -s $ROOT/sources/lazyvim-lock.json ]]; then
-        install -m 600 -- "$ROOT/sources/lazyvim-lock.json" "$config/lazy-lock.json"
+    if [[ -s $lockfile ]]; then
+        install -m 600 -- "$lockfile" "$config/lazy-lock.json"
         timeout 900 nvim --headless '+Lazy! restore' '+qa' </dev/null 2>&1 | tee -a "$LOG_FILE"
-        cmp -s "$ROOT/sources/lazyvim-lock.json" "$config/lazy-lock.json" || die 'LazyVim lock changed during restore.'
+        cmp -s "$lockfile" "$config/lazy-lock.json" || die 'LazyVim lock changed during restore.'
     else
         log 'Development bootstrap: plugin revisions are not yet reviewed or locked.'
         timeout 900 nvim --headless '+Lazy! sync' '+qa' </dev/null 2>&1 | tee -a "$LOG_FILE"

@@ -258,8 +258,8 @@ The personal profile uses Noto Sans for generic sans-serif, system-ui and
 system requests, and Maple Mono NF for monospace (with Noto Sans Mono fallback).
 Noto Serif, Noto Color Emoji and Noto CJK remain available. This avoids forcing
 monospaced typography into Brave websites and other proportional text. Noctalia
-explicitly selects Maple Mono NF; GTK, Qt, Kitty and the greeter retain their
-explicit Maple settings. Brave preferences and website font choices are not
+explicitly selects Maple Mono NF; Qt, Kitty and the greeter retain their
+explicit Maple settings. GTK uses proportional Noto Sans 10. Brave preferences and website font choices are not
 modified. Other applications relying on generic UI fonts may use Noto Sans. The managed Fontconfig fragment is backed up and
 restored by `apply-desktop.sh`; other font configuration is not overwritten.
 Fontconfig requests contextual and standard ligatures for Maple; applications
@@ -298,8 +298,8 @@ starts at 1x. Machine-specific `local.lua` overrides still take precedence.
 
 ### GTK and Qt typography (Phase 3.2c)
 
-The personal profile merges GTK 3/4 `gtk-font-name` and Qt 5/6 `[Fonts]`
-settings (Maple Mono NF, 10 pt) into existing INI files; unrelated values
+The personal profile merges GTK 3/4 `gtk-font-name` (Noto Sans 10 pt) and Qt
+5/6 `[Fonts]` (Maple Mono NF, 10 pt) into existing INI files; unrelated values
 are retained, although INI formatting/comments may be normalized when changed.
 Qt uses `QT_QPA_PLATFORMTHEME=qt5ct:qt6ct` in the personal Hyprland session.
 The personal installer adds `qt5ct` and `qt6ct`. On an existing installation,
@@ -524,3 +524,10 @@ configure Auto connect and optionally Start app minimized. These settings are
 not written by the installer. Do not add a second independent autostart entry.
 This does not establish a VPN before graphical login or guarantee a connection
 before other applications start; the existing mandatory firewall is unchanged.
+
+### Personal writing dotfiles
+
+The personal installer overlays the tracked Neovim writing files before plugin
+bootstrap and installs a portable scientific `~/.XCompose`. Right Alt is Compose
+by default. See [the dotfiles guide](../../docs/DOTFILES.md) for existing-system
+application, private identity shortcuts, capture and rollback.

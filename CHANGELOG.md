@@ -2,6 +2,8 @@
 
 ## 0.7.0-dev
 
+- Integrate portable scientific XCompose, Right Alt Compose in the personal profile, and the personal LazyVim writing configuration before plugin bootstrap. Add explicit writing-dotfile preview, backup, rollback and private capture; preserve vanilla and existing Bash defaults. Personal plugin lockfile still requires review.
+
 - Consolidate combined installation into one required full Arch package transaction; verify later stages without refreshing again. Centralize personal desktop, greeter build and reviewed AUR dependency lists. Preserve standalone full upgrades, report optional skips with exit status 2, stop on failed package writes and log personal pacman diagnostics. Native acceptance pending.
 
 - Rebrand the project as ArchCrafted. Keep installed-system identifiers stable; use `archcrafted` for new signed release assets and support explicit legacy bootstrap layout selection. No desktop migration or package changes.

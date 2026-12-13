@@ -3,7 +3,7 @@ hl.config({
         kb_layout  = "us",
         kb_variant = "",
         kb_model   = "",
-        kb_options = "",
+        kb_options = "compose:ralt", -- Right Alt is Compose; local.lua can override.
         kb_rules   = "",
 
         follow_mouse = 1,

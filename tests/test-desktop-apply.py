@@ -94,7 +94,7 @@ class ApplyTests(unittest.TestCase):
         before = {name: self.read(name) for name in app.TOOLKIT_FONTS}
         changes = app.build(self.home)
         self.assertIn(b'gtk-theme-name=Custom', changes[gtk][0])
-        self.assertIn(b'gtk-font-name=Maple Mono NF 10', changes[gtk][0])
+        self.assertIn(b'gtk-font-name=Noto Sans 10', changes[gtk][0])
         self.assertEqual(changes[gtk][1], 0o644)
         self.assertIn(b'icon_theme=Custom', changes[qt6][0])
         for name in (qt5, qt6):
@@ -104,7 +104,7 @@ class ApplyTests(unittest.TestCase):
             self.assertIn(b'style=Fusion', changes[name][0])
             self.assertIn(b'general="Maple Mono NF,10"', changes[name][0])
             self.assertIn(b'fixed="Maple Mono NF,10"', changes[name][0])
-        self.assertIn(b'gtk-font-name=Maple Mono NF 10', changes[gtk4][0])
+        self.assertIn(b'gtk-font-name=Noto Sans 10', changes[gtk4][0])
         for name in (gtk, gtk4):
             self.assertIn(b'gtk-cursor-theme-name=Bibata-Modern-Classic', changes[name][0])
             self.assertIn(b'gtk-cursor-theme-size=24', changes[name][0])
