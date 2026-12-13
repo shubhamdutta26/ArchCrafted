@@ -1,6 +1,7 @@
-# Arch Desktop
+# ArchCrafted
 
-Minimal, vanilla, modular, security-focused Arch Linux + Hyprland + Noctalia.
+Minimal, modular, security-focused Arch Linux + Hyprland + Noctalia, with
+a reproducible personal desktop profile.
 Status: **v0.7.0-dev** (release preparation). A fresh personal installation
 on physical hardware has been reported working. See [release readiness](docs/RELEASE.md)
 for verified results and outstanding stable-release gates.
@@ -50,6 +51,12 @@ sudo reboot
 
 After graphical login, run `bash tests/acceptance.sh` to check the installed system.
 See [installation, updates and recovery](docs/INSTALLATION.md) for details.
+
+## Repository rename
+
+ArchCrafted was previously named `arch-desktop-vanilla`. The rebrand does not
+require reinstalling an existing desktop. See [rename and compatibility](docs/REBRAND.md)
+for updating Git remotes, retained internal identifiers and signed release layouts.
 
 ## Installer commands
 
@@ -157,6 +164,8 @@ bash tests/test-desktop-profile.sh
 bash tests/test-desktop-capture.sh
 python3 tests/test-desktop-apply.py
 python3 tests/test-git-setup.py
+python3 tests/test-personal-fonts.py
+python3 tests/test-release-layout.py
 ```
 
 For fresh-VM installation, post-reboot checks, failure recovery and release gates,

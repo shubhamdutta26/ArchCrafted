@@ -2,6 +2,8 @@
 
 ## 0.7.0-dev
 
+- Rebrand the project as ArchCrafted. Keep installed-system identifiers stable; use `archcrafted` for new signed release assets and support explicit legacy bootstrap layout selection. No desktop migration or package changes.
+
 - Personal profile: retry missing LazyVim theme generation after Noctalia IPC is ready, preserving native palette generation and live updates. Add first-login acceptance checks. Native fresh-login validation pending.
 
 - Personal profile: make interactive `cat` and `bcat` equivalent and launch Proton VPN once per graphical login when installed. Preserve shell migration safeguards, manual VPN sign-in, user connection settings and vanilla defaults.

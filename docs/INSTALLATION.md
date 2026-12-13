@@ -212,7 +212,7 @@ git tag -a v0.7.0-dev -m 'Development test release'
 bash scripts/sign-release.sh v0.7.0-dev YOUR_40_HEX_SIGNING_FINGERPRINT
 ```
 
-Upload the resulting archive and detached signature from `build/` to the
+Upload `build/archcrafted-v0.7.0-dev.tar.gz` and its detached `.sig` file to the
 matching GitHub Release. Stable signing is deliberately blocked in this script
 until release acceptance. Do not publish development releases as stable.
 For consumers, distribute the public keyring and the bootstrap script through
@@ -222,6 +222,11 @@ must contain only trusted release keys. From a local trusted copy:
 ```bash
 bash bootstrap.sh OWNER/REPO v0.7.0-dev /absolute/path/to/trusted-release-keyring.gpg
 ```
+
+New releases use the `archcrafted/` archive root. For an older release whose
+assets and archive root use `arch-desktop`, append `--legacy-layout` to the
+bootstrap command. Old trusted bootstrap copies must be updated for new assets.
+Do not replace already published assets under the same tag. See [rebrand compatibility](REBRAND.md).
 
 The bootstrap downloads the exact versioned release archive and detached
 signature over HTTPS, verifies with gpgv before extraction, checks VERSION and

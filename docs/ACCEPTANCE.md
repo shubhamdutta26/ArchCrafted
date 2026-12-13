@@ -46,9 +46,9 @@ On the development workstation, from the reviewed repository checkout:
 ```bash
 git status --short
 git rev-parse HEAD
-git archive --format=tar.gz --prefix=arch-desktop/ \
-    -o "$HOME/Downloads/arch-desktop-source.tar.gz" HEAD
-sha256sum "$HOME/Downloads/arch-desktop-source.tar.gz"
+git archive --format=tar.gz --prefix=ArchCrafted/ \
+    -o "$HOME/Downloads/archcrafted-source.tar.gz" HEAD
+sha256sum "$HOME/Downloads/archcrafted-source.tar.gz"
 ```
 
 Transfer the archive into the guest using your hypervisor or a read-only
@@ -57,8 +57,8 @@ In the guest, compare the digest with the one recorded on the host, then:
 
 ```bash
 mkdir -p ~/Projects
-tar -xzf ~/arch-desktop-source.tar.gz -C ~/Projects
-cd ~/Projects/arch-desktop
+tar -xzf ~/archcrafted-source.tar.gz -C ~/Projects
+cd ~/Projects/ArchCrafted
 bash tests/run.sh
 bash install.sh --version
 bash install.sh --plan
@@ -108,7 +108,7 @@ sudo reboot
 Log in through Noctalia Greeter. Open Kitty (vanilla Super+Q, personal Super+Return), then:
 
 ```bash
-cd ~/Projects/arch-desktop
+cd ~/Projects/ArchCrafted
 bash tests/acceptance.sh
 hyprctl configerrors
 systemctl --failed --no-pager
