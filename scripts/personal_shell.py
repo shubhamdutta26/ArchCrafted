@@ -8,7 +8,7 @@ from desktop_prompt import atomic_file, read_file, safe_path, verify_bash
 
 BEGIN = b'# >>> arch-desktop personal shell >>>'
 END = b'# <<< arch-desktop personal shell <<<'
-BLOCK = BEGIN + b'''
+LEGACY_BLOCK = BEGIN + b'''
 if [[ $- == *i* && -z ${_ARCH_DESKTOP_SHELL_READY:-} ]]; then
     _ARCH_DESKTOP_SHELL_READY=1
     # Keep existing settings; never change non-interactive shells.
@@ -38,13 +38,71 @@ if [[ $- == *i* && -z ${_ARCH_DESKTOP_SHELL_READY:-} ]]; then
 fi
 ''' + END + b'\n'
 
+# The exact previous managed blocks are retained only for safe migration.
+NAVIGATION_BLOCK = BEGIN + b'''
+if [[ $- == *i* && -z ${_ARCH_DESKTOP_SHELL_READY:-} ]]; then
+    _ARCH_DESKTOP_SHELL_READY=1
+    # Apply personal interactive defaults; never change non-interactive shells.
+    if command -v nvim >/dev/null 2>&1; then
+        export EDITOR="${EDITOR:-nvim}" VISUAL="${VISUAL:-nvim}"
+    fi
+    if ! declare -F _completion_loader >/dev/null && [[ -r /usr/share/bash-completion/bash_completion ]]; then
+        source /usr/share/bash-completion/bash_completion
+    fi
+    if command -v fzf >/dev/null 2>&1 && ! declare -F __fzf_history__ >/dev/null; then
+        eval "$(fzf --bash)"
+    fi
+    if command -v zoxide >/dev/null 2>&1 && ! declare -F __zoxide_z >/dev/null && ! declare -F cd >/dev/null && ! alias cd >/dev/null 2>&1 && ! declare -F z >/dev/null && ! alias z >/dev/null 2>&1; then
+        eval "$(zoxide init bash --cmd cd)"
+        type -t z >/dev/null || alias z='cd'
+        type -t zi >/dev/null || alias zi='cdi'
+    fi
+    if command -v bat >/dev/null 2>&1; then
+        type -t bcat >/dev/null || alias bcat='bat'
+    fi
+    if command -v fastfetch >/dev/null 2>&1; then
+        type -t ff >/dev/null || alias ff='fastfetch'
+    fi
+fi
+# Reapply these requested aliases even when an existing .bashrc is re-sourced.
+if [[ $- == *i* ]] && command -v eza >/dev/null 2>&1; then
+    alias ls='eza --icons=auto --group-directories-first'
+    alias ll='ls -l'
+    alias la='ls -la'
+    type -t lt >/dev/null || alias lt='eza --tree --level=2 --icons=auto'
+fi
+''' + END + b'\n'
+
+
+# Use one long-listing implementation for the familiar ls spellings.
+BLOCK = NAVIGATION_BLOCK.replace(
+    b"    alias ls='eza --icons=auto --group-directories-first'\n"
+    b"    alias ll='ls -l'\n"
+    b"    alias la='ls -la'\n",
+    b'''    _arch_desktop_ls() {
+        case "${1:-}" in
+            -l|--long) shift ;;
+            -la|-al) shift; set -- -a "$@" ;;
+        esac
+        command eza --icons=auto --group-directories-first -l "$@"
+    }
+    alias ls='_arch_desktop_ls'
+    alias ll='ls'
+    alias la='ls -a'
+''',
+)
+
 
 def personal_entry(existing):
     old, mode = existing or (b'', 0o600)
     if BEGIN in old or END in old:
-        if old.count(BEGIN) != 1 or old.count(END) != 1 or BLOCK not in old:
-            raise ValueError('Modified personal shell managed block; review ~/.bashrc manually.')
-        return existing
+        if old.count(BEGIN) == 1 and old.count(END) == 1:
+            if BLOCK in old:
+                return existing
+            for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK):
+                if previous in old:
+                    return (old.replace(previous, BLOCK, 1), mode)
+        raise ValueError('Modified personal shell managed block; review ~/.bashrc manually.')
     return (old + (b'\n' if old and not old.endswith(b'\n') else b'') + b'\n' + BLOCK, mode)
 
 

@@ -12,9 +12,10 @@ existing desktop, remote SSH session, router, container host or VPN gateway.
   policy is not altered: the reviewed recipe and source hashes are separate checks.
 - Install nftables; accept loopback, established/related traffic, ICMP/ICMPv6,
   DHCP client replies and outbound traffic. Drop unsolicited inbound and forwarded
-  traffic. IPv6 stays enabled. No inbound SSH, SMB server, LAN discovery or
-  casting allowances by default. VPNs, container networks and peer discovery need
-  separate tested policies. Do not use this as a router firewall.
+  traffic. IPv6 stays enabled. No inbound SSH, SMB server or casting allowances. The personal profile
+  permits LocalSend TCP/UDP 53317 from private/link-local IPv4 peers on standard
+  Ethernet/Wi-Fi interfaces; this is not trusted-network detection. Other VPNs,
+  container networks and peer discovery need separate tested policies. Do not use this as a router firewall.
 - Replace only the installer table in the provided ruleset; no global flush in
   the supplied config. The distribution service's stop/restart behavior is not
   changed. Reject existing live rules and known competing enabled/active services.
@@ -36,15 +37,20 @@ sudo nft -c -f /etc/nftables.conf
 systemctl is-enabled nftables.service
 ```
 
-The install action uses a full package upgrade and enables nftables for next
-boot. It does not apply live firewall or sysctl changes. Existing package defaults
-are replaced only if `pacman -Qii` reports the firewall config unmodified.
+The install action uses a full package upgrade, validates and immediately loads
+firewall rules, verifies the live input/forward/output policies, and enables
+nftables at boot. It installs a NetworkManager drop-in requiring and ordering
+startup after nftables. Sysctl changes remain deferred until reboot. Existing
+package defaults are replaced only if `pacman -Qii` reports the firewall config
+unmodified. This is startup enforcement, not continuous monitoring or protection
+against a privileged administrator removing rules.
 
 ## After reboot
 
 ```bash
 systemctl status nftables.service --no-pager
 sudo nft list table inet arch_desktop
+systemctl show NetworkManager -p Requires -p After
 sysctl kernel.dmesg_restrict kernel.kptr_restrict fs.protected_hardlinks fs.protected_symlinks
 pacman-conf SigLevel
 pacman-conf --repo core SigLevel
@@ -72,6 +78,8 @@ If connectivity fails, prefer restoring the VM snapshot. Alternatively on the
 clean dedicated VM use a local console to disable the new firewall:
 
 ```bash
+sudo rm -f /etc/systemd/system/NetworkManager.service.d/10-arch-desktop-firewall.conf
+sudo systemctl daemon-reload
 sudo systemctl disable --now nftables.service
 sudo rm -f /etc/sysctl.d/90-arch-desktop.conf
 ```
@@ -79,7 +87,8 @@ sudo rm -f /etc/sysctl.d/90-arch-desktop.conf
 Stopping the stock nftables service may flush the entire live ruleset; do not
 run that command on a system with other firewall owners. Restore the exact
 `nftables.conf` from the backup path printed by the installer if present, and
-reboot. Re-enable protection only after the rules have been corrected. Removing
+reboot. Restore the managed NetworkManager dependency and re-enable protection after
+the rules have been corrected, before returning the machine to normal use. Removing
 sysctl config does not immediately restore previous live values; reboot.
 
 ## Deferred

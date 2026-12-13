@@ -82,7 +82,7 @@ main() {
                 validate_manifests "$ROOT/packages"
             fi
             show_plan "$ROOT/packages"
-            desktop_plan; apps_plan; hardware_plan; security_plan
+            desktop_plan; apps_plan; hardware_plan; security_plan "$profile"
             printf '\nInstallation workflow: combined setup, inventory and recovery record.\n'
             printf 'Desktop profile: %s\n' "$profile"
             printf 'User setup: Screenshots folder, Starship Bash prompt and Git defaults.\n'

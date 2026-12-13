@@ -23,7 +23,12 @@ for name in "${official[@]}" "${aur[@]}"; do
 done
 grep -Fq 'personal reviewed AUR packages' "$TMP/personal"
 grep -Fxq '  gnome-keyring' "$TMP/personal"
-if grep -Eq '^  (btop|chipass|texlive-[^ ]+)$' "$TMP/personal"; then exit 1; fi
+if grep -Eq '^  (btop|chipass)$' "$TMP/personal"; then exit 1; fi
+grep -Fxq '  localsend-bin' "$TMP/personal"
+grep -Fxq "    reviewed pin: $(read_reviewed_commit "$ROOT/sources/localsend-bin.commit")" "$TMP/personal"
+for name in texlive-xetex texlive-fontsrecommended texlive-latexrecommended texlive-latexextra texlive-plaingeneric texlive-luatex texlive-fontsextra; do
+    grep -Fxq "  $name" "$TMP/personal"
+done
 mkdir "$TMP/manifests"
 cp "$personal/"*.txt "$TMP/manifests/"
 printf 'kitty\n' >> "$TMP/manifests/official.txt"
@@ -36,41 +41,90 @@ grep -Fq 'Invalid package' "$TMP/failure"
 (
     personal_aur_pin_current() { [[ $2 =~ ^[0-9a-f]{40}$ ]]; }
     personal_aur_build_install() { printf '%s %s\n' "$1" "$2" >> "$TMP/builds"; }
-    sudo() { printf '%s\n' "$@" > "$TMP/transaction"; }
+    sudo() {
+        printf '%s\n' "$*" >> "$TMP/calls"
+        if [[ $3 == -S && $4 == --needed ]]; then printf '%s\n' "$@" > "$TMP/transaction"; fi
+    }
     # shellcheck disable=SC2032
-    pacman() { [[ $# == 3 && $1 == -Q && $2 == -- ]]; }
+    pacman() { return 0; }
     personal_packages_install
-    # Expected transaction includes all Positron runtime dependencies exactly once.
-    printf '%s\n' -n pacman -Syu --needed --noconfirm -- "${official[@]}" base-devel git bash sqlite libxkbcommon \
+    personal_report
+    [[ ${#PERSONAL_FAILURES[@]} == 0 ]]
+    printf '%s\n' -n pacman -S --needed --noconfirm -- "${official[@]}" base-devel git bash sqlite libxkbcommon \
         alsa-lib at-spi2-core cairo dbus expat glib2 gtk3 libcups libsecret \
         libx11 libxcb libxcomposite libxdamage libxext libxfixes libxkbfile \
-        libxrandr mesa nspr nss pango systemd-libs xdg-utils > "$TMP/expected"
+        libxrandr mesa nspr nss pango systemd-libs xdg-utils \
+        fuse2 xdg-user-dirs libayatana-appindicator libayatana-indicator > "$TMP/expected"
     cmp -s "$TMP/transaction" "$TMP/expected"
+    [[ $(sed -n '1p' "$TMP/calls") == '-n pacman -Syu --downloadonly --needed --noconfirm --' ]]
+    [[ $(sed -n '2p' "$TMP/calls") == '-n pacman -Su --needed --noconfirm' ]]
     for name in "${aur[@]}"; do
         grep -Fxq "$name $(read_reviewed_commit "$ROOT/sources/$name.commit")" "$TMP/builds"
     done
     [[ $(wc -l < "$TMP/builds") == "${#aur[@]}" ]]
-    personal_aur_pin_current() { return 1; }
-    rm "$TMP/transaction"
-    if (personal_packages_install) > "$TMP/failure" 2>&1; then exit 1; fi
-    grep -Fq 'Personal AUR pin stale or unavailable' "$TMP/failure"
-    [[ ! -e $TMP/transaction ]]
-    personal_aur_pin_current() { return 0; }
-    personal_aur_build_install() { return 1; }
-    if (personal_packages_install) > "$TMP/failure" 2>&1; then exit 1; fi
-    grep -Fq 'Personal AUR installation failed' "$TMP/failure"
-    personal_aur_build_install() { return 0; }
+    personal_aur_pin_current() { [[ $1 != "${aur[0]}" ]]; }
+    personal_aur_build_install() { [[ $1 != "${aur[1]}" ]]; }
+    personal_check_database() { :; }
+    personal_packages_install
+    [[ ${#PERSONAL_FAILURES[@]} == 2 ]]
+    personal_report "$TMP/report" > "$TMP/summary"
+    grep -Fq "${aur[0]}: AUR pin stale" "$TMP/report"
+    grep -Fq "${aur[1]}: isolated AUR installation failed" "$TMP/report"
+    grep -Fq 'Optional package failures' "$TMP/summary"
+    # Missing packages with a recorded reason must not be reported twice.
     # shellcheck disable=SC2032
-    pacman() { [[ $3 != "${official[0]}" ]]; }
-    if (verify_personal_packages) > "$TMP/failure" 2>&1; then exit 1; fi
-    grep -Fq "Personal official package missing: ${official[0]}" "$TMP/failure"
+    pacman() { [[ ${3:-} != "${aur[0]}" && ${3:-} != "${aur[1]}" && ${3:-} != zotero ]]; }
+    personal_report "$TMP/report" > "$TMP/summary"
+    [[ $(wc -l < "$TMP/report") == 3 ]]
+    grep -Fxq 'zotero: not installed' "$TMP/report"
+    personal_report "$TMP/report" > "$TMP/summary"
+    [[ $(wc -l < "$TMP/report") == 3 ]]
+)
+# Failed optional batch downloads: retry, isolate a bad package, continue others.
+(
+    sleep() { :; }
+    declare -A installed=()
     # shellcheck disable=SC2032
-    pacman() { [[ $3 != "${aur[0]}" ]]; }
-    if (verify_personal_packages) > "$TMP/failure" 2>&1; then exit 1; fi
-    grep -Fq "Personal aur package missing: ${aur[0]}" "$TMP/failure"
-    sudo() { return 1; }
-    if (personal_packages_install) > "$TMP/failure" 2>&1; then exit 1; fi
-    grep -Fq 'Personal official package transaction failed' "$TMP/failure"
+    pacman() { [[ $1 == -Dk || ${installed[${3:-none}]+yes} ]]; }
+    sudo() {
+        local package=${!#}
+        case "$3:$4" in
+            -Syu:*|-Su:*) return 0 ;;
+            -S:--downloadonly)
+                if (( $# > 8 )); then printf 'batch\n' >> "$TMP/batch"; return 1; fi
+                [[ $package != texlive-latexextra ]] ;;
+            -S:--needed) installed[$package]=1; return 0 ;;
+            *) return 1 ;;
+        esac
+    }
+    personal_official_install
+    [[ $(wc -l < "$TMP/batch") == 3 ]]
+    [[ ${installed[texlive-xetex]+yes} && ${installed[texlive-fontsextra]+yes} && ${installed[npm]+yes} ]]
+    [[ ! ${installed[texlive-latexextra]+yes} ]]
+    [[ ${PERSONAL_FAILURES[0]} == 'texlive-latexextra: downloads or dependency resolution failed' ]]
+)
+# Required upgrade failure remains fatal; no optional installs are attempted.
+(
+    sleep() { :; }
+    sudo() { printf '%s\n' "$3" >> "$TMP/retries"; return 1; }
+    if (personal_official_install) > "$TMP/failure" 2>&1; then exit 1; fi
+    grep -Fq 'Required system upgrade downloads failed' "$TMP/failure"
+    [[ $(cat "$TMP/retries") == $'-Syu\n-Syu\n-Syu' ]]
+)
+# A failed optional download must not hide a locked or inconsistent database.
+(
+    sleep() { :; }
+    sudo() { [[ $3 != -S ]]; }
+    personal_check_database() { die 'Package database consistency check failed'; }
+    if (personal_official_install) > "$TMP/failure" 2>&1; then exit 1; fi
+    grep -Fq 'Package database consistency check failed' "$TMP/failure"
+)
+# A failed optional transaction with an inconsistent database remains fatal.
+(
+    sudo() { [[ $3 != -S || $4 == --downloadonly ]]; }
+    personal_check_database() { die 'Package database consistency check failed'; }
+    if (personal_official_install) > "$TMP/failure" 2>&1; then exit 1; fi
+    grep -Fq 'Package database consistency check failed' "$TMP/failure"
 )
 (
     for name in "${aur[@]}"; do

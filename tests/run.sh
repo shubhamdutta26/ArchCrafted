@@ -307,6 +307,24 @@ grep -Fq 'hook output priority filter; policy accept;' config/security/nftables.
 grep -Fq 'meta l4proto ipv6-icmp accept' config/security/nftables.conf
 if grep -Eq '^[[:space:]]*flush ruleset' config/security/nftables.conf; then fail 'global firewall flush'; fi
 pass 'firewall default policy and IPv6 fixtures (static)'
+[[ $(security_rules_file vanilla) == "$ROOT/config/security/nftables.conf" ]]
+[[ $(security_rules_file personal) == "$ROOT/config/security/nftables-personal.conf" ]]
+if (security_rules_file invalid) >"$TMP/failure.out" 2>&1; then fail 'invalid firewall profile accepted'; fi
+# Assert that the personal exception is absent in vanilla and limited to a LAN chain.
+if grep -Fq 53317 config/security/nftables.conf; then fail 'vanilla exposes LocalSend'; fi
+for iface in 'en*' 'eth*' 'wl*'; do
+    grep -Fxq "        iifname \"$iface\" jump localsend_lan" config/security/nftables-personal.conf
+done
+for proto in tcp udp; do
+    grep -Fxq "        ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } $proto dport 53317 counter accept" config/security/nftables-personal.conf
+done
+sed -e '/# LocalSend uses standard Ethernet/d' -e '/jump localsend_lan/d' -e '/    chain localsend_lan {/,/^    }/d' config/security/nftables-personal.conf > "$TMP/firewall-base"
+cmp -s "$TMP/firewall-base" config/security/nftables.conf
+if grep -Fq 'LocalSend: TCP/UDP' "$TMP/plan.out"; then fail 'vanilla plan includes LocalSend exception'; fi
+grep -Fq 'LocalSend: TCP/UDP' "$TMP/personal-plan.out"
+pass 'personal LocalSend firewall scope and vanilla isolation (static)'
+bash tests/test-firewall-live.sh
+pass 'live firewall policy and boot dependency guards'
 expect_failure bash install.sh --install-security --plan
 pass 'security install cannot be combined with plan'
 # shellcheck source=modules/workflow.sh
@@ -315,23 +333,23 @@ source "$ROOT/modules/workflow.sh"
     desktop_install() { printf 'desktop\n'; }
     apps_install() { printf 'apps:%s\n' "$1"; }
     integration_install() { printf 'integration\n'; }
-    security_install() { printf 'security\n'; }
+    security_install() { printf 'security:%s\n' "$1"; }
     workflow_steps
 ) > "$TMP/stages"
-printf 'desktop\napps:defer-lazyvim\nintegration\nsecurity\n' > "$TMP/expected-stages"
+printf 'desktop\napps:defer-lazyvim\nintegration\nsecurity:vanilla\n' > "$TMP/expected-stages"
 cmp -s "$TMP/stages" "$TMP/expected-stages"
 pass 'combined workflow order and deferred plugin bootstrap'
 (
     desktop_install() { printf 'desktop\n'; }
     apps_install() { printf 'apps:%s\n' "$1"; }
     integration_install() { printf 'integration\n'; }
-    security_install() { printf 'security\n'; }
+    security_install() { printf 'security:%s\n' "$1"; }
     sudo() { printf '%s\n' "$*"; }
     greeter_install_custom() { printf 'custom-greeter:%s\n' "$1"; }
     personal_packages_install() { printf 'personal-packages\n'; }
     workflow_steps personal
 ) > "$TMP/personal-stages"
-printf 'desktop\n-n pacman -Syu --needed --noconfirm noto-fonts noto-fonts-emoji noto-fonts-cjk qt5ct qt6ct adw-gtk-theme gtk4 gsettings-desktop-schemas\napps:defer-lazyvim\npersonal-packages\nintegration\nsecurity\ncustom-greeter:install\n-n /usr/bin/python3 -B %s/scripts/install-personal-greeter.py\n-n /usr/bin/noctalia-greeter passwordless-sync enable %s\n' "$ROOT" "$(id -un)" > "$TMP/expected-personal-stages"
+printf 'desktop\n-n pacman -Syu --needed --noconfirm noto-fonts noto-fonts-emoji noto-fonts-cjk qt5ct qt6ct adw-gtk-theme gtk4 gsettings-desktop-schemas\napps:defer-lazyvim\npersonal-packages\nintegration\nsecurity:personal\ncustom-greeter:install\n-n /usr/bin/python3 -B %s/scripts/install-personal-greeter.py\n-n /usr/bin/noctalia-greeter passwordless-sync enable %s\n' "$ROOT" "$(id -un)" > "$TMP/expected-personal-stages"
 cmp -s "$TMP/personal-stages" "$TMP/expected-personal-stages"
 pass 'official fallback fonts and Qt configuration tools are personal-only'
 (
@@ -471,6 +489,9 @@ chmod 755 "$TMP/mock-pacman/pacman"
     grep -Fq 'Planned package missing: xdg-utils' "$TMP/missing-package"
 )
 pass 'complete installation requires all manifest packages'
-bash tests/test-personal-packages.sh
+if ! bash tests/test-personal-packages.sh > "$TMP/personal-packages.out" 2>&1; then
+    cat "$TMP/personal-packages.out" >&2
+    fail 'personal packages tests'
+fi
 pass 'personal packages manifest, plan, transaction and failure guards'
 printf '\n%d checks passed.\n' "$passed"

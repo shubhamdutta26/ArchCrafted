@@ -10,7 +10,7 @@ installation results. It does not validate other commits or Git history.
 | Area | Result |
 | --- | --- |
 | Fresh personal install | Maintainer reports working installation on physical hardware. |
-| Live firewall | Maintainer supplied active inet table: input and forwarding drop, output accept; successful oneshot loader. |
+| Live firewall | Maintainer supplied native syntax check, post-reboot input/forward drop and output accept, and NetworkManager Requires/After nftables. LocalSend transfers reported working. Final revision boot and peer tests still required. |
 | Initial native smoke tests | 39 passed, 1 false-positive nftables activity check; corrected helper present in supplied snapshot. Exact final native test summary not supplied. |
 | Capture | Full capture preview reported no changes after matching effective Noctalia template selection. |
 | Apply | Working modular desktop deployment reported on test system; backup ID observed. Final reapply/first-login equivalence not independently established. |

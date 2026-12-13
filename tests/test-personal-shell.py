@@ -9,7 +9,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from personal_shell import BEGIN, BLOCK, END, personal_entry
+from personal_shell import BEGIN, BLOCK, END, LEGACY_BLOCK, NAVIGATION_BLOCK, personal_entry
 from desktop_prompt import verify_bash
 
 
@@ -25,28 +25,49 @@ class PersonalShellTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 personal_entry((raw, 0o600))
 
+    def test_upgrade_previous_block(self):
+        for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK):
+            old = (b'# before\n' + previous + b'# after\n', 0o644)
+            new = personal_entry(old)
+            self.assertEqual(new, (b'# before\n' + BLOCK + b'# after\n', 0o644))
+            self.assertEqual(personal_entry(new), new)
+        with self.assertRaises(ValueError):
+            personal_entry((LEGACY_BLOCK.replace(b'alias ll=', b'alias zz='), 0o600))
+
     def test_interactive_and_noninteractive(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             binpath = home / 'bin'
             binpath.mkdir()
-            commands = {'nvim': '', 'eza': '', 'bat': '', 'fastfetch': '',
+            commands = {'nvim': '', 'eza': "printf 'eza %s\\n' \"$*\"", 'bat': '', 'fastfetch': '',
                         'fzf': "printf '%s\\n' '__fzf_history__() { :; }' 'echo fzf-init'",
-                        'zoxide': "printf '%s\\n' 'z() { :; }' 'echo zoxide-init'"}
+                        'zoxide': "test \"$*\" = 'init bash --cmd cd' || exit 1; "
+                                  "printf '%s\\n' 'cd() { builtin cd \"$@\"; }' 'cdi() { :; }' 'echo zoxide-init'"}
             for name, body in commands.items():
                 path = binpath / name
                 path.write_text('#!/bin/sh\n' + body + '\n')
                 path.chmod(0o700)
             rc = home / '.bashrc'
-            rc.write_bytes(personal_entry((b"alias ll='custom'\nexport EDITOR=vim\n", 0o600))[0])
+            rc.write_bytes(personal_entry((b"alias ls='ls --color=auto'\nalias ll='custom'\nalias other='custom'\nexport EDITOR=vim\n", 0o600))[0])
             env = dict(os.environ, HOME=tmp, PATH=str(binpath) + ':/usr/bin:/bin', TERM='xterm')
-            cmd = 'source "$HOME/.bashrc"; source "$HOME/.bashrc"; alias ll la lt bcat ff; type z; echo "$EDITOR"'
+            cmd = 'source "$HOME/.bashrc"\nsource "$HOME/.bashrc"\nalias ls ll la lt bcat ff z zi other\ntype cd cdi\nls\nls -l\nll\nls -la\nla\nls -l "$HOME"\nls -la "$HOME"\nz "$HOME"\npwd\necho "$EDITOR"'
             result = subprocess.run(['bash', '--noprofile', '--norc', '-ic', cmd], env=env, capture_output=True, text=True, check=True)
             self.assertEqual(result.stdout.count('fzf-init'), 1)
             self.assertEqual(result.stdout.count('zoxide-init'), 1)
-            self.assertIn("alias ll='custom'", result.stdout)
+            self.assertIn("alias ls='_arch_desktop_ls'", result.stdout)
+            self.assertIn("alias ll='ls'", result.stdout)
+            self.assertIn("alias la='ls -a'", result.stdout)
+            self.assertIn("alias other='custom'", result.stdout)
+            self.assertIn("alias z='cd'", result.stdout)
+            self.assertIn("alias zi='cdi'", result.stdout)
+            self.assertEqual(result.stdout.count('eza --icons=auto --group-directories-first -l\n'), 3)
+            self.assertEqual(result.stdout.count('eza --icons=auto --group-directories-first -l -a\n'), 2)
+            self.assertIn(f'eza --icons=auto --group-directories-first -l {tmp}\n', result.stdout)
+            self.assertIn(f'eza --icons=auto --group-directories-first -l -a {tmp}\n', result.stdout)
             self.assertIn("alias bcat='bat'", result.stdout)
-            self.assertIn('z is a function', result.stdout)
+            self.assertIn('cd is a function', result.stdout)
+            self.assertIn('cdi is a function', result.stdout)
+            self.assertIn(tmp + '\n', result.stdout)
             self.assertTrue(result.stdout.endswith('vim\n'))
             result = subprocess.run(['bash', '--noprofile', '--norc', '-c', 'source "$HOME/.bashrc"; declare -F z || true'], env=env, capture_output=True, text=True, check=True)
             self.assertEqual(result.stdout, '')

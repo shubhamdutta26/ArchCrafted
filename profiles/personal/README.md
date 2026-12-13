@@ -130,13 +130,13 @@ bindings. The vanilla keymap is unchanged.
 ## Top bar (Phase 3.1)
 
 The initial personal design uses a floating 34 logical-pixel top bar with square
-corners, 8 px edge inset, 10 px end inset, 12 px padding, 6 px widget
+corners, no bar shadow, 8 px edge inset, 10 px end inset, 12 px padding, 6 px widget
 spacing and 96% opacity. The left lane shows workspaces only; the clock remains centered. The right
 lane retains the existing tray filters, status icons and session menu, but
 omits the control-center owl. Battery and volume show icons without numeric
 labels. The launcher and control center remain available via Super+Space
 and Super+Ctrl+O. Colors follow the existing palette. No fonts, global shell rounding,
-window animations, monitor rules, shortcuts or vanilla defaults change.
+window shadows, window animations, monitor rules, shortcuts or vanilla defaults change.
 
 After applying, check the bar on the smallest and largest displays, icon-only volume and battery,
 workspace indicators, tray drawer, remaining widgets, fullscreen behavior,
@@ -493,17 +493,20 @@ and inspect `journalctl -b -u greetd`.
 ### Personal Bash tools
 
 The personal profile adds a guarded block to `~/.bashrc`, backed up with
-the desktop transaction. Existing aliases and editor preferences are retained.
+the desktop transaction. Existing editor preferences and unrelated aliases are
+retained; the personal profile intentionally sets interactive ls, ll and la.
 Open a new Bash terminal to activate the changes.
 
 - `Ctrl+R`: fuzzy history; `Ctrl+T`: fuzzy files; `Alt+C`: fuzzy directory selection.
-- `z NAME` and `zi`: zoxide navigation (visit directories first).
-- `ll`, `la`, `lt`: eza long, hidden and tree listings.
+- `cd NAME` (or `z NAME`) and `cdi` (or `zi`): zoxide navigation (visit directories first). Existing custom cd/z initialization is left alone.
+- `ls`, `ls -l`, `ll`: identical long Eza listings with icons; `ls -la` and `la` include hidden files; `lt` displays a tree.
 - `bcat FILE`: syntax-highlighted bat output; `ff`: fastfetch on demand.
 - `Tab`: Bash completion; Neovim is the default editor if unset.
 
-The standard `ls`, `cat`, `cd` and `rm` commands are not replaced. Starship
-continues using its existing theme. No global npm packages, auto-started
+Use `builtin cd` or `command ls` for the original commands. `cat` and `rm`
+remain unchanged, as do non-interactive shells. Starship continues using
+its existing theme. No global npm packages, auto-started
 Fastfetch, or new credentials are configured. Existing installations can
 apply only the shell block with `python3 scripts/personal_shell.py` as a
-normal user; the script backs up `.bashrc` before writing.
+normal user; the script backs up `.bashrc` before writing and upgrades the
+exact previous managed block without duplicating it.

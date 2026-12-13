@@ -13,6 +13,7 @@
 "position" = "top"
 "radius" = 0
 "reserve_space" = true
+"shadow" = false
 "start" = ["workspaces"]
 "thickness" = 34
 "widget_spacing" = 6

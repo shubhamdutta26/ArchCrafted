@@ -2,7 +2,7 @@
 # Personal packages: trusted official repositories and explicitly reviewed AUR recipes.
 personal_package_dir() { printf '%s\n' "$ROOT/profiles/personal/packages"; }
 personal_aur_supported() {
-    case "$1" in quarto-cli-bin|rstudio-desktop-bin|positron-ide-bin) return 0 ;; *) return 1 ;; esac
+    case "$1" in quarto-cli-bin|rstudio-desktop-bin|positron-ide-bin|localsend-bin) return 0 ;; *) return 1 ;; esac
 }
 personal_aur_pin_current() {
     local package=$1 commit=$2 remote
@@ -10,15 +10,6 @@ personal_aur_pin_current() {
     [[ $commit =~ ^[0-9a-f]{40}$ ]] || return 1
     remote=$(timeout 90 git ls-remote --exit-code "https://aur.archlinux.org/$package.git" refs/heads/master) || return 1
     [[ $remote == "$commit"$'\trefs/heads/master' ]]
-}
-personal_aur_guard() {
-    local package commit
-    while IFS= read -r package || [[ -n $package ]]; do
-        [[ -z $package || $package == \#* ]] && continue
-        personal_aur_supported "$package" || die "Unsupported personal AUR recipe: $package"
-        commit=$(read_reviewed_commit "$ROOT/sources/$package.commit") || die "Reviewed AUR pin required: $package"
-        personal_aur_pin_current "$package" "$commit" || die "Personal AUR pin stale or unavailable: $package; review required."
-    done < "$(personal_package_dir)/aur.txt"
 }
 personal_package_plan() {
     local directory name file label commit
@@ -34,16 +25,6 @@ personal_package_plan() {
                     printf '    reviewed pin: %s\n' "$commit"
                 else printf '    REVIEW REQUIRED\n'; fi
             fi
-        done < "$directory/$file.txt"
-    done
-}
-verify_personal_packages() {
-    local directory package file
-    directory=$(personal_package_dir)
-    for file in official aur; do
-        while IFS= read -r package || [[ -n $package ]]; do
-            [[ -z $package || $package == \#* ]] && continue
-            pacman -Q -- "$package" >/dev/null || die "Personal $file package missing: $package"
         done < "$directory/$file.txt"
     done
 }
@@ -93,14 +74,87 @@ personal_aur_build_install() (
     sudo -n pacman -U --needed --noconfirm -- "$artifact" || die "Package installation failed: $package"
     pacman -Q -- "$package" || die "Installed package missing: $package"
 )
+# Optional failures are kept in the calling shell until final reporting.
+PERSONAL_FAILURES=()
+personal_reset_failures() { PERSONAL_FAILURES=(); }
+personal_failure() {
+    PERSONAL_FAILURES+=("$1: $2")
+    log "WARNING: $1: $2"
+}
+personal_failure_recorded() {
+    local entry
+    for entry in "${PERSONAL_FAILURES[@]}"; do
+        [[ $entry == "$1: "* ]] && return 0
+    done
+    return 1
+}
+personal_check_database() {
+    [[ ! -e /var/lib/pacman/db.lck ]] || die 'Pacman database is locked; stop and inspect.'
+    pacman -Dk || die 'Package database consistency check failed; stop and inspect.'
+}
+personal_report() {
+    local file package directory
+    directory=$(personal_package_dir)
+    for file in official aur; do
+        while IFS= read -r package || [[ -n $package ]]; do
+            [[ -z $package || $package == \#* ]] && continue
+            if ! pacman -Q -- "$package" >/dev/null 2>&1 && ! personal_failure_recorded "$package"; then
+                personal_failure "$package" 'not installed'
+            fi
+        done < "$directory/$file.txt"
+    done
+    if (( ${#PERSONAL_FAILURES[@]} )); then
+        log 'Optional package failures (desktop setup can still complete):'
+        for package in "${PERSONAL_FAILURES[@]}"; do log "  $package"; done
+        if [[ -n ${1:-} ]]; then printf '%s\n' "${PERSONAL_FAILURES[@]}" > "$1"; fi
+        log 'Retry optional packages later with --install-personal-packages after resolving the errors.'
+    else
+        log 'All requested personal packages are installed.'
+    fi
+}
 personal_aur_install() {
     local package commit
     while IFS= read -r package || [[ -n $package ]]; do
         [[ -z $package || $package == \#* ]] && continue
-        personal_aur_supported "$package" || die "Unsupported personal AUR recipe: $package"
-        commit=$(read_reviewed_commit "$ROOT/sources/$package.commit") || die "Reviewed AUR pin required: $package"
-        personal_aur_build_install "$package" "$commit" || die "Personal AUR installation failed: $package"
+        if ! personal_aur_supported "$package" || ! commit=$(read_reviewed_commit "$ROOT/sources/$package.commit"); then
+            personal_failure "$package" 'reviewed AUR recipe required'; continue
+        fi
+        if ! personal_aur_pin_current "$package" "$commit"; then
+            personal_failure "$package" 'AUR pin stale or unavailable; review required'; continue
+        fi
+        if ! personal_aur_build_install "$package" "$commit"; then
+            personal_failure "$package" 'isolated AUR installation failed'
+            personal_check_database
+        fi
     done < "$(personal_package_dir)/aur.txt"
+}
+# Retry download-only operations, without disabling signature checks.
+personal_official_download() {
+    local action=$1 attempt
+    shift
+    for attempt in 1 2 3; do
+        if sudo -n pacman "$action" --downloadonly --needed --noconfirm -- "$@"; then return 0; fi
+        if (( attempt < 3 )); then
+            log "Download preparation failed (attempt $attempt/3); retrying with the existing pacman cache."
+            sleep "$(( attempt * 5 ))"
+        fi
+    done
+    return 1
+}
+personal_optional_one() {
+    local package=$1
+    if pacman -Q -- "$package" >/dev/null 2>&1; then return 0; fi
+    if [[ $package == proton-vpn-gtk-app ]] && ! pacman -Q -- gnome-keyring >/dev/null 2>&1; then
+        personal_failure "$package" 'GNOME Keyring unavailable; avoiding ChiPass fallback'; return 0
+    fi
+    if ! personal_official_download -S "$package"; then
+        personal_check_database
+        personal_failure "$package" 'downloads or dependency resolution failed'; return 0
+    fi
+    if ! sudo -n pacman -S --needed --noconfirm -- "$package"; then
+        personal_failure "$package" 'package transaction failed'
+        personal_check_database
+    fi
 }
 personal_official_install() {
     local directory package
@@ -121,6 +175,10 @@ personal_official_install() {
             libx11 libxcb libxcomposite libxdamage libxext libxfixes libxkbcommon
             libxkbfile libxrandr mesa nspr nss pango systemd-libs xdg-utils)
     fi
+    # LocalSend runtime dependencies from the reviewed binary recipe.
+    if grep -Fxq localsend-bin "$directory/aur.txt"; then
+        packages+=(fuse2 xdg-user-dirs libayatana-appindicator libayatana-indicator)
+    fi
     if (( ${#packages[@]} )) || [[ ${1:-} == update ]]; then
         # Deduplicate overlapping official/dependency entries.
         local -A seen=()
@@ -128,16 +186,29 @@ personal_official_install() {
         for package in "${packages[@]}"; do
             if [[ ! ${seen[$package]+present} ]]; then unique+=("$package"); seen[$package]=1; fi
         done
-        sudo -n pacman -Syu --needed --noconfirm -- "${unique[@]}" || die 'Personal official package transaction failed.'
+        # Complete a full upgrade first; optional transactions use the same databases.
+        personal_official_download -Syu || die 'Required system upgrade downloads failed; cannot safely continue.'
+        sudo -n pacman -Su --needed --noconfirm || die 'Required system upgrade failed; cannot safely continue.'
+        (( ${#unique[@]} )) || return 0
+        if personal_official_download -S "${unique[@]}"; then
+            if ! sudo -n pacman -S --needed --noconfirm -- "${unique[@]}"; then
+                personal_failure 'official package batch' 'transaction failed; inspect pacman output'
+                personal_check_database
+                # Do not replay the batch; isolate missing packages after checking consistency.
+                for package in "${unique[@]}"; do personal_optional_one "$package"; done
+            fi
+        else
+            personal_check_database
+            log 'Optional batch downloads failed; isolating individual packages.'
+            for package in "${unique[@]}"; do personal_optional_one "$package"; done
+        fi
     fi
 }
 personal_packages_install() {
     validate_manifests "$ROOT/packages" "$(personal_package_dir)"
-    personal_aur_guard
+    personal_reset_failures
     personal_official_install
     personal_aur_install
-    verify_personal_packages
-    log 'Personal official and reviewed AUR packages installed.'
 }
 personal_packages_standalone() (
     local keeper=''
@@ -149,4 +220,5 @@ personal_packages_standalone() (
     trap 'exit 130' INT
     trap 'exit 143' TERM
     personal_packages_install
+    personal_report "${LOG_FILE}.optional-failures.txt"
 )

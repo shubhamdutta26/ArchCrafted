@@ -19,9 +19,19 @@ security_package_policy() {
         security_signature_ok "${levels:-$global}" || die "Weak package signature policy: $repo"
     done <<< "$repos"
 }
+security_rules_file() {
+    case ${1:-vanilla} in
+        vanilla) printf '%s\n' "$ROOT/config/security/nftables.conf" ;;
+        personal) printf '%s\n' "$ROOT/config/security/nftables-personal.conf" ;;
+        *) die 'Invalid firewall profile.' ;;
+    esac
+}
 security_plan() {
     printf '\nSecurity: trusted official repository signatures; nftables IPv4/IPv6 host firewall; conservative sysctl hardening; service audit.\n'
     printf '  Firewall: deny unsolicited inbound and forwarding; allow outbound, DHCP, ICMP and established traffic.\n'
+    if [[ ${1:-vanilla} == personal ]]; then
+        printf '  LocalSend: TCP/UDP 53317 from private/link-local IPv4 peers on Ethernet/Wi-Fi; no trusted-network detection.\n'
+    fi
     printf '  No sudoers, bootloader, disk encryption or Secure Boot changes.\n'
 }
 security_guard_config() {
@@ -32,21 +42,23 @@ security_guard_config() {
     fi
 }
 security_guard_firewall() {
-    local unit
+    local unit expected
+    expected=$(security_rules_file "${1:-vanilla}") || die 'Invalid firewall profile.'
     for unit in nftables.service firewalld.service ufw.service iptables.service ip6tables.service docker.service docker.socket libvirtd.service libvirtd.socket; do
         if service_conflict "$unit"; then
             # Allow the installer-managed, enabled but inactive nftables unit on a pre-reboot retry.
             if [[ $unit == nftables.service ]] && ! systemctl is-active --quiet "$unit" &&
-                cmp -s /etc/nftables.conf "$ROOT/config/security/nftables.conf"; then continue; fi
+                cmp -s /etc/nftables.conf "$expected"; then continue; fi
             die "Existing firewall or networking service: $unit; use a clean VM."
         fi
     done
 }
 security_guard_nft_file() {
-    local file=/etc/nftables.conf
+    local file=/etc/nftables.conf expected
+    expected=$(security_rules_file "${1:-vanilla}") || die 'Invalid firewall profile.'
     if [[ -e $file || -L $file ]]; then
         [[ -f $file && ! -L $file ]] || die 'Unsafe nftables configuration path.'
-        if ! cmp -s "$file" "$ROOT/config/security/nftables.conf"; then
+        if ! cmp -s "$file" "$expected"; then
             # Only replace a verified, unmodified package-owned default.
             local info
             info=$(LC_ALL=C pacman -Qii nftables) || die 'Cannot verify nftables package default.'
@@ -54,12 +66,41 @@ security_guard_nft_file() {
         fi
     fi
 }
+# A successful oneshot loader can be inactive: check kernel hooks instead.
+security_verify_live_firewall() {
+    local chain policy rules
+    for chain in input forward output; do
+        policy=drop
+        [[ $chain != output ]] || policy=accept
+        rules=$(sudo -n nft list chain inet arch_desktop "$chain") || die "Missing live firewall chain: $chain"
+        grep -Eq "type filter hook $chain priority (filter|0); policy $policy;" <<< "$rules" || die "Unexpected live firewall policy: $chain"
+    done
+}
+security_activate_firewall() {
+    local dir=/etc/systemd/system/NetworkManager.service.d
+    local expected="$ROOT/config/security/10-arch-desktop-firewall.conf"
+    local target="$dir/10-arch-desktop-firewall.conf"
+    [[ ! -L $dir && ( ! -e $dir || -d $dir ) ]] || die 'Unsafe NetworkManager drop-in directory.'
+    security_guard_config "$target" "$expected"
+    sudo -n nft -c -f /etc/nftables.conf || die 'Firewall configuration validation failed.'
+    # The managed file replaces only our table atomically, leaving foreign rules intact.
+    sudo -n nft -f /etc/nftables.conf || die 'Firewall activation failed.'
+    security_verify_live_firewall
+    sudo -n install -d -m 755 -- "$dir" || die 'Cannot create NetworkManager drop-in directory.'
+    sudo -n install -o root -g root -m 644 -- "$expected" "$target" || die 'Cannot install firewall boot dependency.'
+    sudo -n systemctl daemon-reload || die 'Cannot reload systemd units.'
+    sudo -n systemctl enable --now nftables.service || die 'Cannot enable firewall loader.'
+    systemctl is-enabled --quiet nftables.service || die 'Firewall not enabled.'
+    security_verify_live_firewall
+    log 'Firewall loaded and verified in the kernel; NetworkManager requires the firewall loader at startup.'
+}
 security_install() (
-    local keeper='' backup rules units
+    local keeper='' backup rules units expected
+    expected=$(security_rules_file "${1:-vanilla}") || die 'Invalid firewall profile.'
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && -z ${SSH_CONNECTION:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Run on a fresh Arch VM from a local TTY, before reboot.'
     security_package_policy
-    security_guard_firewall
-    security_guard_nft_file
+    security_guard_firewall "${1:-vanilla}"
+    security_guard_nft_file "${1:-vanilla}"
     security_guard_config /etc/sysctl.d/90-arch-desktop.conf "$ROOT/config/security/90-arch-desktop.conf"
     [[ -d /etc/sysctl.d && ! -L /etc/sysctl.d ]] || die 'Unsafe sysctl directory.'
     systemctl is-enabled --quiet greetd.service || die 'Install desktop foundation first.'
@@ -76,23 +117,22 @@ security_install() (
         [[ -z $rules ]] || die 'Existing live nftables rules; refusing to modify.'
     fi
     sudo -n pacman -Syu --needed --noconfirm -- nftables 2>&1 | tee -a "$LOG_FILE"
-    security_guard_firewall
-    security_guard_nft_file
+    security_guard_firewall "${1:-vanilla}"
+    security_guard_nft_file "${1:-vanilla}"
     security_guard_config /etc/sysctl.d/90-arch-desktop.conf "$ROOT/config/security/90-arch-desktop.conf"
     rules=$(sudo -n nft list ruleset) || die 'Cannot inspect firewall.'
     [[ -z $rules ]] || die 'Existing live nftables rules; refusing to modify.'
-    sudo -n nft -c -f "$ROOT/config/security/nftables.conf" || die 'Firewall validation failed; no configuration installed.'
-    if ! cmp -s /etc/nftables.conf "$ROOT/config/security/nftables.conf"; then
+    sudo -n nft -c -f "$expected" || die 'Firewall validation failed; no configuration installed.'
+    if ! cmp -s /etc/nftables.conf "$expected"; then
         backup=$(create_system_backup firewall) || die 'Cannot create firewall backup.'
         if [[ -f /etc/nftables.conf ]]; then sudo -n cp -a -- /etc/nftables.conf "$backup/nftables.conf"; fi
         log "Firewall backup: $backup"
-        sudo -n install -o root -g root -m 644 -- "$ROOT/config/security/nftables.conf" /etc/nftables.conf
+        sudo -n install -o root -g root -m 644 -- "$expected" /etc/nftables.conf
     fi
     sudo -n install -o root -g root -m 644 -- "$ROOT/config/security/90-arch-desktop.conf" /etc/sysctl.d/90-arch-desktop.conf
-    sudo -n systemctl enable nftables.service
-    systemctl is-enabled --quiet nftables.service || die 'Firewall not enabled.'
+    security_activate_firewall
     units=$(systemctl list-unit-files --type=service --state=enabled --no-legend --plain) || die 'Cannot audit enabled system services.'
     log 'Enabled system services (review; no unrelated services changed):'
     log "$units"
-    log 'Security configured for next boot. No live firewall or sysctl settings changed. Verify after reboot.'
+    log 'Security configured; firewall active now, sysctl settings deferred until reboot. Verify after reboot.'
 )

@@ -19,6 +19,7 @@ module = runpy.run_path(str(root / 'scripts/capture-desktop.py'))
 p = root / 'profiles/personal/noctalia/config.toml'
 data = tomllib.loads(p.read_text())
 data['bar']['default'].update(thickness=36, position='top')
+data['bar']['default'].pop('shadow', None)
 data['theme']['mode'] = 'dark'
 data['shell'].pop('font_family', None)
 # Exercise migration from a profile without the new portable title settings.
@@ -46,6 +47,7 @@ cat > "$MOCK_EXPORT" <<'TOML'
 thickness = 42
 position = "bottom"
 capsule_radius = 3
+shadow = true
 [widget.workspaces]
 active_pill_size = 1.5
 capsule_radius = "auto"
@@ -100,6 +102,7 @@ assert p['bar']['default']['thickness'] == 42
 assert p['bar']['default']['position'] == 'bottom'
 assert p['theme']['mode'] == 'light'
 assert p['bar']['default']['capsule_radius'] == 3.0
+assert p['bar']['default']['shadow'] is True
 assert p['widget']['workspaces']['active_pill_size'] == 1.5
 assert p['widget']['workspaces']['capsule_radius'] == 'auto'
 assert p['widget']['volume']['show_label'] is True

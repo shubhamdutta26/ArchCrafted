@@ -18,6 +18,7 @@ import tomllib
 p = pathlib.Path(sys.argv[1])
 c = tomllib.loads((p / 'noctalia/config.toml').read_text())
 assert 'position' in c['bar']['default']
+assert c['bar']['default']['shadow'] is False
 assert c['wallpaper']['directory'] == '~/Pictures/Wallpapers'
 assert c['wallpaper']['default']['path'] == '~/Pictures/Wallpapers/nord/astronaut.png'
 assert c['wallpaper']['transition'] == ['fade']

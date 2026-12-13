@@ -2,9 +2,15 @@
 
 ## 0.7.0-dev
 
+- Make firewall loading mandatory during installation and before NetworkManager startup; verify live kernel policies. Disable only the personal top-bar shadow. Deduplicate optional failure reports, guard database consistency during download fallback and reduce repetitive retry test output.
+
+- Personal profile: configure a narrowly scoped IPv4 LocalSend firewall exception for standard Ethernet/Wi-Fi interfaces; preserve vanilla default-deny rules and provide a guarded existing-system migration. Native firewall syntax, post-reboot rules and LocalSend transfers reported working on the test PC.
+
+- Restore selected TeX Live packages; retry downloads, isolate failed optional packages, report failures without aborting required desktop setup. Required upgrade and database guards remain strict. Integrate reviewed LocalSend binary recipe with official dependencies; retain default-deny firewall.
+
 - Personal Bash environment: completion, fzf bindings, zoxide navigation and optional tool aliases; retain Starship and existing user configuration. Remove Btop and select GNOME Keyring for Proton VPN secret storage.
 
-- Personal applications: 40 official packages (research, writing, fonts, VPN, backup, filesystems and command-line tools) and reviewed Quarto, RStudio and Positron AUR recipes in the personal profile; standalone installation and profile updates supported. Vanilla remains unchanged. Native acceptance pending.
+- Personal applications: official packages (research, writing, fonts, VPN, backup, filesystems, TeX Live and command-line tools) and reviewed Quarto, RStudio and Positron AUR recipes in the personal profile; standalone installation and profile updates supported. Vanilla remains unchanged. Native acceptance pending.
 
 - Personal profile: restore proportional Noto Sans generic UI and web font defaults while retaining Maple Mono NF for monospace and explicit desktop typography. Leave Brave preferences unchanged; browser rendering acceptance pending.
 

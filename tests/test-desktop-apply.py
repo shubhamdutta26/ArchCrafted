@@ -26,7 +26,7 @@ class ApplyTests(unittest.TestCase):
         self.put(app.HYPR + 'local.lua', b'-- local monitor\n')
         self.put(app.HYPR + 'noctalia.lua', b'-- generated\n')
         self.put(app.NOCT + 'config.toml', b'[theme]\nmode = "light"\n[custom]\nvalue = "private"\n')
-        self.put(app.OVERRIDE, b'[theme]\nmode = "light"\n[lockscreen]\nenabled = false\n[shell.screenshot]\ndirectory = "/private/local"\n[widget.workspaces]\ncapsule_radius = 12.0\n[extra]\nvalue = [{id = 1}]\n')
+        self.put(app.OVERRIDE, b'[bar.default]\nshadow = true\n[theme]\nmode = "light"\n[lockscreen]\nenabled = false\n[shell.screenshot]\ndirectory = "/private/local"\n[widget.workspaces]\ncapsule_radius = 12.0\n[extra]\nvalue = [{id = 1}]\n')
         self.put('.bashrc', b'# original\n', 0o644)
         self.root = app.backup_root(self.home)
 
@@ -44,6 +44,7 @@ class ApplyTests(unittest.TestCase):
         merged = tomllib.loads(changes[app.NOCT + 'config.toml'][0].decode())
         profile = tomllib.loads((app.PROFILE / 'noctalia/config.toml').read_text())
         self.assertEqual(merged['theme']['mode'], profile['theme']['mode'])
+        self.assertIs(merged['bar']['default']['shadow'], False)
         self.assertEqual(merged['shell']['animation'], profile['shell']['animation'])
         self.assertTrue(merged['lockscreen']['enabled'])
         self.assertEqual(merged['custom']['value'], 'private')
