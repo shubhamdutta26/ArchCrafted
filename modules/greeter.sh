@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reviewed personal greeter recipe. Never hold back security updates or downgrade.
 GREETER_BASE_VERSION=1.7.2-2
-GREETER_CUSTOM_VERSION=1.7.2-2.1
+GREETER_CUSTOM_VERSION=1.7.2-2.2
 
 greeter_repository_version() {
     LC_ALL=C pacman -Si -- noctalia-greeter | awk '$1 == "Version" && $2 == ":" {print $3}'
@@ -50,7 +50,7 @@ greeter_install_custom() (
     trap 'exit 130' INT
     trap 'exit 143' TERM
     sudo -n install -d -o root -g root -m 755 -- "$recipe"
-    for item in PKGBUILD noctalia-greeter-square-corners.patch noctalia-greeter-theme-wallpapers.patch; do
+    for item in PKGBUILD noctalia-greeter-square-corners.patch noctalia-greeter-theme-wallpapers.patch noctalia-greeter-session-theme.patch; do
         sudo -n install -o root -g root -m 644 -- "$ROOT/packages/custom/noctalia-greeter/$item" "$recipe/$item"
     done
     # Same isolation as the reviewed Brave build. No build access to the caller's home or sudo.

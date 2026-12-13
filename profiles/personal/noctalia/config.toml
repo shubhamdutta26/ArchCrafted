@@ -186,3 +186,6 @@ path = "~/Pictures/Wallpapers/catpuccin/waves.png"
 theme_mode = "light"
 palette_source = "builtin"
 builtin_palette = "Catppuccin"
+
+[hooks]
+started = "if [ -x /usr/bin/arch-desktop-greeter-apply-theme ]; then /usr/bin/arch-desktop-greeter-apply-theme; fi"

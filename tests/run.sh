@@ -361,8 +361,8 @@ bash -n packages/custom/noctalia-greeter/PKGBUILD
     grep -Fxq "pkgver=${GREETER_CUSTOM_VERSION%-*}" PKGBUILD
     grep -Fxq "pkgrel=${GREETER_CUSTOM_VERSION##*-}" PKGBUILD
     mapfile -t sums < <(sed -nE "s/^[[:space:]]*'([a-f0-9]{64})'$/\\1/p" PKGBUILD)
-    [[ ${#sums[@]} == 3 ]]
-    printf '%s  %s\n' "${sums[1]}" noctalia-greeter-square-corners.patch "${sums[2]}" noctalia-greeter-theme-wallpapers.patch | sha256sum -c -
+    [[ ${#sums[@]} == 4 ]]
+    printf '%s  %s\n' "${sums[1]}" noctalia-greeter-square-corners.patch "${sums[2]}" noctalia-greeter-theme-wallpapers.patch "${sums[3]}" noctalia-greeter-session-theme.patch | sha256sum -c -
 )
 greeter_version_supported 1.7.2-2
 expect_failure greeter_version_supported 1.7.3-1

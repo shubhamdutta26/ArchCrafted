@@ -83,9 +83,12 @@ No automatic unattended rolling system updates are enabled.
 ### Personal greeter package maintenance
 
 The personal installer builds `packages/custom/noctalia-greeter/PKGBUILD`
-(1.7.2-2.1) after the official package transactions, under a temporary
-non-login build account with an isolated home. The two reviewed patches keep
-square corners and add immediate per-scheme wallpapers. Upstream signed tag
+(1.7.2-2.2) after the official package transactions, under a temporary
+non-login build account with an isolated home. The three reviewed patches keep
+square corners, add immediate per-scheme wallpapers, and pass explicit built-in
+login selections to the desktop. Noctalia’s started hook applies the selected
+dark palette and mapped wallpaper as the desktop user; Synced leaves desktop
+appearance unchanged. Upstream signed tag
 and SHA256 checks remain mandatory; the signer key is imported into the
 isolated keyring, not the user's keyring. The package runs upstream tests.
 The vanilla profile continues to use the official package.

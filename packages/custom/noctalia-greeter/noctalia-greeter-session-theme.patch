@@ -1,0 +1,80 @@
+diff --git a/scripts/arch-desktop-greeter-apply-theme b/scripts/arch-desktop-greeter-apply-theme
+new file mode 100755
+index 0000000..bf666d4
+--- /dev/null
++++ b/scripts/arch-desktop-greeter-apply-theme
+@@ -0,0 +1,24 @@
++#!/usr/bin/env bash
++# Called once Noctalia IPC is ready, as the authenticated desktop user.
++set -euo pipefail
++(( EUID != 0 )) || exit 1
++scheme=${ARCH_DESKTOP_LOGIN_SCHEME:-}
++case "$scheme" in
++    Ayu|Catppuccin|Dracula|Eldritch|Gruvbox|Kanagawa|Noctalia|Nord|"Rosé Pine"|Tokyo-Night) ;;
++    *) exit 0 ;;
++esac
++# Do not overwrite a later desktop preference on a shell restart within this login.
++# A new logind session receives a new session identifier.
++if [[ -z ${XDG_RUNTIME_DIR:-} || ! ${XDG_SESSION_ID:-} =~ ^[a-zA-Z0-9_-]+$ ]]; then
++    printf '%s\n' 'Greeter theme handoff: missing session identity; skipping.' >&2
++    exit 0
++fi
++marker="$XDG_RUNTIME_DIR/arch-desktop-greeter-theme-$XDG_SESSION_ID"
++[[ ! -e $marker ]] || exit 0
++noctalia msg color-scheme-set builtin "$scheme"
++noctalia msg theme-mode-set dark
++wallpaper=${ARCH_DESKTOP_LOGIN_WALLPAPER:-}
++if [[ $wallpaper == /* && -f $wallpaper && -r $wallpaper ]]; then
++    noctalia msg wallpaper-set "$wallpaper"
++fi
++(umask 077; : > "$marker")
+diff --git a/src/greeter/greeter_surface.cpp b/src/greeter/greeter_surface.cpp
+index 7dfd403..14ab83f 100644
+--- a/src/greeter/greeter_surface.cpp
++++ b/src/greeter/greeter_surface.cpp
+@@ -1698,6 +1698,25 @@ void GreeterSurface::beginSessionStart() {
+     cmd.arguments.assign(argv.begin() + 1, argv.end());
+   }
+   cmd.environment = greeter::sessionStartEnvironment(session);
++  // Carry the actual UI selection across the authenticated session handoff.
++  // Synced means keep the desktop appearance. Built-in greeter palettes are dark.
++  if (session.sessionType == "wayland" && m_selectedScheme < m_schemeNames.size()
++      && !isSyncedScheme(m_selectedScheme)) {
++    const auto& scheme = m_schemeNames[m_selectedScheme];
++    if (noctalia::theme::findBuiltinPalette(scheme) != nullptr) {
++      cmd.environment.push_back({"ARCH_DESKTOP_LOGIN_SCHEME", scheme});
++      if (m_wallpaperAppearance.has_value()) {
++        const auto& mappings = m_wallpaperAppearance->schemeWallpapers;
++        if (const auto it = mappings.find(scheme); it != mappings.end()) {
++          const std::filesystem::path path(it->second);
++          std::error_code ec;
++          if (path.is_absolute() && std::filesystem::is_regular_file(path, ec) && !ec) {
++            cmd.environment.push_back({"ARCH_DESKTOP_LOGIN_WALLPAPER", it->second});
++          }
++        }
++      }
++    }
++  }
+   {
+     std::string envSummary;
+     for (const auto& entry : cmd.environment) {
+diff --git a/tests/greeter_login_flow_test.py b/tests/greeter_login_flow_test.py
+index 0d7e332..ba47581 100644
+--- a/tests/greeter_login_flow_test.py
++++ b/tests/greeter_login_flow_test.py
+@@ -64,6 +64,7 @@ def run_login(compositor, client, root, outcome, outputs):
+     # The commenter's appearance, cursor, keyboard, and output settings from #86.
+     original = b'''# Keep the administrator's configuration intact.
+ [appearance]
++scheme = "Gruvbox"
+ hide_logo = true
+ password_style = "random"
+ [cursor]
+@@ -130,6 +131,7 @@ last = "Noctalia Login Test"
+                         "XDG_SESSION_TYPE=wayland",
+                         "XDG_CURRENT_DESKTOP=NoctaliaTest",
+                         "XDG_SESSION_DESKTOP=NoctaliaTest",
++                        "ARCH_DESKTOP_LOGIN_SCHEME=Gruvbox",
+                     }, f"wrong session environment: {start}")
+                     if outcome == "start-error":
+                         reply(peer, {
