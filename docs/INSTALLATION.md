@@ -30,6 +30,18 @@ prompt or cause a noninteractive operation to fail. The installer invalidates
 its sudo timestamp before configuring the Strata file chooser and executing LazyVim plugins. No automatic reboot.
 The first boot and login are still manual.
 
+The combined path performs one `pacman -Syu --needed` transaction for the
+base, desktop, application dependencies, security and detected hardware targets.
+The personal profile adds `desktop-required.txt` and `greeter-build.txt` to
+that transaction. Later configuration stages verify these packages rather than
+refreshing repositories again. Optional official personal applications are
+installed from the same synchronized databases, and reviewed AUR artifacts are
+installed separately. The standalone component commands still perform a full
+upgrade; they do not assume a combined transaction has taken place. Do not run
+another package manager concurrently with installation or maintenance.
+The required package phase checks the reviewed greeter version before proceeding
+to configuration; an unsupported version still requires maintainer review.
+
 Before mutation the combined path checks existing configs/services, reviewed
 pins, official repository policy, the standard kernel and NetworkManager.
 It requires the reviewed Brave AUR revision to match current upstream HEAD;
@@ -77,14 +89,24 @@ bash install.sh --install-personal-packages
 This first completes a full Arch package upgrade, then installs optional personal
 packages from the same synchronized databases (no partial upgrades). Downloads
 are retried up to three times (5 and 10 second pauses), retaining the cache and
-normal signature policy. If the optional batch fails, isolate missing packages
-one at a time; a failed mutating transaction requires a clean pacman database
-check before continuing. Failures are reported at the end, including missing
+normal signature policy. Only a failed download/dependency-resolution phase
+can fall back to individual missing packages, after a database consistency check.
+A failed mutating official or AUR package transaction aborts even when the
+local database is consistent; a consistency check does not prove that all
+package hooks and filesystem changes succeeded. Non-mutating skips and failed
+builds can be reported without aborting the required desktop. Failures are
+reported at the end, including missing
 packages and skipped AUR recipes; on a combined install the report is saved as
 `personal-package-failures.txt` in the installation record. Core desktop,
 system upgrade, security and database failures still abort. A completed desktop
 may therefore have missing optional packages; acceptance checks still detect
-those. Run the standalone command again after correcting the reported problems.
+those. Exit status `2` means the required desktop (or update) completed but
+personal package failures remain; it is not a fully successful personal
+installation. The combined installation keeps its `complete` marker so that
+`--update` remains usable. Run the standalone command again after correcting
+the reported problems. Exit status `1` (or another nonzero status other than
+`2`) indicates a fatal error; for a failed combined install restore the clean
+snapshot. The standalone command also returns `2` for reported optional failures.
 This is not full installation resume support.
 Review Arch news and take a backup first. This transaction may
 upgrade the greeter or other desktop packages; it does not reapply the custom
@@ -133,7 +155,7 @@ before and after installation, the installer version and reviewed pins, the
 resulting LazyVim lockfile, selected desktop profile and the log location. A persistent `install.lock`
 prevents repeated/concurrent combined installs and points at the installation
 record. A `complete` file is written only after required stages succeed; optional
-package failures are recorded separately. It is not
+package failures are recorded separately and yield status `2`. It is not
 an automatic rollback mechanism or a backup of your files. If anything fails,
 restore the pre-install VM snapshot, rather than deleting the lock or rerunning
 against a half-installed system. On real hardware take an independent verified
@@ -176,7 +198,8 @@ The vanilla profile continues to use the official package.
 A fresh personal installation refuses an official greeter version other than
 1.7.2-2 until the recipe and patches are reviewed. On `--update`, normal Arch
 upgrades take priority: if the official version is still reviewed, the custom
-package is rebuilt against current libraries; otherwise the official upgrade
+package is rebuilt against current libraries, using the synchronized databases
+for any missing build tools (no second refresh); otherwise the official upgrade
 is retained and a warning reports that custom appearance features may be
 unavailable. Do not use IgnorePkg or downgrade to preserve visual effects.
 Review and rebase the recipe promptly. A manual `pacman -Syu` can also replace

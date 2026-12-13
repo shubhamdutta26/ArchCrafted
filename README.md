@@ -38,8 +38,10 @@ command with `bash install.sh --install --profile personal` (preview it with
 Starship and portable Git defaults. Git identity and login are configured by
 the user, never stored in the installer.
 
-Optional personal packages are retried and reported if unavailable; required
-desktop and security failures still abort. See the installation record and
+The combined install performs one full official upgrade for required packages.
+Optional personal downloads are retried and unavailable builds are reported;
+required failures and failed package writes abort. Exit status `2` indicates
+a completed required workflow with optional personal package failures. See the installation record and
 [recovery instructions](docs/INSTALLATION.md). To add official personal packages,
 edit `profiles/personal/packages/official.txt` (one name per line).
 
@@ -65,7 +67,7 @@ for updating Git remotes, retained internal identifiers and signed release layou
 | `bash install.sh` or `bash install.sh --check` | Check local prerequisites; no installation. |
 | `bash install.sh --plan` | Validate manifests and show planned components. |
 | `bash install.sh --install` | Install the complete desktop and applications with vanilla appearance. |
-| `bash install.sh --install --profile personal` | Install the desktop, attempt personal packages, and restore the personal profile before first login. |
+| `bash install.sh --install --profile personal` | Install the desktop, attempt personal packages, and restore the personal profile before first login (status 2 if optional packages fail). |
 | `bash install.sh --install-personal-packages` | Install personal official and reviewed AUR applications on an existing Arch system (full upgrade). |
 | `bash install.sh --plan --profile personal` | Preview the personalized installation without changes. |
 | `bash install.sh --update` | Upgrade official packages and reviewed AUR recipes on a completed installation (including personal packages for personal profiles). |

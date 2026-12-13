@@ -1,0 +1,7 @@
+# Additional reviewed greeter build tools (base-devel and git are core).
+meson
+ninja
+nlohmann-json
+stb
+wayland-protocols
+gnupg

@@ -1,0 +1,5 @@
+# Reviewed LocalSend recipe runtime dependencies; overlaps with other manifests are intentional.
+fuse2
+xdg-user-dirs
+libayatana-appindicator
+libayatana-indicator

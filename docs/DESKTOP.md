@@ -5,8 +5,9 @@
    Run from its local TTY, not the existing customized desktop.
 2. `bash tests/run.sh`, `bash install.sh --plan`, `bash install.sh --check`.
 3. `bash install.sh --install-desktop` (one initial sudo authentication).
-   This runs a full pacman upgrade and installs the six explicit desktop packages
-   plus dependencies. It does not install AUR software, enable networking or
+   This runs a full pacman upgrade and installs the base and desktop manifests
+   plus dependencies (including the audio, portal and clipboard packages;
+   service configuration remains in the integration stage). It does not install AUR software, enable networking or
    change network configuration, or set up firewall rules. Kitty is early
    so the default terminal shortcut works. Existing unmanaged configs are refused.
 4. Before reboot, `systemctl is-enabled greetd`, `systemctl get-default`,

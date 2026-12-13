@@ -6,8 +6,11 @@ workflow_guard() {
     systemctl is-active --quiet NetworkManager.service || die 'NetworkManager must already be running.'
     systemctl --user show-environment >/dev/null || die 'Working systemd user session required.'
     pacman -Q linux >/dev/null || die 'Standard Arch linux kernel required.'
+    [[ -z ${NOCTALIA_CONFIG_HOME:-} && -z ${NOCTALIA_STATE_HOME:-} ]] || die 'Custom Noctalia paths are not supported by the desktop installer.'
     desktop_guard_user "$HOME/.config" "$HOME/.local/state"
     desktop_guard_greeter
+    desktop_guard_packages
+    integration_guard_packages
     apps_guard
     services_guard
     security_guard_firewall "${1:-vanilla}"
@@ -23,19 +26,45 @@ workflow_inventory() {
     pacman -Q > "$directory/$label.packages.txt"
     pacman -Qqe > "$directory/$label.explicit.txt"
 }
+workflow_required_packages() (
+    local profile=$1 work rules
+    local -a files=("$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" "$ROOT/packages/apps.txt" "$ROOT/packages/security.txt")
+    # Check live rules before installing packages, not only at security setup.
+    if command -v nft >/dev/null 2>&1; then
+        rules=$(sudo -n nft list ruleset) || die 'Cannot inspect firewall.'
+        [[ -z $rules ]] || die 'Existing live nftables rules; refusing to modify.'
+    fi
+    work=$(mktemp -d)
+    trap 'rm -rf -- "$work"' EXIT
+    hardware_packages /sys/bus/pci/devices > "$work/hardware.txt" || die 'Hardware inspection failed.'
+    files+=("$work/hardware.txt")
+    case "$profile" in
+        vanilla) ;;
+        personal) files+=("$(personal_package_dir)/desktop-required.txt" "$(personal_package_dir)/greeter-build.txt") ;;
+        *) die 'Invalid desktop profile.' ;;
+    esac
+    log 'Stage 1: full Arch upgrade and required package installation.'
+    required_package_stage standalone "${files[@]}" 2>&1 | tee -a "$LOG_FILE" || die 'Required package stage failed; restore the snapshot.'
+    required_package_stage prepared "${files[@]}"
+    if [[ $profile == personal ]]; then
+        greeter_version_supported "$(greeter_repository_version)" || die 'Official greeter is outside the reviewed personal recipe; review before continuing.'
+    fi
+)
 workflow_steps() {
-    desktop_install
-    if [[ ${1:-vanilla} == personal ]]; then
-        sudo -n pacman -Syu --needed --noconfirm noto-fonts noto-fonts-emoji noto-fonts-cjk qt5ct qt6ct adw-gtk-theme gtk4 gsettings-desktop-schemas
-    fi
+    local profile=${1:-vanilla}
+    workflow_required_packages "$profile"
+    log 'Stage 2: desktop configuration.'
+    desktop_install prepared
+    log 'Stage 3: applications and reviewed packages.'
     apps_install defer-lazyvim
-    if [[ ${1:-vanilla} == personal ]]; then
-        personal_packages_install
+    if [[ $profile == personal ]]; then
+        personal_packages_install prepared
     fi
-    integration_install
-    security_install "${1:-vanilla}"
-    if [[ ${1:-vanilla} == personal ]]; then
-        greeter_install_custom install
+    log 'Stage 4: hardware, services and security.'
+    integration_install prepared
+    security_install "$profile" prepared
+    if [[ $profile == personal ]]; then
+        greeter_install_custom install prepared
         sudo -n /usr/bin/python3 -B "$ROOT/scripts/install-personal-greeter.py"
         # Official constrained appearance-sync authorization for this login user only.
         sudo -n /usr/bin/noctalia-greeter passwordless-sync enable "$(id -un)"
@@ -83,6 +112,7 @@ workflow_install() (
     wait "$keeper" 2>/dev/null || true
     keeper=''
     sudo -k
+    log 'Stage 5: unprivileged editor and desktop profile setup.'
     strata_configure_portal
     lazy_commit=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit") || die 'Missing LazyVim pin.'
     work=$(mktemp -d)
@@ -91,6 +121,9 @@ workflow_install() (
     cp -- "$HOME/.config/nvim/lazy-lock.json" "$run/lazy-lock.json"
     verify_manifest_packages
     workflow_user_setup "$profile" 2>&1 | tee -a "$LOG_FILE"
+    if [[ $profile == personal ]]; then
+        required_package_stage prepared "$(personal_package_dir)/desktop-required.txt" "$(personal_package_dir)/greeter-build.txt"
+    fi
     workflow_inventory "$run" after
     printf '%s\n' "$LOG_FILE" > "$run/log-path"
     if [[ $profile == personal ]]; then
@@ -98,6 +131,10 @@ workflow_install() (
     fi
     touch "$run/complete"
     # Keep the lock as a completion marker: this is an installer, not an updater.
+    if [[ $profile == personal && ${#PERSONAL_FAILURES[@]} -gt 0 ]]; then
+        log "Desktop installation complete; personal packages incomplete. Record: $run. See the failure report and retry separately."
+        exit 2
+    fi
     log "Installation finished. Record: $run. Reboot manually and run acceptance tests."
 )
 
@@ -124,6 +161,7 @@ workflow_update() (
         personal_official_install update
         greeter_install_custom update 2>&1 | tee -a "$LOG_FILE"
         personal_aur_install
+        personal_report "${LOG_FILE}.optional-failures.txt"
     else
         sudo -n pacman -Syu --noconfirm 2>&1 | tee -a "$LOG_FILE"
     fi
@@ -132,8 +170,9 @@ workflow_update() (
     work=$(mktemp -d)
     brave_prepare "$work/brave" "$pin"
     brave_install "$work/brave" 2>&1 | tee -a "$LOG_FILE"
-    if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
-        personal_report "${LOG_FILE}.optional-failures.txt"
+    if (( ${#PERSONAL_FAILURES[@]} )); then
+        log 'System update completed with personal package failures; see the optional failure report.'
+        exit 2
     fi
-    log 'System update finished (see optional package report if present). Use Strata Settings > Updates for signed in-app updates; LazyVim updates are separate. See docs/INSTALLATION.md. Reboot if required.'
+    log 'System update finished. Use Strata Settings > Updates for signed in-app updates; LazyVim updates are separate. See docs/INSTALLATION.md. Reboot if required.'
 )

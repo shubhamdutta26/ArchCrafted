@@ -2,6 +2,8 @@
 
 ## 0.7.0-dev
 
+- Consolidate combined installation into one required full Arch package transaction; verify later stages without refreshing again. Centralize personal desktop, greeter build and reviewed AUR dependency lists. Preserve standalone full upgrades, report optional skips with exit status 2, stop on failed package writes and log personal pacman diagnostics. Native acceptance pending.
+
 - Rebrand the project as ArchCrafted. Keep installed-system identifiers stable; use `archcrafted` for new signed release assets and support explicit legacy bootstrap layout selection. No desktop migration or package changes.
 
 - Personal profile: retry missing LazyVim theme generation after Noctalia IPC is ready, preserving native palette generation and live updates. Add first-login acceptance checks. Native fresh-login validation pending.

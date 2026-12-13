@@ -80,6 +80,30 @@ grep -Fq 'Invalid package' "$TMP/failure"
     personal_report "$TMP/report" > "$TMP/summary"
     [[ $(wc -l < "$TMP/report") == 3 ]]
 )
+# Prepared mode never refreshes or upgrades again after the combined transaction.
+(
+    sudo() { printf '%s\n' "$*" >> "$TMP/prepared"; }
+    personal_official_install prepared
+    [[ $(wc -l < "$TMP/prepared") == 2 ]]
+    grep -Fq -- '-S --downloadonly' "$TMP/prepared"
+    grep -Fq -- '-S --needed' "$TMP/prepared"
+    if grep -Eq -- ' -Syu| -Su ' "$TMP/prepared"; then exit 1; fi
+)
+# A failed mutating optional transaction is fatal even when the database is consistent.
+(
+    sudo() { [[ $3 != -S || $4 == --downloadonly ]]; }
+    personal_check_database() { :; }
+    if (personal_official_install prepared) > "$TMP/failure" 2>&1; then exit 1; fi
+    grep -Fq 'Optional package transaction failed' "$TMP/failure"
+)
+# A failed AUR package write is fatal, unlike a rejected or unavailable build.
+(
+    personal_aur_pin_current() { return 0; }
+    personal_aur_build_install() { return 70; }
+    personal_check_database() { :; }
+    if (personal_aur_install) > "$TMP/failure" 2>&1; then exit 1; fi
+    grep -Fq 'AUR package transaction failed' "$TMP/failure"
+)
 # Failed optional batch downloads: retry, isolate a bad package, continue others.
 (
     sleep() { :; }

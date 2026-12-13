@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # Desktop installation deliberately supports clean TTY installations only.
-DESKTOP_PACKAGES=(hyprland noctalia noctalia-greeter greetd kitty xdg-terminal-exec polkit)
 
 desktop_plan() {
-    printf 'Graphical desktop packages (plus base manifest and dependencies):\n'
-    printf '  %s\n' "${DESKTOP_PACKAGES[@]}"
+    printf '\nGraphical desktop: packages from the base and desktop manifests.\n'
     printf 'Generate Hyprland Lua from packaged defaults; enable native Noctalia Polkit agent; configure greetd; enable for next boot.\n'
 }
 
@@ -46,26 +44,31 @@ desktop_guard_greeter() {
     fi
 }
 
+desktop_guard_packages() {
+    local pkg
+    for pkg in brave-debloater hyprpolkitagent polkit-gnome polkit-kde-agent lxqt-policykit tuigreet greetd-tuigreet sddm gdm lightdm hyprlock swaylock waybar mako swaync; do
+        if pacman -Q "$pkg" >/dev/null 2>&1; then die "Existing excluded package: $pkg. Use a fresh VM."; fi
+    done
+}
+
 desktop_install() (
     local config=${XDG_CONFIG_HOME:-$HOME/.config} state=${XDG_STATE_HOME:-$HOME/.local/state}
-    local work backup='' keeper='' pkg
+    local work backup='' keeper='' mode=${1:-standalone}
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Install the desktop from a local text console on a fresh VM, not a desktop session.'
     [[ -z ${NOCTALIA_CONFIG_HOME:-} && -z ${NOCTALIA_STATE_HOME:-} ]] || die 'Custom Noctalia paths are not supported by the desktop installer.'
     desktop_guard_user "$config" "$state"
     desktop_guard_greeter
-    for pkg in brave-debloater hyprpolkitagent polkit-gnome polkit-kde-agent lxqt-policykit tuigreet greetd-tuigreet sddm gdm lightdm hyprlock swaylock waybar mako swaync; do
-        if pacman -Q "$pkg" >/dev/null 2>&1; then die "Existing excluded package: $pkg. Use a fresh VM."; fi
-    done
+    desktop_guard_packages
     work=$(mktemp -d)
     trap 'if [[ -n $keeper ]]; then kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; fi; rm -rf -- "$work"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    log 'Desktop: a full Arch upgrade and desktop package installation will run. Existing user configurations are not overwritten.'
+    log 'Desktop: verifying or installing required packages; existing user configurations are not overwritten.'
     sudo -v
     # Reuse only the normal sudo timestamp; never modify sudoers.
     (while sleep 30; do sudo -n -v || exit; done) &
     keeper=$!
-    install_base_and_packages "${DESKTOP_PACKAGES[@]}" 2>&1 | tee -a "$LOG_FILE"
+    required_package_stage "$mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" 2>&1 | tee -a "$LOG_FILE"
     [[ -x /usr/bin/noctalia-greeter-session && -x /usr/bin/noctalia-greeter-apply-appearance ]] || die 'Greeter executables missing.'
     [[ -r /usr/share/wayland-sessions/hyprland.desktop ]] || die 'Hyprland session entry missing.'
     getent passwd greeter >/dev/null || die 'Greeter service account missing.'

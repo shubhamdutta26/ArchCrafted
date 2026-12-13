@@ -332,28 +332,30 @@ pass 'security install cannot be combined with plan'
 # shellcheck source=modules/workflow.sh
 source "$ROOT/modules/workflow.sh"
 (
-    desktop_install() { printf 'desktop\n'; }
+    workflow_required_packages() { printf 'required:%s\n' "$1"; }
+    desktop_install() { printf 'desktop:%s\n' "$1"; }
     apps_install() { printf 'apps:%s\n' "$1"; }
-    integration_install() { printf 'integration\n'; }
-    security_install() { printf 'security:%s\n' "$1"; }
+    integration_install() { printf 'integration:%s\n' "$1"; }
+    security_install() { printf 'security:%s:%s\n' "$1" "$2"; }
     workflow_steps
 ) > "$TMP/stages"
-printf 'desktop\napps:defer-lazyvim\nintegration\nsecurity:vanilla\n' > "$TMP/expected-stages"
+printf '%s\n' 'required:vanilla' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:vanilla:prepared' > "$TMP/expected-stages"
 cmp -s "$TMP/stages" "$TMP/expected-stages"
 pass 'combined workflow order and deferred plugin bootstrap'
 (
-    desktop_install() { printf 'desktop\n'; }
+    workflow_required_packages() { printf 'required:%s\n' "$1"; }
+    desktop_install() { printf 'desktop:%s\n' "$1"; }
     apps_install() { printf 'apps:%s\n' "$1"; }
-    integration_install() { printf 'integration\n'; }
-    security_install() { printf 'security:%s\n' "$1"; }
+    integration_install() { printf 'integration:%s\n' "$1"; }
+    security_install() { printf 'security:%s:%s\n' "$1" "$2"; }
     sudo() { printf '%s\n' "$*"; }
-    greeter_install_custom() { printf 'custom-greeter:%s\n' "$1"; }
-    personal_packages_install() { printf 'personal-packages\n'; }
+    greeter_install_custom() { printf 'custom-greeter:%s:%s\n' "$1" "$2"; }
+    personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
     workflow_steps personal
 ) > "$TMP/personal-stages"
-printf 'desktop\n-n pacman -Syu --needed --noconfirm noto-fonts noto-fonts-emoji noto-fonts-cjk qt5ct qt6ct adw-gtk-theme gtk4 gsettings-desktop-schemas\napps:defer-lazyvim\npersonal-packages\nintegration\nsecurity:personal\ncustom-greeter:install\n-n /usr/bin/python3 -B %s/scripts/install-personal-greeter.py\n-n /usr/bin/noctalia-greeter passwordless-sync enable %s\n' "$ROOT" "$(id -un)" > "$TMP/expected-personal-stages"
+printf '%s\n' 'required:personal' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'personal-packages:prepared' 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:personal:prepared' 'custom-greeter:install:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/install-personal-greeter.py" "-n /usr/bin/noctalia-greeter passwordless-sync enable $(id -un)" > "$TMP/expected-personal-stages"
 cmp -s "$TMP/personal-stages" "$TMP/expected-personal-stages"
-pass 'official fallback fonts and Qt configuration tools are personal-only'
+pass 'personal workflow uses prepared packages and preserves configuration ordering'
 (
     python3() { printf 'python:%s\n' "${1##*/}"; }
     bash() { printf 'bash:%s:%s\n' "${1##*/}" "$2"; }
@@ -463,20 +465,8 @@ pass 'acceptance helper argument validation'
     if (create_system_backup greeter) > "$TMP/backup-error" 2>&1; then fail 'unsafe greeter backup accepted'; fi
 )
 pass 'system backups: missing directory, reuse and unsafe paths'
-(
-    sudo() { printf '%s\n' "$@"; }
-    install_base_and_packages hyprland noctalia > "$TMP/base-transaction"
-    printf '%s\n' -n pacman -Syu --needed --noconfirm -- sudo git github-cli less starship curl ca-certificates xdg-utils xdg-user-dirs hyprland noctalia > "$TMP/base-expected"
-    cmp -s "$TMP/base-transaction" "$TMP/base-expected"
-    install_base_and_packages neovim > "$TMP/apps-transaction"
-    grep -Fxq xdg-utils "$TMP/apps-transaction"
-    grep -Fxq xdg-user-dirs "$TMP/apps-transaction"
-)
-# shellcheck disable=SC2016
-grep -Fq 'install_base_and_packages "${DESKTOP_PACKAGES[@]}"' modules/desktop.sh
-# shellcheck disable=SC2016
-grep -Fq 'install_base_and_packages neovim wl-clipboard udisks2 "${packages[@]}"' modules/apps.sh
-pass 'base packages included in early desktop and application transactions'
+bash tests/test-package-transactions.sh
+pass 'consolidated package transactions, standalone stages and fail-closed prepared mode'
 mkdir "$TMP/mock-pacman"
 cat > "$TMP/mock-pacman/pacman" <<'MOCK'
 #!/usr/bin/env bash

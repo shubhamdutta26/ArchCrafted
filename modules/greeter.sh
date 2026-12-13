@@ -22,16 +22,20 @@ greeter_install_custom() (
         fi
         die "Official greeter $repo differs from reviewed $GREETER_BASE_VERSION. Update the custom recipe before installing the personal profile."
     fi
-    # Full transaction, before compiling against the final system libraries.
-    sudo -n pacman -Syu --needed --noconfirm -- base-devel meson ninja nlohmann-json stb wayland-protocols gnupg
-    repo=$(greeter_repository_version) || die 'Cannot determine official greeter version after upgrade.'
-    [[ -n $repo && $repo != *$'\n'* ]] || die 'Invalid official greeter version.'
-    if ! greeter_version_supported "$repo"; then
-        if [[ $mode == update ]]; then
-            log "WARNING: Greeter changed during upgrade to $repo; leaving official package installed. Review custom recipe."
-            return 0
-        fi
-        die "Greeter changed during upgrade to $repo; review custom recipe."
+    # The full upgrade has already completed in the combined/update workflow.
+    # Never refresh databases again while compiling against those libraries.
+    local entries
+    local -a build_packages
+    entries=$(package_targets "$ROOT/profiles/personal/packages/greeter-build.txt") || die 'Cannot collect greeter build tools.'
+    [[ -n $entries ]] || die 'Missing greeter build tools.'
+    mapfile -t build_packages <<< "$entries"
+    if [[ ${2:-} == prepared ]]; then
+        required_package_stage prepared "$ROOT/profiles/personal/packages/greeter-build.txt"
+        pacman -Q -- base-devel git >/dev/null || die 'Missing core greeter build tools.'
+    elif [[ $mode == update ]]; then
+        sudo -n pacman -S --needed --noconfirm -- base-devel git "${build_packages[@]}"
+    else
+        die 'Greeter build requires a completed full package upgrade.'
     fi
     installed=$(pacman -Q noctalia-greeter) || die 'Official greeter must be installed first.'
     comparison=$(vercmp "$GREETER_CUSTOM_VERSION" "${installed#* }") || die 'Cannot compare greeter versions.'

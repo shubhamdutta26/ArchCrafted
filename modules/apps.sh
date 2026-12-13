@@ -42,7 +42,6 @@ apps_guard() {
 apps_install() (
     local mode=${1:-standalone}
     local brave_commit lazy_commit work tool keeper='' hypr=$HOME/.config/hypr/hyprland.lua
-    local -a packages
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Use a fresh Arch VM from a local text console.'
     brave_commit=$(read_reviewed_commit "$ROOT/sources/brave-bin.commit") || die 'Reviewed Brave AUR pin required; see docs/APPLICATIONS.md.'
     lazy_commit=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit") || die 'Reviewed LazyVim starter pin required; see docs/APPLICATIONS.md.'
@@ -59,8 +58,9 @@ apps_install() (
     sudo -v
     (while sleep 30; do sudo -n -v || exit; done) &
     keeper=$!
-    mapfile -t packages < <(grep -vE '^(#|$)' "$ROOT/packages/apps.txt")
-    install_base_and_packages neovim wl-clipboard udisks2 "${packages[@]}" 2>&1 | tee -a "$LOG_FILE"
+    local package_mode=standalone
+    if [[ $mode == defer-lazyvim ]]; then package_mode=prepared; fi
+    required_package_stage "$package_mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" "$ROOT/packages/apps.txt" 2>&1 | tee -a "$LOG_FILE"
     # Fail before downloading/building third-party applications if a tool is absent.
     for tool in xdg-mime update-desktop-database python3 openssl nvim; do
         command -v "$tool" >/dev/null || die "Missing application prerequisite: $tool"

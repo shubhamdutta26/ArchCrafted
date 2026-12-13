@@ -48,8 +48,10 @@ sudo reboot
 
 Application installation deliberately refuses to overwrite existing app configurations. On a
 partial failure restore the VM snapshot rather than deleting files blindly.
-Standard XDG paths are required. Application installation uses a full pacman upgrade and build
-prerequisites (`base-devel`); some dependencies are substantial. GVFS SMB and MTP backends are installed; RAW support remains optional. Signed
+Standard XDG paths are required. Standalone application installation uses a full
+pacman upgrade with base, desktop and application manifests; the combined
+workflow instead verifies packages installed by its earlier transaction. Build
+prerequisites (`base-devel`) are included; some dependencies are substantial. GVFS SMB and MTP backends are installed; RAW support remains optional. Signed
 Strata stable archive is verified against a pinned upstream key; no checksum-only
 fallback. It is installed per-user, including its launcher and FileManager1
 service. Native file chooser setup uses the installed signed binary after sudo
