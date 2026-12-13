@@ -1,0 +1,58 @@
+# Personal research and writing applications from trusted Arch repositories.
+zotero
+typst
+r
+zettlr
+pandoc-cli
+libreoffice-fresh
+jre-openjdk
+
+# Additional fonts (do not change desktop font preferences).
+otf-libertinus
+otf-montserrat
+ttf-firacode-nerd
+ttf-opensans
+ttf-ibm-plex
+
+# Backup, messaging and VPN clients.
+pika-backup
+signal-desktop
+tailscale
+proton-vpn-gtk-app
+
+# Disk and filesystem utilities.
+parted
+dosfstools
+exfatprogs
+
+# TeX Live for document preparation and PDF export.
+texlive-xetex
+texlive-fontsrecommended
+texlive-latexrecommended
+texlive-latexextra
+texlive-plaingeneric
+texlive-luatex
+texlive-fontsextra
+
+# Everyday command-line tools (core manifest packages are not repeated).
+bash-completion
+wget
+rsync
+unzip
+zip
+7zip
+unrar
+man-db
+man-pages
+bat
+eza
+fastfetch
+btop
+tree
+jq
+zoxide
+trash-cli
+pciutils
+usbutils
+nodejs
+npm

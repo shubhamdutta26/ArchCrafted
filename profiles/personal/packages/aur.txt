@@ -1,0 +1,4 @@
+# Reviewed AUR applications; each requires a current pinned commit in sources/.
+quarto-cli-bin
+rstudio-desktop-bin
+positron-ide-bin

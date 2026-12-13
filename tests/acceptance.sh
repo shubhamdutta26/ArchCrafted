@@ -125,6 +125,16 @@ installed_profile() {
     cat -- "$run/desktop-profile"
 }
 if [[ $(installed_profile) == personal ]]; then
+    check 'personal official applications installed' manifest_installed "$ROOT/profiles/personal/packages/official.txt"
+    check 'personal reviewed AUR applications installed' manifest_installed "$ROOT/profiles/personal/packages/aur.txt"
+    personal_build_account_absent() { ! getent passwd | grep -E '^adaur-' >/dev/null; }
+    check 'no temporary personal AUR build account remains' personal_build_account_absent
+    check 'Quarto CLI responds' quarto --version
+    check 'Positron CLI responds' positron --version
+    expected='0:0:4755'
+    check 'Positron sandbox root ownership and mode' value_is stat -c '%u:%g:%a' /usr/share/positron/chrome-sandbox
+    check 'Typst CLI responds' typst --version
+    check 'R responds' R --version
     # shellcheck source=modules/greeter.sh
     source "$ROOT/modules/greeter.sh"
     expected="noctalia-greeter $GREETER_CUSTOM_VERSION"

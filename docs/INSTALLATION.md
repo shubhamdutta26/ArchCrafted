@@ -47,6 +47,51 @@ behind; restore the snapshot. This is defense in depth, not a clean chroot or
 proof of safety; installing a package remains a privileged trust decision.
 Verify sandbox behavior on the VM.
 
+## Personal applications and command-line tools
+
+The combined personal profile also installs `profiles/personal/packages/official.txt`
+(research and writing tools, fonts, backup and messaging clients, VPN clients,
+disk utilities, selected TeX Live collections and everyday command-line tools)
+from trusted Arch repositories. Core tools already listed in the common manifests
+are not repeated. Node.js is installed as `nodejs`, with `npm` separately; no
+additional shell initialization, aliases or global npm packages are configured.
+Vanilla remains unchanged. The extra fonts do not change desktop font settings.
+Tailscale is installed only; the installer does not enable tailscaled, enroll a
+device or change firewall policy for it. VPN accounts and backup configuration
+remain manual. To add these to an existing Arch desktop without reapplying its
+configuration, run as the normal user:
+
+```bash
+bash install.sh --install-personal-packages
+```
+
+This is a full Arch package upgrade plus a `--needed` installation, not a
+partial upgrade. Review Arch news and take a backup first. This transaction may
+upgrade the greeter or other desktop packages; it does not reapply the custom
+greeter patch. Prefer testing on a disposable VM. It does not restore
+application settings or R libraries. Adding a name to `official.txt` makes it
+part of future personal installations; removing one does not uninstall it.
+`--update` also installs newly listed personal packages on a completed personal
+profile installation. The standalone command is available for other existing systems.
+
+Quarto (`quarto-cli-bin`), RStudio (`rstudio-desktop-bin`) and Positron
+(`positron-ide-bin`) are installed
+from the reviewed AUR manifest `aur.txt`. Their exact recipe commits are in
+`sources/`. Installation and personal-profile updates refuse stale or unavailable
+AUR pins before package changes; a new upstream commit requires recipe review and
+pin maintenance. Recipes build as temporary non-login users with protected home,
+verified source checksums, and official dependencies installed outside makepkg.
+The reviewed RStudio recipe's `.SRCINFO` has a stale `provides` version; makepkg
+uses the correct version from PKGBUILD. Positron repackages the upstream Posit
+DEB with pinned SHA-256 checksums. Its recipe installs a setuid Chromium sandbox
+helper (`/usr/share/positron/chrome-sandbox`, mode 4755); this is a privileged
+runtime component, not a sandbox for the AUR build. Verify its root ownership,
+permissions and GUI behavior on the VM; do not launch with `--no-sandbox`.
+System R and Python are already in the personal and base package selections;
+additional language environments remain manual. Native application testing is required.
+Do not add arbitrary AUR names without reviewing their dependencies and extending
+the explicit supported-package list. No AUR helper is installed.
+
 ## Inventory and recovery
 
 Private state under `~/.local/state/arch-desktop/` records the package inventory

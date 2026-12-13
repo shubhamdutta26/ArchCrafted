@@ -2,6 +2,8 @@
 
 ## 0.7.0-dev
 
+- Personal applications: 47 official packages (research, writing, fonts, VPN, backup, filesystems, TeX Live and command-line tools) and reviewed Quarto, RStudio and Positron AUR recipes in the personal profile; standalone installation and profile updates supported. Vanilla remains unchanged. Native acceptance pending.
+
 - Personal profile: restore proportional Noto Sans generic UI and web font defaults while retaining Maple Mono NF for monospace and explicit desktop typography. Leave Brave preferences unchanged; browser rendering acceptance pending.
 
 - Personal profile: use nord/astronaut.png as the initial desktop and greeter wallpaper; remove the redundant root wallpaper preset (six favorites remain). Existing user wallpapers are not automatically deleted.

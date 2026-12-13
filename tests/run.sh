@@ -326,9 +326,10 @@ pass 'combined workflow order and deferred plugin bootstrap'
     security_install() { printf 'security\n'; }
     sudo() { printf '%s\n' "$*"; }
     greeter_install_custom() { printf 'custom-greeter:%s\n' "$1"; }
+    personal_packages_install() { printf 'personal-packages\n'; }
     workflow_steps personal
 ) > "$TMP/personal-stages"
-printf 'desktop\n-n pacman -Syu --needed --noconfirm noto-fonts noto-fonts-emoji noto-fonts-cjk qt5ct qt6ct adw-gtk-theme gtk4 gsettings-desktop-schemas\napps:defer-lazyvim\nintegration\nsecurity\ncustom-greeter:install\n-n /usr/bin/python3 -B %s/scripts/install-personal-greeter.py\n-n /usr/bin/noctalia-greeter passwordless-sync enable %s\n' "$ROOT" "$(id -un)" > "$TMP/expected-personal-stages"
+printf 'desktop\n-n pacman -Syu --needed --noconfirm noto-fonts noto-fonts-emoji noto-fonts-cjk qt5ct qt6ct adw-gtk-theme gtk4 gsettings-desktop-schemas\napps:defer-lazyvim\npersonal-packages\nintegration\nsecurity\ncustom-greeter:install\n-n /usr/bin/python3 -B %s/scripts/install-personal-greeter.py\n-n /usr/bin/noctalia-greeter passwordless-sync enable %s\n' "$ROOT" "$(id -un)" > "$TMP/expected-personal-stages"
 cmp -s "$TMP/personal-stages" "$TMP/expected-personal-stages"
 pass 'official fallback fonts and Qt configuration tools are personal-only'
 (
@@ -468,4 +469,6 @@ chmod 755 "$TMP/mock-pacman/pacman"
     grep -Fq 'Planned package missing: xdg-utils' "$TMP/missing-package"
 )
 pass 'complete installation requires all manifest packages'
+bash tests/test-personal-packages.sh
+pass 'personal packages manifest, plan, transaction and failure guards'
 printf '\n%d checks passed.\n' "$passed"

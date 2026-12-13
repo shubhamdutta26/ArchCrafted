@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+# shellcheck source=modules/common.sh
+source "$ROOT/modules/common.sh"
+# shellcheck source=modules/manifests.sh
+source "$ROOT/modules/manifests.sh"
+# shellcheck source=modules/sources.sh
+source "$ROOT/modules/sources.sh"
+# shellcheck source=modules/personal-packages.sh
+source "$ROOT/modules/personal-packages.sh"
+TMP=$(mktemp -d)
+trap 'rm -rf -- "$TMP"' EXIT
+personal=$(personal_package_dir)
+validate_manifests "$ROOT/packages" "$personal"
+bash "$ROOT/install.sh" --plan > "$TMP/vanilla"
+bash "$ROOT/install.sh" --plan --profile personal > "$TMP/personal"
+mapfile -t official < <(grep -vE '^(#|$)' "$personal/official.txt")
+mapfile -t aur < <(grep -vE '^(#|$)' "$personal/aur.txt")
+for name in "${official[@]}" "${aur[@]}"; do
+    grep -Fxq "  $name" "$TMP/personal"
+    if grep -Fxq "  $name" "$TMP/vanilla"; then exit 1; fi
+done
+grep -Fq 'personal reviewed AUR packages' "$TMP/personal"
+mkdir "$TMP/manifests"
+cp "$personal/"*.txt "$TMP/manifests/"
+printf 'kitty\n' >> "$TMP/manifests/official.txt"
+if (validate_manifests "$ROOT/packages" "$TMP/manifests") > "$TMP/failure" 2>&1; then exit 1; fi
+grep -Fq 'Duplicate package: kitty' "$TMP/failure"
+cp "$personal/official.txt" "$TMP/manifests/official.txt"
+printf '%s\n' '--noconfirm' >> "$TMP/manifests/official.txt"
+if (validate_manifests "$ROOT/packages" "$TMP/manifests") > "$TMP/failure" 2>&1; then exit 1; fi
+grep -Fq 'Invalid package' "$TMP/failure"
+(
+    personal_aur_pin_current() { [[ $2 =~ ^[0-9a-f]{40}$ ]]; }
+    personal_aur_build_install() { printf '%s %s\n' "$1" "$2" >> "$TMP/builds"; }
+    sudo() { printf '%s\n' "$@" > "$TMP/transaction"; }
+    # shellcheck disable=SC2032
+    pacman() { [[ $# == 3 && $1 == -Q && $2 == -- ]]; }
+    personal_packages_install
+    # Expected transaction includes all Positron runtime dependencies exactly once.
+    printf '%s\n' -n pacman -Syu --needed --noconfirm -- "${official[@]}" base-devel git bash sqlite libxkbcommon \
+        alsa-lib at-spi2-core cairo dbus expat glib2 gtk3 libcups libsecret \
+        libx11 libxcb libxcomposite libxdamage libxext libxfixes libxkbfile \
+        libxrandr mesa nspr nss pango systemd-libs xdg-utils > "$TMP/expected"
+    cmp -s "$TMP/transaction" "$TMP/expected"
+    for name in "${aur[@]}"; do
+        grep -Fxq "$name $(read_reviewed_commit "$ROOT/sources/$name.commit")" "$TMP/builds"
+    done
+    [[ $(wc -l < "$TMP/builds") == "${#aur[@]}" ]]
+    personal_aur_pin_current() { return 1; }
+    rm "$TMP/transaction"
+    if (personal_packages_install) > "$TMP/failure" 2>&1; then exit 1; fi
+    grep -Fq 'Personal AUR pin stale or unavailable' "$TMP/failure"
+    [[ ! -e $TMP/transaction ]]
+    personal_aur_pin_current() { return 0; }
+    personal_aur_build_install() { return 1; }
+    if (personal_packages_install) > "$TMP/failure" 2>&1; then exit 1; fi
+    grep -Fq 'Personal AUR installation failed' "$TMP/failure"
+    personal_aur_build_install() { return 0; }
+    # shellcheck disable=SC2032
+    pacman() { [[ $3 != "${official[0]}" ]]; }
+    if (verify_personal_packages) > "$TMP/failure" 2>&1; then exit 1; fi
+    grep -Fq "Personal official package missing: ${official[0]}" "$TMP/failure"
+    # shellcheck disable=SC2032
+    pacman() { [[ $3 != "${aur[0]}" ]]; }
+    if (verify_personal_packages) > "$TMP/failure" 2>&1; then exit 1; fi
+    grep -Fq "Personal aur package missing: ${aur[0]}" "$TMP/failure"
+    sudo() { return 1; }
+    if (personal_packages_install) > "$TMP/failure" 2>&1; then exit 1; fi
+    grep -Fq 'Personal official package transaction failed' "$TMP/failure"
+)
+(
+    for name in "${aur[@]}"; do
+        pin=$(read_reviewed_commit "$ROOT/sources/$name.commit")
+        timeout() { printf '%s\trefs/heads/master\n' "$pin"; }
+        personal_aur_pin_current "$name" "$pin"
+        if personal_aur_pin_current "$name" 0000000000000000000000000000000000000000; then exit 1; fi
+        if personal_aur_pin_current unreviewed "$pin"; then exit 1; fi
+        grep -Fxq "    reviewed pin: $pin" "$TMP/personal"
+    done
+)
+grep -Fq -- '--property=ProtectHome=yes' "$ROOT/modules/personal-packages.sh"
+grep -Fq -- '--property=NoNewPrivileges=yes' "$ROOT/modules/personal-packages.sh"
+grep -Fq 'makepkg --verifysource --noconfirm' "$ROOT/modules/personal-packages.sh"
+if grep -Eq 'makepkg .*--syncdeps|makepkg .*--skip' "$ROOT/modules/personal-packages.sh"; then exit 1; fi
+if bash "$ROOT/install.sh" --install-personal-packages --profile personal > "$TMP/failure" 2>&1; then exit 1; fi
+printf '%s\n' 'PASS: personal packages tests'

@@ -29,6 +29,9 @@ workflow_steps() {
         sudo -n pacman -Syu --needed --noconfirm noto-fonts noto-fonts-emoji noto-fonts-cjk qt5ct qt6ct adw-gtk-theme gtk4 gsettings-desktop-schemas
     fi
     apps_install defer-lazyvim
+    if [[ ${1:-vanilla} == personal ]]; then
+        personal_packages_install
+    fi
     integration_install
     security_install
     if [[ ${1:-vanilla} == personal ]]; then
@@ -58,6 +61,7 @@ workflow_user_setup() {
 workflow_install() (
     local run keeper='' work='' lock lazy_commit profile=$1
     workflow_guard
+    if [[ $profile == personal ]]; then personal_aur_guard; fi
     lock="$(dirname "$LOG_FILE")/install.lock"
     # Persistent lock on failure: a partial package transaction is not safe to retry blindly.
     mkdir -- "$lock" || die 'Previous or concurrent installation detected; restore clean snapshot before retrying.'
@@ -87,6 +91,9 @@ workflow_install() (
     lazyvim_install "$work/lazyvim"
     cp -- "$HOME/.config/nvim/lazy-lock.json" "$run/lazy-lock.json"
     verify_manifest_packages
+    if [[ $profile == personal ]]; then
+        verify_personal_packages
+    fi
     workflow_user_setup "$profile" 2>&1 | tee -a "$LOG_FILE"
     workflow_inventory "$run" after
     printf '%s\n' "$LOG_FILE" > "$run/log-path"
@@ -104,20 +111,28 @@ workflow_update() (
     [[ -t 0 ]] || die 'Run updates in an interactive terminal.'
     pacman -Q brave-bin >/dev/null || die 'Expected Brave package missing.'
     security_package_policy
+    if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
+        validate_manifests "$ROOT/packages" "$(personal_package_dir)"
+        personal_aur_guard
+    fi
     sudo -v
     (while sleep 30; do sudo -n -v || exit; done) &
     keeper=$!
     trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; if [[ -n $work ]]; then rm -rf -- "$work"; fi; sudo -k >/dev/null 2>&1 || true' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    sudo -n pacman -Syu --noconfirm 2>&1 | tee -a "$LOG_FILE"
     if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
+        personal_official_install update 2>&1 | tee -a "$LOG_FILE"
         greeter_install_custom update 2>&1 | tee -a "$LOG_FILE"
+        personal_aur_install 2>&1 | tee -a "$LOG_FILE"
+        verify_personal_packages
+    else
+        sudo -n pacman -Syu --noconfirm 2>&1 | tee -a "$LOG_FILE"
     fi
     pin=$(read_reviewed_commit "$ROOT/sources/brave-bin.commit") || die 'Official updates applied; Brave pin missing. Review and update separately.'
     brave_pin_current "$pin" || die 'Official updates applied; Brave pin is stale or unavailable. Review and publish a new pin promptly.'
     work=$(mktemp -d)
     brave_prepare "$work/brave" "$pin"
     brave_install "$work/brave" 2>&1 | tee -a "$LOG_FILE"
-    log 'Official packages and reviewed Brave updated. Use Strata Settings > Updates for signed in-app updates; LazyVim updates are separate. See docs/INSTALLATION.md. Reboot if required.'
+    log 'Official packages and reviewed AUR applications updated. Use Strata Settings > Updates for signed in-app updates; LazyVim updates are separate. See docs/INSTALLATION.md. Reboot if required.'
 )
