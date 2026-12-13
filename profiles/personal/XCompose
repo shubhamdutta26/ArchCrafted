@@ -1,0 +1,162 @@
+# ArchCrafted: public scientific Compose shortcuts
+# Press and release Right Alt, then type the sequence.
+# Add personal shortcuts ONLY to ~/.XCompose.local.
+# After editing that private file, run xcompose-refresh and restart apps.
+# After editing this public table, reinstall the helper from the repository:
+# python3 scripts/personal-dotfiles.py --install-compose-refresh --replace
+# Never put personal information in this public repository file.
+# Standard locale defaults first.
+include "%L"
+
+# Greek characters (lowercase)
+<Multi_key> <a> <l> : "α"  # Alpha
+<Multi_key> <b> <t> : "β"  # Beta
+<Multi_key> <g> <m> : "γ"  # Gamma
+<Multi_key> <d> <l> : "δ"  # Delta
+<Multi_key> <e> <p> : "ε"  # Epsilon
+<Multi_key> <z> <t> : "ζ"  # Zeta
+<Multi_key> <e> <t> : "η"  # Eta
+<Multi_key> <t> <h> : "θ"  # Theta
+<Multi_key> <i> <o> : "ι"  # Iota
+<Multi_key> <k> <p> : "κ"  # Kappa
+<Multi_key> <l> <d> : "λ"  # Lambda
+<Multi_key> <m> <u> : "μ"  # Mu
+<Multi_key> <n> <u> : "ν"  # Nu
+<Multi_key> <x> <i> : "ξ"  # Xi
+<Multi_key> <o> <c> : "ο"  # Omicron
+<Multi_key> <p> <i> : "π"  # Pi
+<Multi_key> <r> <h> : "ρ"  # Rho
+<Multi_key> <s> <g> : "σ"  # Sigma
+<Multi_key> <t> <a> : "τ"  # Tau
+<Multi_key> <u> <p> : "υ"  # Upsilon
+<Multi_key> <p> <h> : "φ"  # Phi
+<Multi_key> <c> <h> : "χ"  # Chi
+<Multi_key> <p> <s> : "ψ"  # Psi
+<Multi_key> <o> <m> : "ω"  # Omega
+
+# Uppercase Greek (hold Shift for both letters)
+<Multi_key> <A> <L> : "Α"  # Alpha
+<Multi_key> <B> <T> : "Β"  # Beta
+<Multi_key> <G> <M> : "Γ"  # Gamma
+<Multi_key> <D> <L> : "Δ"  # Delta
+<Multi_key> <E> <P> : "Ε"  # Epsilon
+<Multi_key> <Z> <T> : "Ζ"  # Zeta
+<Multi_key> <E> <T> : "Η"  # Eta
+<Multi_key> <T> <H> : "Θ"  # Theta
+<Multi_key> <I> <O> : "Ι"  # Iota
+<Multi_key> <K> <P> : "Κ"  # Kappa
+<Multi_key> <L> <D> : "Λ"  # Lambda
+<Multi_key> <M> <U> : "Μ"  # Mu
+<Multi_key> <N> <U> : "Ν"  # Nu
+<Multi_key> <X> <I> : "Ξ"  # Xi
+<Multi_key> <O> <C> : "Ο"  # Omicron
+<Multi_key> <P> <I> : "Π"  # Pi
+<Multi_key> <R> <H> : "Ρ"  # Rho
+<Multi_key> <S> <G> : "Σ"  # Sigma
+<Multi_key> <T> <A> : "Τ"  # Tau
+<Multi_key> <U> <P> : "Υ"  # Upsilon
+<Multi_key> <P> <H> : "Φ"  # Phi
+<Multi_key> <C> <H> : "Χ"  # Chi
+<Multi_key> <P> <S> : "Ψ"  # Psi
+<Multi_key> <O> <M> : "Ω"  # Omega
+
+# Additional lowercase Greek variants
+<Multi_key> <s> <f> : "ς"  # Final sigma
+<Multi_key> <e> <v> : "ϵ"  # Epsilon variant
+<Multi_key> <t> <v> : "ϑ"  # Theta variant
+<Multi_key> <p> <v> : "ϕ"  # Phi variant
+<Multi_key> <r> <v> : "ϱ"  # Rho variant
+<Multi_key> <p> <w> : "ϖ"  # Pi variant
+<Multi_key> <k> <v> : "ϰ"  # Kappa variant
+
+# Basic mathematical operators
+<Multi_key> <d> <g> : "°"   # Degree
+<Multi_key> <p> <m> : "±"   # Plus-minus
+<Multi_key> <x> <x> : "×"   # Multiplication
+<Multi_key> <d> <v> : "÷"   # Division
+<Multi_key> <m> <i> : "−"   # Minus sign
+<Multi_key> <m> <d> : "·"   # Middle dot
+
+# Comparisons and relations
+<Multi_key> <l> <e> : "≤"   # Less than or equal
+<Multi_key> <g> <e> : "≥"   # Greater than or equal
+<Multi_key> <n> <e> : "≠"   # Not equal
+<Multi_key> <a> <p> : "≈"   # Approximately equal
+<Multi_key> <e> <q> : "≡"   # Equivalent
+<Multi_key> <p> <t> : "∝"   # Proportional to
+
+# Mathematical symbols
+<Multi_key> <o> <o> : "∞"   # Infinity
+<Multi_key> <s> <r> : "√"   # Square root
+<Multi_key> <s> <u> : "∑"   # Summation
+<Multi_key> <p> <r> : "∏"   # Product
+<Multi_key> <i> <t> : "∫"   # Integral
+<Multi_key> <p> <d> : "∂"   # Partial derivative
+<Multi_key> <n> <b> : "∇"   # Nabla
+<Multi_key> <t> <f> : "∴"   # Therefore
+<Multi_key> <b> <c> : "∵"   # Because
+
+# Superscripts and subscripts
+<Multi_key> <s> <2> : "²"   # Superscript 2
+<Multi_key> <s> <3> : "³"   # Superscript 3
+<Multi_key> <b> <1> : "₁"   # Subscript 1
+<Multi_key> <b> <2> : "₂"   # Subscript 2
+
+<Multi_key> <s> <0> : "⁰"
+<Multi_key> <s> <1> : "¹"
+<Multi_key> <s> <4> : "⁴"
+<Multi_key> <s> <5> : "⁵"
+<Multi_key> <s> <6> : "⁶"
+<Multi_key> <s> <7> : "⁷"
+<Multi_key> <s> <8> : "⁸"
+<Multi_key> <s> <9> : "⁹"
+
+<Multi_key> <b> <0> : "₀"
+<Multi_key> <b> <3> : "₃"
+<Multi_key> <b> <4> : "₄"
+<Multi_key> <b> <5> : "₅"
+<Multi_key> <b> <6> : "₆"
+<Multi_key> <b> <7> : "₇"
+<Multi_key> <b> <8> : "₈"
+<Multi_key> <b> <9> : "₉"
+
+# Set theory and logic
+<Multi_key> <e> <l> : "∈"   # Element of
+<Multi_key> <n> <i> : "∉"   # Not an element of
+<Multi_key> <e> <s> : "∅"   # Empty set
+<Multi_key> <s> <b> : "⊂"   # Proper subset
+<Multi_key> <s> <e> : "⊆"   # Subset or equal
+<Multi_key> <u> <n> : "∪"   # Union
+<Multi_key> <i> <c> : "∩"   # Intersection
+<Multi_key> <f> <a> : "∀"   # For all
+<Multi_key> <e> <x> : "∃"   # Exists
+
+# Geometry
+<Multi_key> <p> <l> : "∥"   # Parallel
+<Multi_key> <p> <p> : "⊥"   # Perpendicular
+<Multi_key> <a> <g> : "∠"   # Angle
+<Multi_key> <d> <m> : "⌀"   # Diameter sign
+
+# Arrows
+<Multi_key> <r> <a> : "→"   # Right arrow
+<Multi_key> <l> <a> : "←"   # Left arrow
+<Multi_key> <b> <a> : "↔"   # Both directions
+<Multi_key> <u> <a> : "↑"   # Up arrow
+<Multi_key> <d> <a> : "↓"   # Down arrow
+<Multi_key> <d> <r> : "⇒"   # Implies
+<Multi_key> <d> <b> : "⇔"   # If and only if
+
+# Punctuation and typography
+<Multi_key> <b> <u> : "•"   # Bullet
+<Multi_key> <d> <s> : "…"   # Ellipsis
+<Multi_key> <e> <d> : "–"   # En dash
+<Multi_key> <e> <m> : "—"   # Em dash
+<Multi_key> <c> <k> : "✓"   # Check mark
+<Multi_key> <c> <x> : "✗"   # Cross mark
+
+# Special characters
+<Multi_key> <a> <a> : "Å"   # Angstrom
+<Multi_key> <c> <r> : "©"   # Copyright
+<Multi_key> <r> <g> : "®"   # Registered
+<Multi_key> <t> <m> : "™"   # Trademark
+<Multi_key> <s> <s> : "§"   # Section

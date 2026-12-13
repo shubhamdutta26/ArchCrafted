@@ -94,7 +94,7 @@ LONG_LISTING_BLOCK = NAVIGATION_BLOCK.replace(
 
 
 # Match cat and bcat on interactive sessions only; do not modify scripts.
-BLOCK = LONG_LISTING_BLOCK.replace(
+CAT_BLOCK = LONG_LISTING_BLOCK.replace(
     b"    if command -v bat >/dev/null 2>&1; then\n"
     b"        type -t bcat >/dev/null || alias bcat='bat'\n"
     b"    fi\n", b"",
@@ -107,13 +107,42 @@ BLOCK = LONG_LISTING_BLOCK.replace(
 )
 
 
+# Accept Quarto format flags on either side of the filename. No qvim wrapper.
+BLOCK = CAT_BLOCK.replace(
+    END,
+    b'''if [[ $- == *i* ]] && command -v nvim >/dev/null 2>&1; then
+    if ! declare -F nvim >/dev/null && ! alias nvim >/dev/null 2>&1; then
+        function nvim {
+            local args=() quarto_type="" arg parse_options=1
+            for arg in "$@"; do
+                if (( parse_options )); then
+                    case "$arg" in
+                        --revealjs) quarto_type="revealjs"; continue ;;
+                        --typst) quarto_type="typst"; continue ;;
+                        --) parse_options=0 ;;
+                    esac
+                fi
+                args+=("$arg")
+            done
+            if [[ -n "$quarto_type" ]]; then
+                QUARTO_TYPE="$quarto_type" command nvim "${args[@]}"
+            else
+                command nvim "${args[@]}"
+            fi
+        }
+    fi
+fi
+''' + END,
+)
+
+
 def personal_entry(existing):
     old, mode = existing or (b'', 0o600)
     if BEGIN in old or END in old:
         if old.count(BEGIN) == 1 and old.count(END) == 1:
             if BLOCK in old:
                 return existing
-            for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK):
+            for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK, CAT_BLOCK):
                 if previous in old:
                     return (old.replace(previous, BLOCK, 1), mode)
         raise ValueError('Modified personal shell managed block; review ~/.bashrc manually.')

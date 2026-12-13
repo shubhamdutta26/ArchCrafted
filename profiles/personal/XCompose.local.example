@@ -1,0 +1,15 @@
+# ArchCrafted: private Compose shortcuts
+# Edit this file to add or change personal shortcuts.
+# Press and release Right Alt, then Space, then a letter.
+# Example: <Multi_key> <space> <n> : "Your Name"
+# After saving, run: xcompose-refresh
+# Restart affected applications to load the changes.
+# Keep this file private; never commit or upload it.
+
+# Uncomment the desired lines and replace placeholders locally.
+# <Multi_key> <space> <n> : "Your Name"
+# <Multi_key> <space> <e> : "Your email"
+# <Multi_key> <space> <g> : "Your email"
+# <Multi_key> <space> <w> : "Your email"
+# <Multi_key> <space> <p> : "Your phone"
+# <Multi_key> <space> <m> : "Your email"

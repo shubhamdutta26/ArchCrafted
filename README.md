@@ -94,6 +94,9 @@ or backup if installation fails. Mutating commands check effective official
 repository signature policy. If Git/curl/sudo are missing, provision them during
 base installation or use a full upgrade (`pacman -Syu --needed`).
 Strata and LazyVim updates are separate; reviewed pins must be kept current.
+
+The personal profile includes scientific Compose shortcuts and LazyVim writing templates.
+See [DOTFILES.md](docs/DOTFILES.md) for existing-system preview, private backup, capture and rollback.
 Signed development bootstrap scripts are provided, but release trust setup
 and verification are still pending.
 
