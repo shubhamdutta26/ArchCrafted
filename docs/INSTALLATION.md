@@ -47,13 +47,93 @@ behind; restore the snapshot. This is defense in depth, not a clean chroot or
 proof of safety; installing a package remains a privileged trust decision.
 Verify sandbox behavior on the VM.
 
+## Personal applications and command-line tools
+
+The combined personal profile also installs `profiles/personal/packages/official.txt`
+(research and writing tools, fonts, backup and messaging clients, VPN clients,
+disk utilities, selected TeX Live collections and everyday command-line tools)
+from trusted Arch repositories. Core tools already listed in the common manifests
+are not repeated. Node.js is installed as `nodejs`, with `npm` separately; no global npm packages are configured. GNOME Keyring is explicitly selected
+for Proton VPN secret storage rather than allowing pacman to select ChiPass.
+
+The personal profile also initializes Bash completion, fzf and zoxide and
+uses Eza for interactive `ls`, `ls -l`, `ll`, `ls -la` and `la`, plus
+aliases for Bat and Fastfetch. Zoxide provides `cd`/`cdi` and `z`/`zi` unless
+existing custom navigation is configured. Starship remains
+managed by the existing prompt setup. See `profiles/personal/README.md`.
+For an existing personal installation, run `python3 scripts/personal_shell.py`
+as your normal user, then open a new Bash terminal. Removing a package from
+a manifest does not uninstall it from an existing system.
+Vanilla remains unchanged. The extra fonts do not change desktop font settings.
+Tailscale is installed only; the installer does not enable tailscaled, enroll a
+device or change firewall policy for it. VPN accounts and backup configuration
+remain manual. To add these to an existing Arch desktop without reapplying its
+configuration, run as the normal user:
+
+```bash
+bash install.sh --install-personal-packages
+```
+
+This first completes a full Arch package upgrade, then installs optional personal
+packages from the same synchronized databases (no partial upgrades). Downloads
+are retried up to three times (5 and 10 second pauses), retaining the cache and
+normal signature policy. If the optional batch fails, isolate missing packages
+one at a time; a failed mutating transaction requires a clean pacman database
+check before continuing. Failures are reported at the end, including missing
+packages and skipped AUR recipes; on a combined install the report is saved as
+`personal-package-failures.txt` in the installation record. Core desktop,
+system upgrade, security and database failures still abort. A completed desktop
+may therefore have missing optional packages; acceptance checks still detect
+those. Run the standalone command again after correcting the reported problems.
+This is not full installation resume support.
+Review Arch news and take a backup first. This transaction may
+upgrade the greeter or other desktop packages; it does not reapply the custom
+greeter patch. Prefer testing on a disposable VM. It does not restore
+application settings or R libraries. Adding a name to `official.txt` makes it
+part of future personal installations; removing one does not uninstall it.
+`--update` also installs newly listed personal packages on a completed personal
+profile installation. The standalone command is available for other existing systems.
+
+Quarto (`quarto-cli-bin`), RStudio (`rstudio-desktop-bin`), Positron
+(`positron-ide-bin`) and LocalSend (`localsend-bin`) are installed
+from the reviewed AUR manifest `aur.txt`. Their exact recipe commits are in
+`sources/`. Installation and personal-profile updates skip and report stale or unavailable
+AUR pins; a new upstream commit requires recipe review and pin maintenance. Recipes build as temporary non-login users with protected home,
+verified source checksums, and official dependencies installed outside makepkg.
+The reviewed RStudio recipe's `.SRCINFO` has a stale `provides` version; makepkg
+uses the correct version from PKGBUILD. Positron repackages the upstream Posit
+DEB with pinned SHA-256 checksums. Its recipe installs a setuid Chromium sandbox
+helper (`/usr/share/positron/chrome-sandbox`, mode 4755); this is a privileged
+runtime component, not a sandbox for the AUR build. Verify its root ownership,
+permissions and GUI behavior on the VM; do not launch with `--no-sandbox`.
+System R and Python are already in the personal and base package selections;
+additional language environments remain manual. Native application testing is required.
+Do not add arbitrary AUR names without reviewing their dependencies and extending
+the explicit supported-package list. No AUR helper is installed. LocalSend repackages the upstream DEB with pinned
+SHA-256 checksums. The personal profile automatically configures the nftables
+firewall for LocalSend immediately and at boot, even if the optional package needs a later
+retry. It permits TCP and UDP port 53317 from private/link-local IPv4 addresses
+on standard Ethernet/Wi-Fi interface names (`en*`, `eth*`, `wl*`); other inbound
+ports, forwarding and IPv6 inbound policy remain protected; the vanilla
+profile does not receive the LocalSend exception. Both profiles require the
+firewall loader at NetworkManager startup. This is not
+trusted-network detection: other private-address peers on public Wi-Fi can
+also reach this port. Keep LocalSend closed on untrusted networks and require
+transfer approval. VPN, bridge or nonstandard interface names and IPv6 are not
+covered by the exception. No service autostart is added. Existing personal
+installations can migrate the exact managed firewall using
+`bash scripts/enable-localsend-firewall.sh`, then reboot. The script validates
+and backs up the original rules and refuses unmanaged files. Verify discovery
+and sending/receiving on the intended LAN; client isolation may prevent it.
+
 ## Inventory and recovery
 
 Private state under `~/.local/state/arch-desktop/` records the package inventory
 before and after installation, the installer version and reviewed pins, the
 resulting LazyVim lockfile, selected desktop profile and the log location. A persistent `install.lock`
 prevents repeated/concurrent combined installs and points at the installation
-record. A `complete` file is written only after every stage succeeds. It is not
+record. A `complete` file is written only after required stages succeed; optional
+package failures are recorded separately. It is not
 an automatic rollback mechanism or a backup of your files. If anything fails,
 restore the pre-install VM snapshot, rather than deleting the lock or rerunning
 against a half-installed system. On real hardware take an independent verified

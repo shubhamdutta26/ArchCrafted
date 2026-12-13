@@ -106,7 +106,17 @@ for mime in x-scheme-handler/http x-scheme-handler/https text/html; do
     check "Brave default for $mime" value_is xdg-mime query default "$mime"
 done
 check 'root-owned Brave managed policies match' root_file_matches /etc/brave/policies/managed/arch-desktop.json "$ROOT/config/brave/desktop.json"
-check 'root-owned firewall configuration matches' root_file_matches /etc/nftables.conf "$ROOT/config/security/nftables.conf"
+installed_profile() {
+    local run
+    record_ok || return 1
+    IFS= read -r run < "$HOME/.local/state/arch-desktop/install.lock/run" || return 1
+    cat -- "$run/desktop-profile"
+}
+if [[ $(installed_profile) == personal ]]; then
+    check 'root-owned personal firewall configuration matches' root_file_matches /etc/nftables.conf "$ROOT/config/security/nftables-personal.conf"
+else
+    check 'root-owned firewall configuration matches' root_file_matches /etc/nftables.conf "$ROOT/config/security/nftables.conf"
+fi
 check 'root-owned sysctl configuration matches' root_file_matches /etc/sysctl.d/90-arch-desktop.conf "$ROOT/config/security/90-arch-desktop.conf"
 expected=1
 for key in kernel.dmesg_restrict fs.protected_hardlinks fs.protected_symlinks; do
@@ -118,13 +128,21 @@ build_account_absent() { ! getent passwd | grep -E '^adbrave-' >/dev/null; }
 check 'no temporary Brave build account remains' build_account_absent
 greeter_build_account_absent() { ! getent passwd | grep -E '^adgreeter-' >/dev/null; }
 check 'no temporary greeter build account remains' greeter_build_account_absent
-installed_profile() {
-    local run
-    record_ok || return 1
-    IFS= read -r run < "$HOME/.local/state/arch-desktop/install.lock/run" || return 1
-    cat -- "$run/desktop-profile"
-}
 if [[ $(installed_profile) == personal ]]; then
+    check 'Noctalia LazyVim colorscheme generated' test -s "$HOME/.config/nvim/colors/noctalia.lua"
+    check 'Noctalia LazyVim plugin spec generated' test -s "$HOME/.config/nvim/lua/plugins/noctalia.lua"
+    check 'personal official applications installed' manifest_installed "$ROOT/profiles/personal/packages/official.txt"
+    check 'personal reviewed AUR applications installed' manifest_installed "$ROOT/profiles/personal/packages/aur.txt"
+    personal_build_account_absent() { ! getent passwd | grep -E '^adaur-' >/dev/null; }
+    check 'no temporary personal AUR build account remains' personal_build_account_absent
+    check 'Quarto CLI responds' quarto --version
+    check 'Positron CLI responds' positron --version
+    check 'LocalSend executable installed' test -x /usr/bin/localsend
+    check 'LocalSend desktop launcher installed' test -f /usr/share/applications/localsend.desktop
+    expected='0:0:4755'
+    check 'Positron sandbox root ownership and mode' value_is stat -c '%u:%g:%a' /usr/share/positron/chrome-sandbox
+    check 'Typst CLI responds' typst --version
+    check 'R responds' R --version
     # shellcheck source=modules/greeter.sh
     source "$ROOT/modules/greeter.sh"
     expected="noctalia-greeter $GREETER_CUSTOM_VERSION"

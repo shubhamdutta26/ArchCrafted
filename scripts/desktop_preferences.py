@@ -12,7 +12,7 @@ SCREENSHOT_SETTING = '~/' + SCREENSHOT_DIR
 # New defaults are added only where a previously captured profile has no value.
 # The screenshot path is intentionally fixed and portable; do not export local paths.
 EXTRA = {
-    'bar.default': {'capsule_radius': 4.0},
+    'bar.default': {'capsule_radius': 4.0, 'shadow': False},
     'shell': {'corner_radius_scale': 0.0, 'font_family': 'Maple Mono NF'},
     'shell.animation': {'enabled': True, 'speed': 1.2},
     'widget.workspaces': {'style': 'regular', 'capsule_radius': 4.0,

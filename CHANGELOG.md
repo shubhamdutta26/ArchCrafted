@@ -2,6 +2,20 @@
 
 ## 0.7.0-dev
 
+- Personal profile: retry missing LazyVim theme generation after Noctalia IPC is ready, preserving native palette generation and live updates. Add first-login acceptance checks. Native fresh-login validation pending.
+
+- Personal profile: make interactive `cat` and `bcat` equivalent and launch Proton VPN once per graphical login when installed. Preserve shell migration safeguards, manual VPN sign-in, user connection settings and vanilla defaults.
+
+- Make firewall loading mandatory during installation and before NetworkManager startup; verify live kernel policies. Disable only the personal top-bar shadow. Deduplicate optional failure reports, guard database consistency during download fallback and reduce repetitive retry test output.
+
+- Personal profile: configure a narrowly scoped IPv4 LocalSend firewall exception for standard Ethernet/Wi-Fi interfaces; preserve vanilla default-deny rules and provide a guarded existing-system migration. Native firewall syntax, post-reboot rules and LocalSend transfers reported working on the test PC.
+
+- Restore selected TeX Live packages; retry downloads, isolate failed optional packages, report failures without aborting required desktop setup. Required upgrade and database guards remain strict. Integrate reviewed LocalSend binary recipe with official dependencies; retain default-deny firewall.
+
+- Personal Bash environment: completion, fzf bindings, zoxide navigation and optional tool aliases; retain Starship and existing user configuration. Remove Btop and select GNOME Keyring for Proton VPN secret storage.
+
+- Personal applications: official packages (research, writing, fonts, VPN, backup, filesystems, TeX Live and command-line tools) and reviewed Quarto, RStudio and Positron AUR recipes in the personal profile; standalone installation and profile updates supported. Vanilla remains unchanged. Native acceptance pending.
+
 - Personal profile: restore proportional Noto Sans generic UI and web font defaults while retaining Maple Mono NF for monospace and explicit desktop typography. Leave Brave preferences unchanged; browser rendering acceptance pending.
 
 - Personal profile: use nord/astronaut.png as the initial desktop and greeter wallpaper; remove the redundant root wallpaper preset (six favorites remain). Existing user wallpapers are not automatically deleted.

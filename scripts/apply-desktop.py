@@ -19,6 +19,7 @@ import tomllib
 from install_personal_wallpapers import plan_wallpapers, install_wallpapers
 
 from desktop_prompt import atomic_file, prompt_entry, read_file, safe_path, verify_bash
+from personal_shell import personal_entry
 from desktop_preferences import (ensure_screenshots, screenshot_path, with_defaults,
                                  ensure_wallpapers, wallpaper_path)
 
@@ -247,7 +248,7 @@ def build(home):
     remaining = prune(state_data, managed)
     if old_state is not None and remaining != toml_data(old_state):
         changes[OVERRIDE] = (dump(remaining), 0o600) if remaining else None
-    changes['.bashrc'] = prompt_entry(current(home, '.bashrc'))
+    changes['.bashrc'] = personal_entry(prompt_entry(current(home, '.bashrc')))
     return changes
 
 

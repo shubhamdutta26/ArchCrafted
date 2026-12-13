@@ -25,6 +25,9 @@ source "$ROOT/modules/lazyvim.sh"
 # shellcheck source=modules/apps.sh
 source "$ROOT/modules/apps.sh"
 
+# shellcheck source=modules/personal-packages.sh
+source "$ROOT/modules/personal-packages.sh"
+
 # shellcheck source=modules/hardware.sh
 source "$ROOT/modules/hardware.sh"
 # shellcheck source=modules/services.sh
@@ -42,13 +45,14 @@ source "$ROOT/modules/workflow.sh"
 usage() {
     printf 'Arch Desktop Installer (%s)\n' "$(cat "$ROOT/VERSION")"
     cat <<'HELP'
-Usage: bash install.sh [--check | --plan | --install | --update | --install-desktop | --install-apps | --install-integration | --install-security | --help | --version]
+Usage: bash install.sh [--check | --plan | --install | --update | --install-desktop | --install-apps | --install-personal-packages | --install-integration | --install-security | --help | --version]
   --check    Validate manifests and local Arch prerequisites (default).
              Writes only a private user-state log; no sudo or network calls.
   --plan     Display planned components and validate manifests; no log.
              Add --profile personal to preview the personal desktop.
   --install-desktop  Install the graphical desktop only, on a fresh Arch system from a TTY.
   --install-apps     Install applications after the desktop, before reboot (reviewed pins required).
+  --install-personal-packages  Install personal official and reviewed AUR applications (fresh or existing Arch).
   --install-integration  Configure hardware and services after applications, before reboot.
   --install-security  Configure security after hardware and services, before reboot.
   --update   Full Arch upgrade and reviewed custom packages; installed systems only.
@@ -72,8 +76,13 @@ main() {
         --help|-h) usage ;;
         --version) cat "$ROOT/VERSION" ;;
         --plan)
-            validate_manifests "$ROOT/packages"; show_plan "$ROOT/packages"
-            desktop_plan; apps_plan; hardware_plan; security_plan
+            if [[ $profile == personal ]]; then
+                validate_manifests "$ROOT/packages" "$(personal_package_dir)"
+            else
+                validate_manifests "$ROOT/packages"
+            fi
+            show_plan "$ROOT/packages"
+            desktop_plan; apps_plan; hardware_plan; security_plan "$profile"
             printf '\nInstallation workflow: combined setup, inventory and recovery record.\n'
             printf 'Desktop profile: %s\n' "$profile"
             printf 'User setup: Screenshots folder, Starship Bash prompt and Git defaults.\n'
@@ -83,6 +92,7 @@ main() {
                 printf 'Personal cursor: pinned Bibata Modern Classic v2.0.7 archive.\n'
                 printf 'Personal greeter: reviewed patched package, square corners, theme wallpapers, initial Nord appearance, 100%% scale, scoped native appearance sync.\n'
                 printf 'Personal GTK theming: adw-gtk-theme, gtk4, gsettings-desktop-schemas.\n'
+                personal_package_plan
                 printf 'Restore and validate the tracked desktop profile before first login; save private backups.\n'
             fi
             ;;
@@ -90,7 +100,7 @@ main() {
             (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
             init_log
             log 'Arch Desktop Installer — checking local prerequisites.'
-            validate_manifests "$ROOT/packages"
+            validate_manifests "$ROOT/packages" "$(personal_package_dir)"
             preflight
             log 'PASS: All prerequisite checks passed. No packages, configuration, or services changed.'
             log "Log: $LOG_FILE"
@@ -112,6 +122,14 @@ main() {
             log "Log: $LOG_FILE"
             security_package_policy
             apps_install
+            ;;
+        --install-personal-packages)
+            (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
+            init_log
+            validate_manifests "$ROOT/packages" "$(personal_package_dir)"
+            preflight
+            log "Log: $LOG_FILE"
+            personal_packages_standalone
             ;;
         --install-integration)
             (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
@@ -143,6 +161,9 @@ main() {
             validate_manifests "$ROOT/packages"
             preflight
             security_package_policy
+            if [[ $profile == personal ]]; then
+                validate_manifests "$ROOT/packages" "$(personal_package_dir)"
+            fi
             workflow_install "$profile"
             ;;
         *) die 'Unknown argument. Use --help.' ;;

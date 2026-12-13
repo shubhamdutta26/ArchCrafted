@@ -9,3 +9,9 @@ hl.env("QT_QPA_PLATFORMTHEME", "qt5ct:qt6ct")
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME XCURSOR_THEME XCURSOR_SIZE")
 end)
+
+-- Launch the VPN GUI once per graphical login, only if the optional package
+-- is installed. Proton itself handles credentials and auto-connect settings.
+hl.on("hyprland.start", function()
+    hl.exec_cmd("sh -c 'if [ -x /usr/bin/protonvpn-app ]; then exec /usr/bin/protonvpn-app; fi'")
+end)

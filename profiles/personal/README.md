@@ -3,6 +3,8 @@
 Baseline: Hyprland 0.57.2 and Noctalia 5.7.0, from the audited desktop.
 This optional profile is applied only with `--install --profile personal`.
 
+- `packages/official.txt`: personal applications installed from trusted Arch repositories.
+- `packages/aur.txt`: reviewed Quarto, RStudio and Positron AUR packages; current pins in `sources/` required.
 - `hyprland/hyprland.lua`: entry point; loads portable modules, existing
   installer integration, the generated theme, then optional local overrides.
 - `hyprland/personal/`: appearance, animations, layout, monitor fallback,
@@ -128,13 +130,13 @@ bindings. The vanilla keymap is unchanged.
 ## Top bar (Phase 3.1)
 
 The initial personal design uses a floating 34 logical-pixel top bar with square
-corners, 8 px edge inset, 10 px end inset, 12 px padding, 6 px widget
+corners, no bar shadow, 8 px edge inset, 10 px end inset, 12 px padding, 6 px widget
 spacing and 96% opacity. The left lane shows workspaces only; the clock remains centered. The right
 lane retains the existing tray filters, status icons and session menu, but
 omits the control-center owl. Battery and volume show icons without numeric
 labels. The launcher and control center remain available via Super+Space
 and Super+Ctrl+O. Colors follow the existing palette. No fonts, global shell rounding,
-window animations, monitor rules, shortcuts or vanilla defaults change.
+window shadows, window animations, monitor rules, shortcuts or vanilla defaults change.
 
 After applying, check the bar on the smallest and largest displays, icon-only volume and battery,
 workspace indicators, tray drawer, remaining widgets, fullscreen behavior,
@@ -367,6 +369,11 @@ existing desktop. Fresh-install acceptance remains pending.
 The captured personal defaults select Gruvbox, automatic theme mode, and
 linked shell/system color-scheme synchronization. Built-in templates are
 GTK 3/4, Hyprland, Kitty and Qt; community templates are LazyVim and Strata.
+The personal Noctalia startup hook retries template application when LazyVim
+is present but its generated colorscheme or plugin spec is missing. It stops
+after three attempts and logs a warning if generation fails. Community template
+downloads require network access on first login. Run `noctalia msg templates-apply`
+to retry manually; check `:echo g:colors_name` in Neovim for `noctalia`.
 Hyprland uses outer gaps of 10, inner gaps of 5, a 2-pixel border and square
 corners. Noctalia owns generated palettes; do not commit generated files or
 local machine configuration.
@@ -487,3 +494,33 @@ system. The full personal installer builds the reviewed custom greeter; profile 
 Validate on a clean Arch VM before release; test login, logout, cursor and
 font appearance, wallpaper, and monitor handling. If login fails, use a TTY
 and inspect `journalctl -b -u greetd`.
+
+### Personal Bash tools
+
+The personal profile adds a guarded block to `~/.bashrc`, backed up with
+the desktop transaction. Existing editor preferences and unrelated aliases are
+retained; the personal profile intentionally sets interactive ls, ll, la, cat and bcat.
+Open a new Bash terminal to activate the changes.
+
+- `Ctrl+R`: fuzzy history; `Ctrl+T`: fuzzy files; `Alt+C`: fuzzy directory selection.
+- `cd NAME` (or `z NAME`) and `cdi` (or `zi`): zoxide navigation (visit directories first). Existing custom cd/z initialization is left alone.
+- `ls`, `ls -l`, `ll`: identical long Eza listings with icons; `ls -la` and `la` include hidden files; `lt` displays a tree.
+- `cat FILE` or `bcat FILE`: identical syntax-highlighted bat output; `ff`: fastfetch on demand.
+- `Tab`: Bash completion; Neovim is the default editor if unset.
+
+Use `builtin cd`, `command ls` or `command cat` for the original commands.
+`rm` remains unchanged, as do non-interactive shells. Starship continues using
+its existing theme. No global npm packages, auto-started
+Fastfetch, or new credentials are configured. Existing installations can
+apply only the shell block with `python3 scripts/personal_shell.py` as a
+normal user; the script backs up `.bashrc` before writing and upgrades the
+exact previous managed block without duplicating it.
+
+### Proton VPN startup
+
+The personal Hyprland session launches `protonvpn-app` once at graphical login
+if installed. Sign in manually the first time. In Proton VPN Settings > General,
+configure Auto connect and optionally Start app minimized. These settings are
+not written by the installer. Do not add a second independent autostart entry.
+This does not establish a VPN before graphical login or guarantee a connection
+before other applications start; the existing mandatory firewall is unchanged.

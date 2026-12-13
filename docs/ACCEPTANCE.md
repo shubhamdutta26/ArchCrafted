@@ -279,3 +279,11 @@ On the personal installation additionally check:
 The screenshot directory is not a backup target and rollback never deletes it.
 Record results; do not mark the release stable until the relevant native gates
 pass.
+
+### Personal LocalSend firewall
+
+On the personal profile, verify `sudo nft list table inet arch_desktop` includes
+only the intended LocalSend TCP/UDP 53317 exception. Test two-way file transfers
+with a peer on a private IPv4 LAN; verify other inbound ports remain blocked.
+Vanilla must not contain the LocalSend chain. Private addressing is not proof
+of network trust; keep the application closed on untrusted Wi-Fi.

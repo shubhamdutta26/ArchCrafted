@@ -2,23 +2,27 @@
 # The manifests are declarative; never eval or source their contents.
 MANIFEST_NAMES=(base desktop apps aur security)
 validate_manifests() {
-    local directory=$1 name file line number count=0
+    local directory=$1 personal=${2:-} name file line number count=0
     local -A seen=()
-    for name in "${MANIFEST_NAMES[@]}"; do
-        file="$directory/$name.txt"
-        [[ -f $file && -r $file ]] || die "Missing manifest: $name.txt"
+    local -a files=()
+    for name in "${MANIFEST_NAMES[@]}"; do files+=("$directory/$name.txt"); done
+    if [[ -n $personal ]]; then
+        files+=("$personal/official.txt" "$personal/aur.txt")
+    fi
+    for file in "${files[@]}"; do
+        [[ -f $file && -r $file ]] || die "Missing manifest: $file"
         number=0
         while IFS= read -r line || [[ -n $line ]]; do
             number=$((number + 1))
             [[ -z $line || $line == \#* ]] && continue
-            [[ $line =~ ^[a-z0-9][a-z0-9@._+-]*$ ]] || die "Invalid package in $name.txt:$number"
-            [[ ! ${seen[$line]+present} ]] || die "Duplicate package: $line ($name.txt:$number)"
+            [[ $line =~ ^[a-z0-9][a-z0-9@._+-]*$ ]] || die "Invalid package in $file:$number"
+            [[ ! ${seen[$line]+present} ]] || die "Duplicate package: $line ($file:$number)"
             seen[$line]=1
             count=$((count + 1))
         done < "$file"
     done
     (( count > 0 )) || die 'Package manifests are empty.'
-    log "PASS: $count unique planned package names across five manifests (syntax only)."
+    log "PASS: $count unique package names across selected manifests (syntax only)."
 }
 show_plan() {
     local directory=$1 name line
