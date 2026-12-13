@@ -374,6 +374,12 @@ expect_failure greeter_version_supported 1.7.3-1
     expect_failure greeter_install_custom install
 )
 pass 'custom greeter recipe integrity and upgrade version guard'
+if (( EUID != 0 )); then
+    python3 tests/test-greeter-theme-handoff.py
+    pass 'greeter session theme handoff and restart guards'
+else
+    printf 'SKIP: greeter session handoff tests require a normal user\n'
+fi
 # Exercise the same pipefail/errexit conditions as the full installer. Never run actual scripts.
 # shellcheck disable=SC2016
 expect_failure bash -c 'set -Eeuo pipefail; ROOT=$PWD; source modules/common.sh; source modules/workflow.sh; python3() { return 0; }; bash() { if [[ $1 == */apply-desktop.sh ]]; then return 19; fi; }; workflow_user_setup personal | cat; echo SHOULD_NOT_REACH'

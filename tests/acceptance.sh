@@ -116,6 +116,21 @@ expected=2
 check 'effective kernel.kptr_restrict = 2' value_is sysctl -n kernel.kptr_restrict
 build_account_absent() { ! getent passwd | grep -E '^adbrave-' >/dev/null; }
 check 'no temporary Brave build account remains' build_account_absent
+greeter_build_account_absent() { ! getent passwd | grep -E '^adgreeter-' >/dev/null; }
+check 'no temporary greeter build account remains' greeter_build_account_absent
+installed_profile() {
+    local run
+    record_ok || return 1
+    IFS= read -r run < "$HOME/.local/state/arch-desktop/install.lock/run" || return 1
+    cat -- "$run/desktop-profile"
+}
+if [[ $(installed_profile) == personal ]]; then
+    # shellcheck source=modules/greeter.sh
+    source "$ROOT/modules/greeter.sh"
+    expected="noctalia-greeter $GREETER_CUSTOM_VERSION"
+    check 'reviewed custom greeter version installed' value_is pacman -Q noctalia-greeter
+    check 'greeter session handoff helper installed' test -x /usr/bin/arch-desktop-greeter-apply-theme
+fi
 printf '\n%d passed; %d failed; %d skipped.\n' "$passed" "$failed" "$skipped"
 printf '%s\n' 'Manual GUI, live firewall, sandbox, update, recovery and hardware tests remain mandatory.'
 (( failed == 0 ))

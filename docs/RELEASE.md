@@ -45,4 +45,4 @@ git diff --check
 On the installed graphical desktop run `bash tests/acceptance.sh`. Review the
 live firewall with `sudo nft list table inet arch_desktop`; successful service
 execution is not proof that rules remain loaded. Do not reinstall over the
-existing system. Test new releases on fresh snapshots.
+existing system. Test new releases on fresh snapshots or spare physical PCs with independent backups.

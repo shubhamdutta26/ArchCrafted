@@ -108,7 +108,7 @@ For the originally tested version, a cached signed official package can be
 restored with `sudo pacman -U /var/cache/pacman/pkg/noctalia-greeter-1.7.2-2-x86_64.pkg.tar.zst`
 only when compatible with installed libraries. Keep a VM snapshot. No login
 manager restart or authentication change is performed by the custom build.
-The new installer path still requires a clean Arch VM acceptance run.
+Record full acceptance on the final revision using a clean Arch VM or a spare physical PC with independent backups. A successful login alone does not complete the native acceptance matrix.
 
 ## Reproducibility
 
