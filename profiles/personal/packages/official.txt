@@ -26,13 +26,6 @@ dosfstools
 exfatprogs
 
 # TeX Live for document preparation and PDF export.
-texlive-xetex
-texlive-fontsrecommended
-texlive-latexrecommended
-texlive-latexextra
-texlive-plaingeneric
-texlive-luatex
-texlive-fontsextra
 
 # Everyday command-line tools (core manifest packages are not repeated).
 bash-completion
