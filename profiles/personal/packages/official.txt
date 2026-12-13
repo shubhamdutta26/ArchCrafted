@@ -18,14 +18,13 @@ ttf-ibm-plex
 pika-backup
 signal-desktop
 tailscale
+gnome-keyring
 proton-vpn-gtk-app
 
 # Disk and filesystem utilities.
 parted
 dosfstools
 exfatprogs
-
-# TeX Live for document preparation and PDF export.
 
 # Everyday command-line tools (core manifest packages are not repeated).
 bash-completion
@@ -40,7 +39,6 @@ man-pages
 bat
 eza
 fastfetch
-btop
 tree
 jq
 zoxide

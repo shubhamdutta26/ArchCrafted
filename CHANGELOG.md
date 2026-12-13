@@ -2,7 +2,9 @@
 
 ## 0.7.0-dev
 
-- Personal applications: 47 official packages (research, writing, fonts, VPN, backup, filesystems, TeX Live and command-line tools) and reviewed Quarto, RStudio and Positron AUR recipes in the personal profile; standalone installation and profile updates supported. Vanilla remains unchanged. Native acceptance pending.
+- Personal Bash environment: completion, fzf bindings, zoxide navigation and optional tool aliases; retain Starship and existing user configuration. Remove Btop and select GNOME Keyring for Proton VPN secret storage.
+
+- Personal applications: 40 official packages (research, writing, fonts, VPN, backup, filesystems and command-line tools) and reviewed Quarto, RStudio and Positron AUR recipes in the personal profile; standalone installation and profile updates supported. Vanilla remains unchanged. Native acceptance pending.
 
 - Personal profile: restore proportional Noto Sans generic UI and web font defaults while retaining Maple Mono NF for monospace and explicit desktop typography. Leave Brave preferences unchanged; browser rendering acceptance pending.
 

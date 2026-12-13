@@ -51,10 +51,17 @@ Verify sandbox behavior on the VM.
 
 The combined personal profile also installs `profiles/personal/packages/official.txt`
 (research and writing tools, fonts, backup and messaging clients, VPN clients,
-disk utilities, selected TeX Live collections and everyday command-line tools)
+disk utilities and everyday command-line tools)
 from trusted Arch repositories. Core tools already listed in the common manifests
-are not repeated. Node.js is installed as `nodejs`, with `npm` separately; no
-additional shell initialization, aliases or global npm packages are configured.
+are not repeated. Node.js is installed as `nodejs`, with `npm` separately; no global npm packages are configured. GNOME Keyring is explicitly selected
+for Proton VPN secret storage rather than allowing pacman to select ChiPass.
+
+The personal profile also initializes Bash completion, fzf and zoxide and
+adds non-destructive aliases for eza, bat and fastfetch. Starship remains
+managed by the existing prompt setup. See `profiles/personal/README.md`.
+For an existing personal installation, run `python3 scripts/personal_shell.py`
+as your normal user, then open a new Bash terminal. Removing a package from
+a manifest does not uninstall it from an existing system.
 Vanilla remains unchanged. The extra fonts do not change desktop font settings.
 Tailscale is installed only; the installer does not enable tailscaled, enroll a
 device or change firewall policy for it. VPN accounts and backup configuration

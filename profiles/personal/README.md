@@ -489,3 +489,21 @@ system. The full personal installer builds the reviewed custom greeter; profile 
 Validate on a clean Arch VM before release; test login, logout, cursor and
 font appearance, wallpaper, and monitor handling. If login fails, use a TTY
 and inspect `journalctl -b -u greetd`.
+
+### Personal Bash tools
+
+The personal profile adds a guarded block to `~/.bashrc`, backed up with
+the desktop transaction. Existing aliases and editor preferences are retained.
+Open a new Bash terminal to activate the changes.
+
+- `Ctrl+R`: fuzzy history; `Ctrl+T`: fuzzy files; `Alt+C`: fuzzy directory selection.
+- `z NAME` and `zi`: zoxide navigation (visit directories first).
+- `ll`, `la`, `lt`: eza long, hidden and tree listings.
+- `bcat FILE`: syntax-highlighted bat output; `ff`: fastfetch on demand.
+- `Tab`: Bash completion; Neovim is the default editor if unset.
+
+The standard `ls`, `cat`, `cd` and `rm` commands are not replaced. Starship
+continues using its existing theme. No global npm packages, auto-started
+Fastfetch, or new credentials are configured. Existing installations can
+apply only the shell block with `python3 scripts/personal_shell.py` as a
+normal user; the script backs up `.bashrc` before writing.

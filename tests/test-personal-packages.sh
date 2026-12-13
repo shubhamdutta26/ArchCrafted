@@ -22,6 +22,8 @@ for name in "${official[@]}" "${aur[@]}"; do
     if grep -Fxq "  $name" "$TMP/vanilla"; then exit 1; fi
 done
 grep -Fq 'personal reviewed AUR packages' "$TMP/personal"
+grep -Fxq '  gnome-keyring' "$TMP/personal"
+if grep -Eq '^  (btop|chipass|texlive-[^ ]+)$' "$TMP/personal"; then exit 1; fi
 mkdir "$TMP/manifests"
 cp "$personal/"*.txt "$TMP/manifests/"
 printf 'kitty\n' >> "$TMP/manifests/official.txt"

@@ -194,6 +194,8 @@ pass 'Strata portal TTY selection and registration failure guards'
 
 python3 tests/test-user-path.py
 pass 'user PATH setup tests'
+python3 tests/test-personal-shell.py
+pass 'personal Bash integration and preservation tests'
 python3 tests/test-strata-preferences.py
 pass 'Strata preferences and Noctalia defaults'
 python3 - <<'PYTEST'

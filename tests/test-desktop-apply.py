@@ -54,6 +54,7 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].stat().st_mode & 0o777, 0o700)
         self.assertIn(b'starship init bash', self.read('.bashrc')[0])
+        self.assertIn(b'arch-desktop personal shell', self.read('.bashrc')[0])
         self.assertIn(b'Maple Mono NF', self.read(app.FONTCONF)[0])
         self.assertIn(b'font_family Maple Mono NF', self.read(app.KITTY)[0])
         self.assertIn(b'disable_ligatures never', self.read(app.KITTY)[0])
