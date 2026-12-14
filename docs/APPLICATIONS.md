@@ -64,6 +64,16 @@ The browser retains its binaries, sandbox, Shields, updates and Safe Browsing.
 Sponsored new-tab content lacks a confirmed dedicated policy in the current policy;
 check the new-tab settings manually. `brave://policy` will display managed status.
 
+## Personal package preferences
+
+The personal official manifest includes GNU Stow, CMake, GCC Fortran, ShellCheck
+and zram-generator. Stow is installed but no external dotfiles are applied
+automatically. The generator package is installed without changing existing swap
+settings; configure swap during the base Arch installation as appropriate.
+Maple Mono NF remains the desktop monospace font; FiraCode Nerd Font is no longer
+an explicit target. Existing installed fonts are not removed. R libraries and
+project-specific environments are maintained separately from ArchCrafted.
+
 ## Acceptance
 
 - Log in through Noctalia Greeter. Test lock, logout and native Polkit prompt.

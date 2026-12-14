@@ -23,7 +23,10 @@ for name in "${official[@]}" "${aur[@]}"; do
 done
 grep -Fq 'personal reviewed AUR packages' "$TMP/personal"
 grep -Fxq '  gnome-keyring' "$TMP/personal"
-if grep -Eq '^  (btop|chipass)$' "$TMP/personal"; then exit 1; fi
+if grep -Eq '^  (btop|chipass|ttf-firacode-nerd)$' "$TMP/personal"; then exit 1; fi
+for name in stow cmake gcc-fortran shellcheck zram-generator; do
+    grep -Fxq "  $name" "$TMP/personal"
+done
 grep -Fxq '  localsend-bin' "$TMP/personal"
 grep -Fxq "    reviewed pin: $(read_reviewed_commit "$ROOT/sources/localsend-bin.commit")" "$TMP/personal"
 for name in texlive-xetex texlive-fontsrecommended texlive-latexrecommended texlive-latexextra texlive-plaingeneric texlive-luatex texlive-fontsextra; do

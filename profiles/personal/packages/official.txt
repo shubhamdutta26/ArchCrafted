@@ -10,7 +10,6 @@ jre-openjdk
 # Additional fonts (do not change desktop font preferences).
 otf-libertinus
 otf-montserrat
-ttf-firacode-nerd
 ttf-opensans
 ttf-ibm-plex
 
@@ -56,3 +55,12 @@ pciutils
 usbutils
 nodejs
 npm
+
+# Portable dotfiles and development tools.
+stow
+cmake
+gcc-fortran
+shellcheck
+
+# Swap generator; retain existing machine-specific swap configuration.
+zram-generator

@@ -1,0 +1,27 @@
+# R runtime and native package compilation (official Arch packages).
+# May overlap base/desktop/personal manifests; deduplicate when integrating.
+r
+base-devel
+gcc-fortran
+cmake
+pkgconf
+git
+# Network, XML, Git and internationalization libraries.
+curl
+openssl
+libxml2
+libgit2
+libssh2
+icu
+# Graphics, font discovery, text shaping and image codecs.
+fontconfig
+freetype2
+harfbuzz
+fribidi
+libpng
+libjpeg-turbo
+libtiff
+libwebp
+cairo
+# Python runtime for reticulate (project environments remain separate).
+python
