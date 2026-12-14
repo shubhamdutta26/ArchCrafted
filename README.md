@@ -53,6 +53,8 @@ sudo reboot
 
 After graphical login, run `bash tests/acceptance.sh` to check the installed system.
 See [installation, updates and recovery](docs/INSTALLATION.md) for details.
+For everyday updates, AUR pin reviews, dotfiles and release preparation, see
+[the maintenance guide](docs/MAINTENANCE.md).
 
 ## Repository rename
 
