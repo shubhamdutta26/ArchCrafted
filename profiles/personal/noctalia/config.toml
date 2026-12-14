@@ -159,7 +159,7 @@ palette_source = "builtin"
 builtin_palette = "Nord"
 
 [[wallpaper.favorite]]
-path = "~/Pictures/Wallpapers/nord/ign_lighthouse.png"
+path = "~/Pictures/Wallpapers/nord/ign_lighthouse.webp"
 theme_mode = "light"
 palette_source = "builtin"
 builtin_palette = "Nord"
@@ -183,7 +183,7 @@ palette_source = "builtin"
 builtin_palette = "Catppuccin"
 
 [[wallpaper.favorite]]
-path = "~/Pictures/Wallpapers/catpuccin/waves.png"
+path = "~/Pictures/Wallpapers/catpuccin/waves.webp"
 theme_mode = "light"
 palette_source = "builtin"
 builtin_palette = "Catppuccin"
