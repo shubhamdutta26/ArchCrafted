@@ -32,7 +32,7 @@ class DotfilesTests(unittest.TestCase):
         return next(dot.state_dir(self.home).glob('backup-*'))
 
     def test_fresh_idempotent_and_rollback(self):
-        self.assertEqual(len(dot.plan(self.home, self.entries)), 8)
+        self.assertEqual(len(dot.plan(self.home, self.entries)), 5)
         self.assertFalse(dot.state_dir(self.home).exists())
         backup = self.apply()
         self.assertFalse(dot.plan(self.home, self.entries))
@@ -64,7 +64,7 @@ class DotfilesTests(unittest.TestCase):
         old = self.home / '.XCompose'
         old.write_text('old')
         real = dot.atomic_file
-        target = self.home / '.config/nvim/lua/config/keymaps.lua'
+        target = self.home / dot.COMMAND
         def fail_once(path, entry):
             if path == target and entry is not None:
                 raise OSError('simulated write failure')
@@ -73,69 +73,35 @@ class DotfilesTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError, 'simulated'):
                 dot.transact(self.home, state, dot.plan(self.home, self.entries))
         self.assertEqual(old.read_text(), 'old')
-        self.assertFalse((self.home / '.config/nvim/lua/config/autocmds.lua').exists())
+        self.assertFalse((self.home / dot.COMMAND).exists())
 
     def test_symlink_and_traversal_rejected(self):
-        (self.home / '.config').symlink_to(self.home / 'elsewhere')
+        (self.home / '.local').symlink_to(self.home / 'elsewhere')
         with self.assertRaisesRegex(ValueError, 'Symlinked'):
             dot.plan(self.home, self.entries)
         with self.assertRaisesRegex(ValueError, 'Invalid backup ID'):
             dot.rollback_changes(self.home, '../invalid')
 
-    def test_capture_private_and_allowlisted(self):
-        self.apply()
-        extra = self.home / '.config/nvim/lazy-lock.json'
-        extra.write_text('{}')
-        (extra.parent / 'secret.txt').write_text('secret')
-        with dot.lock(self.home) as state:
-            dot.capture(self.home, state)
-        candidate = next(dot.state_dir(self.home).glob('capture-*'))
-        self.assertEqual((candidate / '.config/nvim/lazy-lock.json').read_text(), '{}')
-        self.assertFalse((candidate / '.config/nvim/secret.txt').exists())
-        self.assertEqual(candidate.stat().st_mode & 0o777, 0o700)
-        self.assertEqual(dot.desired(), self.entries)
-
-    def test_unmanaged_nvim_files_untouched(self):
-        local = self.home / '.config/nvim/lua/config/remote_clipboard.lua'
+    def test_editor_owned_by_dotfiles(self):
+        local = self.home / '.config/nvim/lua/config/options.lua'
         local.parent.mkdir(parents=True)
-        local.write_text('-- local module')
+        source = self.home / 'external-options.lua'
+        source.write_text('-- Stow-owned options')
+        local.symlink_to(source)
         self.apply()
-        self.assertEqual(local.read_text(), '-- local module')
+        self.assertTrue(local.is_symlink())
+        self.assertEqual(source.read_text(), '-- Stow-owned options')
+        self.assertFalse(any(name.startswith('.config/nvim') for name in self.entries))
 
-    def test_nvim_only_preview_apply_and_rollback(self):
-        # An invalid private Compose file would fail a combined apply. Editor-only
-        # operations must neither read it nor modify any Compose or shell files.
-        untouched = {'.XCompose': b'current compose', '.XCompose.local': b'include invalid',
-                     '.bashrc': b'custom shell', dot.COMMAND: b'old refresh command',
-                     '.config/nvim/lazy-lock.json': b'{}', '.config/nvim/lua/plugins/custom.lua': b'custom'}
-        for name, data in untouched.items():
-            path = self.home / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
-        target = self.home / '.config/nvim/lua/config/options.lua'
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(b'previous options')
-        def run(*args):
-            with patch.object(dot, 'environment', return_value=self.home), patch.object(sys, 'argv', ['dotfiles', *args]):
-                return dot.main()
-        self.assertEqual(run('--nvim-only'), 0)
-        self.assertFalse(dot.state_dir(self.home).exists())
-        self.assertEqual(run('--nvim-only', '--apply'), 1)
-        self.assertEqual(target.read_bytes(), b'previous options')
-        self.assertEqual(run('--nvim-only', '--apply', '--replace'), 0)
-        backup, = dot.state_dir(self.home).glob('backup-*')
-        self.assertFalse(dot.plan(self.home, dot.nvim_entries()))
-        self.assertEqual(run('--nvim-only', '--apply', '--replace'), 0)
-        self.assertEqual(run('--rollback', backup.name), 0)
-        self.assertEqual(target.read_bytes(), b'previous options')
-        for name, data in untouched.items():
-            self.assertEqual((self.home / name).read_bytes(), data)
-
-    def test_nvim_only_rejects_other_actions(self):
-        for action in ('--capture', '--refresh-compose', '--install-compose-refresh', '--list-backups'):
-            with patch.object(sys, 'argv', ['dotfiles', '--nvim-only', action]), self.assertRaises(SystemExit) as exc:
-                dot.main()
-            self.assertEqual(exc.exception.code, 2)
+    def test_legacy_editor_backup_refused(self):
+        backup = self.apply()
+        import json
+        manifest = backup / 'manifest.json'
+        data = json.loads(manifest.read_bytes())
+        data['.config/nvim/lua/config/options.lua'] = {'before': None, 'after': None}
+        manifest.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, 'legacy mixed backup'):
+            dot.rollback_changes(self.home, backup.name)
 
     def test_optional_local_compose(self):
         local = self.home / '.XCompose.local'
@@ -146,13 +112,9 @@ class DotfilesTests(unittest.TestCase):
         self.assertIn(b'private content', entries['.XCompose'][0])
         with dot.lock(self.home) as state:
             dot.transact(self.home, state, dot.plan(self.home, entries))
-            dot.capture(self.home, state)
         self.assertIn('private content', local.read_text())
         self.assertEqual((self.home / '.XCompose').stat().st_mode & 0o777, 0o600)
-        candidate = next(dot.state_dir(self.home).glob('capture-*'))
-        self.assertFalse((candidate / '.XCompose').exists())
-        self.assertFalse(any(b'private content' in p.read_bytes() for p in candidate.rglob('*') if p.is_file()))
-        self.assertFalse(next(dot.state_dir(self.home).glob('capture-*')).joinpath('.XCompose.local').exists())
+        self.assertNotIn(b'private content', (self.home / dot.BUNDLE / 'profiles/personal/XCompose').read_bytes())
         local.chmod(0o644)
         with self.assertRaisesRegex(ValueError, 'mode 0600'):
             dot.desired(self.home)

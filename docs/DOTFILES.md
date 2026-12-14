@@ -1,71 +1,51 @@
-# Personal writing dotfiles
+# Configuration ownership
 
-ArchCrafted's personal profile restores the tracked scientific Compose table and
-three LazyVim configuration files. The vanilla profile is unchanged. The
-existing desktop apply transaction continues to manage the Bash aliases and
-functions, Starship, toolkit settings and Hyprland input configuration. This
-phase does not install R packages or modify Zettui.
+ArchCrafted manages the desktop, base LazyVim starter, toolkit and terminal
+settings, basic Bash defaults, and private local Compose generation. The
+separate dotfiles repository owns the three portable Neovim Lua files and
+interactive `nvim` Quarto flags. R libraries remain independent. Zettui is not
+managed by this installer.
 
-## Fresh installation
-
-`bash install.sh --install --profile personal` overlays the three editor files
-onto the reviewed LazyVim starter **before** plugin bootstrap, after the sudo
-timestamp is invalidated. After desktop profile restoration, it installs the
-Compose file as the login user. Existing application data and an existing
-`~/.XCompose` are refused by the fresh-install guard. Do not rerun the full
-installer on an existing desktop.
-
-| Repository source | Installed destination |
+| Owner | Files |
 | --- | --- |
-| `profiles/personal/XCompose` | `~/.XCompose` |
-| `profiles/personal/nvim/lua/config/autocmds.lua` | `~/.config/nvim/lua/config/autocmds.lua` |
-| `profiles/personal/nvim/lua/config/keymaps.lua` | `~/.config/nvim/lua/config/keymaps.lua` |
-| `profiles/personal/nvim/lua/config/options.lua` | `~/.config/nvim/lua/config/options.lua` |
-| `profiles/personal/hyprland/personal/input.lua` | `~/.config/hypr/personal/input.lua` (desktop apply) |
+| ArchCrafted | Hyprland, Noctalia, Kitty, GTK/Qt, app compatibility, Compose, base shell and Git defaults |
+| Dotfiles | `~/.config/nvim/lua/config/{autocmds,keymaps,options}.lua`, `~/.config/bash/personal.sh` |
+| Local user | `~/.config/bash/local.sh`, `~/.XCompose.local`, identity, credentials, plugin extras and live lockfiles |
 
-## Existing installation (no sudo)
+Fresh personal installs are usable without the separate repository. After first
+login, use the dotfiles repository's portable Stow instructions. Do not stow
+legacy Omarchy Bash, Kitty, Hyprland, Git or Compose over this desktop.
+ArchCrafted does not clone or run a user's dotfiles repository automatically.
 
-Close Neovim, then preview the writing files and Compose refresh helper:
+On an existing installation, stage the portable dotfiles first, then run
+`python3 scripts/personal_shell.py` to migrate the known managed block and
+load the optional portable shell fragment followed by local settings. The
+script refuses manually edited managed blocks and backs up `.bashrc`. Open a
+new terminal. No new editor files are written by ArchCrafted; existing editor
+files remain unchanged. The live LazyVim plugin lockfile is not managed by Stow.
+The base installer still accepts a reviewed `sources/lazyvim-lock.json` if
+provided; without one plugin revisions are resolved during bootstrap.
 
-```sh
-python3 scripts/personal-dotfiles.py
-```
+## Compose management
 
-Inspect any differing files before replacing them. The ordinary apply refuses
-all differing existing files; it can create missing ones and is idempotent.
+Preview with `python3 scripts/personal-dotfiles.py`; apply with `--apply`, or
+`--apply --replace` after reviewing conflicts. `--install-compose-refresh` is
+retained as an alias for the same Compose installation. All changes have private
+backups under `~/.local/state/arch-desktop/personal-dotfiles/`. No Neovim files
+are read or written by these commands. The former `--nvim-only` and `--capture`
+commands are retired; edit/review portable files directly in dotfiles. Never
+capture the generated or private Compose files into a public repository.
 
-```sh
-python3 scripts/personal-dotfiles.py --apply
-# Only if you reviewed and want to replace differing files:
-python3 scripts/personal-dotfiles.py --apply --replace
-```
-
-This copies the three specified editor files, not the LazyVim starter or its
-plugins. Existing plugins, plugin specs, theme files, local clipboard module,
-`lazyvim.json` and live plugin lockfile are not replaced. Use an existing
-standard LazyVim installation (copying these files alone does not install it).
-No network, root, package installation or editor execution is required by
-this standalone command. Standard XDG paths are required; symlinks are refused.
-
-Changes are backed up privately at
-`~/.local/state/arch-desktop/personal-dotfiles/backup-*`. The manifest contains
-previous bytes (base64, not encryption) and permissions, and records hashes
-of applied content. Do not publish or upload these backups. Interrupted writes
-attempt automatic file rollback; newly created empty directories may remain.
-For a failed automatic rollback, use the backup to recover files manually.
-
-```sh
-python3 scripts/personal-dotfiles.py --list-backups
-python3 scripts/personal-dotfiles.py --rollback BACKUP_ID
-```
-
-Rollback refuses later edits rather than silently discarding them and creates
-its own backup so that an ordinary rollback is itself reversible.
+List backups using `--list-backups`; restore a Compose-only backup with
+`--rollback BACKUP_ID`. Legacy mixed backups containing editor files remain on
+disk but automatic rollback refuses them to avoid overwriting Stow-managed
+files. Their `manifest.json` preserves original bytes in base64 (not encryption)
+and file modes; recover any needed files privately and manually.
 
 ## Compose key and shortcuts
 
 The personal desktop profile sets `compose:ralt`, using Right Alt as Compose;
-Left Alt still acts as Alt. On an existing installation, the writing-only
+Left Alt still acts as Alt. On an existing installation, the Compose-only
 command does not change Hyprland. Either log out and use the existing desktop
 profile apply command after reviewing its full preview, or edit just the
 `kb_options` field in `~/.config/hypr/personal/input.lua` to `"compose:ralt"`
@@ -131,102 +111,13 @@ not include statements. After each edit, run `xcompose-refresh` and restart
 applications; removing the private source and refreshing removes private
 rules from the generated file. Private backups are retained locally (not encrypted).
 
-## Neovim writing configuration
-
-To preview or apply **only** the three editor files (without reading or changing
-Compose, its helper, Bash configuration, plugins or plugin lockfiles):
-
-```sh
-python3 scripts/personal-dotfiles.py --nvim-only
-python3 scripts/personal-dotfiles.py --nvim-only --apply --replace
-```
-
-Close Neovim before applying. Review the preview first. The apply operation
-uses the same private backup and rollback mechanism described above. Without
-`--replace` it refuses differing existing files. It does not install LazyVim.
-The personal Bash configuration supplies the optional `nvim` format flags below.
-
-- `jj` in insert mode returns to normal mode.
-- Display wrapping, linebreak and breakindent are enabled; relative line numbers
-  and automatic formatting are disabled; `textwidth=0` prevents hard wrapping.
-- A new `.md` file receives a YAML title, date and tags; a new `.qmd` receives
-  Typst YAML or the RevealJS template. Existing nonempty buffers are not modified.
-- Titles and optional author fields are escaped as quoted YAML scalars.
-- Existing custom `remote_clipboard.lua` is loaded only if present. Otherwise
-  Neovim uses its native clipboard discovery (`wl-copy`/`wl-paste` on Wayland).
-- The RevealJS template retains 1920×1080 dimensions, R plotting theme and color
-  palette. The optional `tidyplate` package is loaded if installed. The font
-  defaults to `sans`; set `ARCHCRAFTED_R_FONT` to an installed font family.
-
-Set personal identity only in your local shell (e.g. in `~/.bashrc`), or launch
-Neovim with environment variables. The author is omitted when unset. The
-RevealJS template uses the same value for the subtitle.
-
-```sh
-export ARCHCRAFTED_AUTHOR='Your Name'
-export ARCHCRAFTED_R_FONT='Google Sans' # only if installed
-nvim new-note.md
-nvim document.qmd             # Typst by default
-nvim document.qmd --typst     # explicit Typst
-nvim slides.qmd --revealjs    # RevealJS
-```
-
-The interactive Bash `nvim` function accepts either format flag before or
-after the filename, forwards other arguments unchanged, and sets `QUARTO_TYPE`
-only for that invocation. `--` ends wrapper flag parsing. Without a flag, the
-existing Lua template defaults to Typst unless `QUARTO_TYPE` is explicitly set.
-Existing user-defined `nvim` functions or aliases are preserved. No `qvim`
-function or alias is installed or removed.
-
-To update only the managed Bash defaults (with a private `.bashrc` backup):
-
-```sh
-python3 scripts/personal_shell.py
-```
-
-Open a new terminal. The `--nvim-only` dotfiles operation remains independent
-of Bash settings.
-
-Restart Neovim after applying the dotfiles. Test clipboard with `:checkhealth`
-and the `"+y`/`"+p` registers. R dependencies and rendering are validated in the
-scientific environment phase, not by the writing-only installer.
-
-## Capture and review
-
-```sh
-python3 scripts/personal-dotfiles.py --capture
-```
-
-This exports only the three managed Neovim writing files and, if present, live
-`lazy-lock.json` and `lazyvim.json` to a private `capture-*` directory under
-`~/.local/state/arch-desktop/personal-dotfiles/`. It never captures either Compose file (the generated table contains private text),
-caches, clipboard module, arbitrary plugin specs or credentials
-from other paths. The allowed files themselves can still contain personal data;
-review them before copying or uploading. No live configuration, Git commit,
-remote repository or tracked profile is changed by capture.
-
-The uploaded editor configuration did not include a plugin lockfile. Fresh
-installs therefore still bootstrap unlocked plugin revisions unless a reviewed
-lockfile is provided. The personal install accepts a reviewed
-`profiles/personal/nvim/lazy-lock.json` and uses `Lazy! restore`; vanilla retains
-its existing `sources/lazyvim-lock.json` support. Do not promote a captured lock
-until you have reviewed plugin URLs, specs and extras (including the captured
-`lazyvim.json`), reconciled them with the tracked starter, and tested restoration
-on a clean user/VM. A lockfile alone cannot reproduce untracked plugins or
-extras, Mason tools or Treesitter parsers. The installed lockfile is also saved
-with the existing installation record. Standalone dotfiles apply never updates
-plugins or overwrites their live lockfile.
-
 ## Validation
 
 ```sh
 python3 tests/test-personal-dotfiles.py
+python3 tests/test-personal-shell.py
 bash tests/test-lazyvim-profile.sh
-nvim --headless -u NONE -i NONE -n -l tests/test-personal-nvim.lua
 bash tests/run.sh
 ```
 
-The native Neovim test runs without plugins; use a disposable HOME for the
-standalone invocation if you have a custom local clipboard module (the main
-suite already isolates HOME). Fresh personal installation and live application
-clipboard/Compose behavior still require Arch acceptance testing.
+The portable editor and format-flag tests now live in the dotfiles repository.

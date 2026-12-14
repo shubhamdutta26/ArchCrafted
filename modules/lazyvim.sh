@@ -6,17 +6,9 @@ lazyvim_prepare() {
     log "Using reviewed LazyVim starter commit $commit"
 }
 lazyvim_install() {
-    local work=$1 profile=${2:-vanilla} config=$HOME/.config/nvim lockfile=$ROOT/sources/lazyvim-lock.json name
+    local work=$1 profile=${2:-vanilla} config=$HOME/.config/nvim lockfile=$ROOT/sources/lazyvim-lock.json
     case "$profile" in
-        vanilla) ;;
-        personal)
-            for name in autocmds.lua keymaps.lua options.lua; do
-                install -m 600 -- "$ROOT/profiles/personal/nvim/lua/config/$name" "$work/lua/config/$name"
-            done
-            if [[ -s $ROOT/profiles/personal/nvim/lazy-lock.json ]]; then
-                lockfile=$ROOT/profiles/personal/nvim/lazy-lock.json
-            fi
-            ;;
+        vanilla|personal) ;;
         *) die 'Invalid LazyVim profile.' ;;
     esac
     mkdir -p "$HOME/.config"

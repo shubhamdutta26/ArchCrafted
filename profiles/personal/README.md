@@ -527,7 +527,7 @@ before other applications start; the existing mandatory firewall is unchanged.
 
 ### Personal writing dotfiles
 
-The personal installer overlays the tracked Neovim writing files before plugin
-bootstrap and installs a portable scientific `~/.XCompose`. Right Alt is Compose
-by default. See [the dotfiles guide](../../docs/DOTFILES.md) for existing-system
-application, private identity shortcuts, capture and rollback.
+The personal installer installs the base LazyVim starter and a scientific
+`~/.XCompose`. Right Alt is Compose by default. Portable Neovim writing files
+and shell format flags are owned by a separate dotfiles repository. See
+[the dotfiles guide](../../docs/DOTFILES.md) for Compose and migration guidance.

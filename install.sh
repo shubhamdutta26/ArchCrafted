@@ -92,7 +92,7 @@ main() {
                 printf 'Personal cursor: pinned Bibata Modern Classic v2.0.7 archive.\n'
                 printf 'Personal greeter: reviewed patched package, square corners, theme wallpapers, initial Nord appearance, 100%% scale, scoped native appearance sync.\n'
                 printf 'Personal app compatibility: XWayland for Brave, Zettlr, Positron and RStudio; proportional GTK fonts.\n'
-                printf 'Personal dotfiles: scientific XCompose (Right Alt), LazyVim writing templates and private backups.\n'
+                printf 'Personal dotfiles: scientific XCompose (Right Alt) and private backups; portable editor settings are separate.\n'
                 printf 'Personal GTK theming: adw-gtk-theme, gtk4, gsettings-desktop-schemas.\n'
                 printf '\n[personal required desktop and greeter build packages]\n'
                 package_targets "$(personal_package_dir)/desktop-required.txt" "$(personal_package_dir)/greeter-build.txt" | sed 's/^/  /'

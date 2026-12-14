@@ -200,11 +200,6 @@ python3 tests/test-lazyvim-theme.py
 python3 tests/test-app-compat.py
 python3 tests/test-personal-dotfiles.py
 bash tests/test-lazyvim-profile.sh
-if command -v nvim >/dev/null 2>&1; then
-    XDG_CONFIG_HOME="$TMP/nvim-test-config" NVIM_APPNAME=nvim nvim --headless -u NONE -i NONE -n -l tests/test-personal-nvim.lua
-else
-    printf 'SKIP: native Neovim template tests (nvim unavailable)\n'
-fi
 pass 'personal LazyVim startup template recovery'
 python3 tests/test-strata-preferences.py
 pass 'Strata preferences and Noctalia defaults'

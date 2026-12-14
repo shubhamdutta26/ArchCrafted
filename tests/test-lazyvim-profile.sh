@@ -11,11 +11,7 @@ die() { printf '%s\n' "$*" >&2; exit 1; }
 timeout() {
     [[ $* == *nvim* ]]
     for file in autocmds.lua keymaps.lua options.lua; do
-        if [[ $PROFILE == personal ]]; then
-            cmp "$HOME/.config/nvim/lua/config/$file" "$ROOT/profiles/personal/nvim/lua/config/$file"
-        else
-            grep -Fxq 'starter' "$HOME/.config/nvim/lua/config/$file"
-        fi
+        grep -Fxq 'starter' "$HOME/.config/nvim/lua/config/$file"
     done
     mkdir -p "$HOME/.local/share/nvim/lazy/LazyVim"
     if [[ ! -s $HOME/.config/nvim/lazy-lock.json ]]; then
@@ -33,4 +29,4 @@ for PROFILE in vanilla personal; do
     lazyvim_install "$work" "$PROFILE"
     [[ -s $HOME/.config/nvim/lazy-lock.json ]]
 done
-printf '%s\n' 'PASS: personal editor overlays precede plugin bootstrap; vanilla unchanged'
+printf '%s\n' 'PASS: base LazyVim identical for both profiles; no portable editor overlays'

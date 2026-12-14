@@ -95,8 +95,9 @@ repository signature policy. If Git/curl/sudo are missing, provision them during
 base installation or use a full upgrade (`pacman -Syu --needed`).
 Strata and LazyVim updates are separate; reviewed pins must be kept current.
 
-The personal profile includes scientific Compose shortcuts and LazyVim writing templates.
-See [DOTFILES.md](docs/DOTFILES.md) for existing-system preview, private backup, capture and rollback.
+The personal profile includes scientific Compose shortcuts and the base LazyVim setup.
+Portable editor settings and Quarto shell flags belong to a separate dotfiles repository.
+See [DOTFILES.md](docs/DOTFILES.md) for ownership, Compose preview, private backup and rollback.
 Signed development bootstrap scripts are provided, but release trust setup
 and verification are still pending.
 

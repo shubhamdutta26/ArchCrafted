@@ -107,8 +107,8 @@ CAT_BLOCK = LONG_LISTING_BLOCK.replace(
 )
 
 
-# Accept Quarto format flags on either side of the filename. No qvim wrapper.
-BLOCK = CAT_BLOCK.replace(
+# Historical wrapper block, recognized only for safe migration.
+FORMAT_BLOCK = CAT_BLOCK.replace(
     END,
     b'''if [[ $- == *i* ]] && command -v nvim >/dev/null 2>&1; then
     if ! declare -F nvim >/dev/null && ! alias nvim >/dev/null 2>&1; then
@@ -136,13 +136,25 @@ fi
 )
 
 
+# Source portable settings from the separate Stow repository, then local settings.
+BLOCK = CAT_BLOCK.replace(
+    END,
+    b'''if [[ $- == *i* ]]; then
+    # Portable dotfiles (optional). Personal identity belongs in local.sh.
+    [[ ! -r "$HOME/.config/bash/personal.sh" ]] || source "$HOME/.config/bash/personal.sh"
+    [[ ! -r "$HOME/.config/bash/local.sh" ]] || source "$HOME/.config/bash/local.sh"
+fi
+''' + END,
+)
+
+
 def personal_entry(existing):
     old, mode = existing or (b'', 0o600)
     if BEGIN in old or END in old:
         if old.count(BEGIN) == 1 and old.count(END) == 1:
             if BLOCK in old:
                 return existing
-            for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK, CAT_BLOCK):
+            for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK, CAT_BLOCK, FORMAT_BLOCK):
                 if previous in old:
                     return (old.replace(previous, BLOCK, 1), mode)
         raise ValueError('Modified personal shell managed block; review ~/.bashrc manually.')
