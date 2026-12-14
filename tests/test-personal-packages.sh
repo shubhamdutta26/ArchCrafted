@@ -29,6 +29,11 @@ for name in stow cmake gcc-fortran shellcheck zram-generator; do
 done
 grep -Fxq '  localsend-bin' "$TMP/personal"
 grep -Fxq "    reviewed pin: $(read_reviewed_commit "$ROOT/sources/localsend-bin.commit")" "$TMP/personal"
+grep -Fxq '  r-air-bin' "$TMP/personal"
+grep -Fxq "    reviewed pin: $(read_reviewed_commit "$ROOT/sources/r-air-bin.commit")" "$TMP/personal"
+for name in glibc libgcc; do
+    personal_official_targets | grep -Fx "$name" >/dev/null
+done
 for name in texlive-xetex texlive-fontsrecommended texlive-latexrecommended texlive-latexextra texlive-plaingeneric texlive-luatex texlive-fontsextra; do
     grep -Fxq "  $name" "$TMP/personal"
 done
@@ -53,7 +58,7 @@ grep -Fq 'Invalid package' "$TMP/failure"
     personal_packages_install
     personal_report
     [[ ${#PERSONAL_FAILURES[@]} == 0 ]]
-    printf '%s\n' -n pacman -S --needed --noconfirm -- "${official[@]}" base-devel git bash sqlite libxkbcommon \
+    printf '%s\n' -n pacman -S --needed --noconfirm -- "${official[@]}" base-devel git bash sqlite libxkbcommon glibc libgcc \
         alsa-lib at-spi2-core cairo dbus expat glib2 gtk3 libcups libsecret \
         libx11 libxcb libxcomposite libxdamage libxext libxfixes libxkbfile \
         libxrandr mesa nspr nss pango systemd-libs xdg-utils \

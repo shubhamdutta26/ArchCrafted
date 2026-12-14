@@ -135,6 +135,7 @@ if [[ $(installed_profile) == personal ]]; then
     check 'personal reviewed AUR applications installed' manifest_installed "$ROOT/profiles/personal/packages/aur.txt"
     personal_build_account_absent() { ! getent passwd | grep -E '^adaur-' >/dev/null; }
     check 'no temporary personal AUR build account remains' personal_build_account_absent
+    check 'Air CLI responds' /usr/bin/r-air --version
     check 'Quarto CLI responds' quarto --version
     check 'Positron CLI responds' positron --version
     check 'LocalSend executable installed' test -x /usr/bin/localsend

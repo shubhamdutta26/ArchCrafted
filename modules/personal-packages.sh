@@ -2,7 +2,7 @@
 # Personal packages: trusted official repositories and explicitly reviewed AUR recipes.
 personal_package_dir() { printf '%s\n' "$ROOT/profiles/personal/packages"; }
 personal_aur_supported() {
-    case "$1" in quarto-cli-bin|rstudio-desktop-bin|positron-ide-bin|localsend-bin) return 0 ;; *) return 1 ;; esac
+    case "$1" in quarto-cli-bin|rstudio-desktop-bin|positron-ide-bin|localsend-bin|r-air-bin) return 0 ;; *) return 1 ;; esac
 }
 personal_aur_pin_current() {
     local package=$1 commit=$2 remote

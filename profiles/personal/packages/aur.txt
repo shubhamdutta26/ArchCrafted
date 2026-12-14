@@ -3,3 +3,4 @@ quarto-cli-bin
 rstudio-desktop-bin
 positron-ide-bin
 localsend-bin
+r-air-bin

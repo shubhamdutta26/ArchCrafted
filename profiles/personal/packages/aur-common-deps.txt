@@ -5,3 +5,5 @@ bash
 sqlite
 libxkbcommon
 r
+glibc
+libgcc

@@ -117,7 +117,7 @@ part of future personal installations; removing one does not uninstall it.
 profile installation. The standalone command is available for other existing systems.
 
 Quarto (`quarto-cli-bin`), RStudio (`rstudio-desktop-bin`), Positron
-(`positron-ide-bin`) and LocalSend (`localsend-bin`) are installed
+(`positron-ide-bin`), LocalSend (`localsend-bin`) and Air (`r-air-bin`) are installed
 from the reviewed AUR manifest `aur.txt`. Their exact recipe commits are in
 `sources/`. Installation and personal-profile updates skip and report stale or unavailable
 AUR pins; a new upstream commit requires recipe review and pin maintenance. Recipes build as temporary non-login users with protected home,
@@ -129,7 +129,12 @@ helper (`/usr/share/positron/chrome-sandbox`, mode 4755); this is a privileged
 runtime component, not a sandbox for the AUR build. Verify its root ownership,
 permissions and GUI behavior on the VM; do not launch with `--no-sandbox`.
 System R and Python are already in the personal and base package selections;
-additional language environments remain manual. Native application testing is required.
+additional language environments remain manual. Air repackages the upstream
+x86_64 Linux binary with SHA-256 checksums; it installs `/usr/bin/r-air`,
+not `/usr/bin/air`. Verify with `r-air --version`. In RStudio, use the external
+formatter command `/usr/bin/r-air format` and enable format on save if desired.
+No Rust toolchain or R library installation is needed. Native application
+testing is required.
 Do not add arbitrary AUR names without reviewing their dependencies and extending
 the explicit supported-package list. No AUR helper is installed. LocalSend repackages the upstream DEB with pinned
 SHA-256 checksums. The personal profile automatically configures the nftables
