@@ -352,6 +352,8 @@ pass 'combined workflow order and deferred plugin bootstrap'
     integration_install() { printf 'integration:%s\n' "$1"; }
     security_install() { printf 'security:%s:%s\n' "$1" "$2"; }
     sudo() { printf '%s\n' "$*"; }
+    greeter_repository_version() { printf '1.7.2-2\n'; }
+    greeter_version_supported() { [[ $1 == 1.7.2-2 ]]; }
     greeter_install_custom() { printf 'custom-greeter:%s:%s\n' "$1" "$2"; }
     personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
     workflow_steps personal
@@ -359,6 +361,35 @@ pass 'combined workflow order and deferred plugin bootstrap'
 printf '%s\n' 'required:personal' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'personal-packages:prepared' 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:personal:prepared' 'custom-greeter:install:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/install-personal-greeter.py" "-n /usr/bin/noctalia-greeter passwordless-sync enable $(id -un)" > "$TMP/expected-personal-stages"
 cmp -s "$TMP/personal-stages" "$TMP/expected-personal-stages"
 pass 'personal workflow uses prepared packages and preserves configuration ordering'
+# shellcheck source=modules/greeter.sh
+source "$ROOT/modules/greeter.sh"
+(
+    workflow_required_packages() { printf 'required:%s\n' "$1"; }
+    desktop_install() { printf 'desktop:%s\n' "$1"; }
+    apps_install() { printf 'apps:%s\n' "$1"; }
+    integration_install() { printf 'integration:%s\n' "$1"; }
+    security_install() { printf 'security:%s:%s\n' "$1" "$2"; }
+    personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
+    greeter_repository_version() { printf '1.7.3-1\n'; }
+    pacman() { [[ $* == '-Q noctalia-greeter' ]] || return 1; printf 'noctalia-greeter 1.7.3-1\n'; }
+    sudo() { fail 'unexpected privileged greeter customization'; }
+    greeter_install_custom() { fail 'unexpected custom greeter build'; }
+    workflow_steps personal
+    [[ $WORKFLOW_GREETER_MODE == official-fallback ]]
+    pacman() { printf 'noctalia-greeter 1.7.2-2\n'; }
+    if (workflow_steps personal) > "$TMP/fallback-error" 2>&1; then fail 'mismatched installed greeter accepted'; fi
+    grep -Fq 'Installed greeter does not match' "$TMP/fallback-error"
+    greeter_repository_version() { return 1; }
+    if (workflow_steps personal) > "$TMP/fallback-error" 2>&1; then fail 'failed greeter query accepted'; fi
+    grep -Fq 'Cannot determine official greeter version' "$TMP/fallback-error"
+    greeter_repository_version() { printf '\n'; }
+    if (workflow_steps personal) > "$TMP/fallback-error" 2>&1; then fail 'empty greeter version accepted'; fi
+    grep -Fq 'Invalid official greeter version' "$TMP/fallback-error"
+) > "$TMP/fallback-stages"
+grep -Fxq 'security:personal:prepared' "$TMP/fallback-stages"
+grep -Fxq 'personal-packages:prepared' "$TMP/fallback-stages"
+grep -Fq 'skipping personal greeter appearance' "$TMP/fallback-stages"
+pass 'fresh personal workflow falls back only to matching official greeter'
 (
     python3() { printf 'python:%s\n' "${1##*/}"; }
     bash() { printf 'bash:%s:%s\n' "${1##*/}" "$2"; }

@@ -147,8 +147,19 @@ if [[ $(installed_profile) == personal ]]; then
     # shellcheck source=modules/greeter.sh
     source "$ROOT/modules/greeter.sh"
     expected="noctalia-greeter $GREETER_CUSTOM_VERSION"
-    check 'reviewed custom greeter version installed' value_is pacman -Q noctalia-greeter
-    check 'greeter session handoff helper installed' test -x /usr/bin/arch-desktop-greeter-apply-theme
+    if value_is pacman -Q noctalia-greeter; then
+        check 'reviewed custom greeter version installed' value_is pacman -Q noctalia-greeter
+        check 'greeter session handoff helper installed' test -x /usr/bin/arch-desktop-greeter-apply-theme
+    else
+        repo=$(greeter_repository_version) || repo=''
+        if [[ -n $repo && $repo != *$'\n'* ]] && ! greeter_version_supported "$repo"; then
+            expected="noctalia-greeter $repo"
+            check 'official fallback greeter version installed' value_is pacman -Q noctalia-greeter
+            skip 'custom greeter appearance and session handoff (unreviewed upstream version)'
+        else
+            check 'reviewed custom greeter version installed' value_is pacman -Q noctalia-greeter
+        fi
+    fi
 fi
 printf '\n%d passed; %d failed; %d skipped.\n' "$passed" "$failed" "$skipped"
 printf '%s\n' 'Manual GUI, live firewall, sandbox, update, recovery and hardware tests remain mandatory.'

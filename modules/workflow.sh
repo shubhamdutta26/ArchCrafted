@@ -50,13 +50,23 @@ workflow_required_packages() (
     log 'Stage 1: full Arch upgrade and required package installation.'
     required_package_stage standalone "${files[@]}" 2>&1 | tee -a "$LOG_FILE" || die 'Required package stage failed; restore the snapshot.'
     required_package_stage prepared "${files[@]}"
-    if [[ $profile == personal ]]; then
-        greeter_version_supported "$(greeter_repository_version)" || die 'Official greeter is outside the reviewed personal recipe; review before continuing.'
-    fi
 )
 workflow_steps() {
-    local profile=${1:-vanilla}
+    local profile=${1:-vanilla} repo installed
+    WORKFLOW_GREETER_MODE=official
     workflow_required_packages "$profile"
+    if [[ $profile == personal ]]; then
+        repo=$(greeter_repository_version) || die 'Cannot determine official greeter version.'
+        [[ -n $repo && $repo != *$'\n'* ]] || die 'Invalid official greeter version.'
+        if greeter_version_supported "$repo"; then
+            WORKFLOW_GREETER_MODE=custom
+        else
+            installed=$(pacman -Q noctalia-greeter) || die 'Official greeter must be installed first.'
+            [[ $installed == "noctalia-greeter $repo" ]] || die 'Installed greeter does not match the official repository version.'
+            WORKFLOW_GREETER_MODE=official-fallback
+            log "WARNING: Official greeter $repo is outside the reviewed custom recipe; skipping personal greeter appearance and sync setup."
+        fi
+    fi
     log 'Stage 2: desktop configuration.'
     desktop_install prepared
     log 'Stage 3: applications and reviewed packages.'
@@ -67,7 +77,7 @@ workflow_steps() {
     log 'Stage 4: hardware, services and security.'
     integration_install prepared
     security_install "$profile" prepared
-    if [[ $profile == personal ]]; then
+    if [[ $WORKFLOW_GREETER_MODE == custom ]]; then
         greeter_install_custom install prepared
         sudo -n /usr/bin/python3 -B "$ROOT/scripts/install-personal-greeter.py"
         # Official constrained appearance-sync authorization for this login user only.
@@ -132,10 +142,14 @@ workflow_install() (
     fi
     workflow_inventory "$run" after
     printf '%s\n' "$LOG_FILE" > "$run/log-path"
+    printf '%s\n' "$WORKFLOW_GREETER_MODE" > "$run/greeter-mode"
     if [[ $profile == personal ]]; then
         personal_report "$run/personal-package-failures.txt"
     fi
     touch "$run/complete"
+    if [[ $WORKFLOW_GREETER_MODE == official-fallback ]]; then
+        log 'WARNING: Personal greeter customizations skipped; official greeter retained. Review the custom recipe before enabling those features.'
+    fi
     # Keep the lock as a completion marker: this is an installer, not an updater.
     if [[ $profile == personal && ${#PERSONAL_FAILURES[@]} -gt 0 ]]; then
         log "Desktop installation complete; personal packages incomplete. Record: $run. See the failure report and retry separately."
