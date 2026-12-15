@@ -188,22 +188,43 @@ theme_mode = "light"
 palette_source = "builtin"
 builtin_palette = "Catppuccin"
 
-# Preserve the greeter handoff, then recover missing first-login LazyVim files.
+# Preserve the greeter handoff, then recover missing first-login app themes.
 [hooks]
 started = [
     "if [ -x /usr/bin/arch-desktop-greeter-apply-theme ]; then /usr/bin/arch-desktop-greeter-apply-theme; fi",
     '''
-nvim_config="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
-[ -f "$nvim_config/lazyvim.json" ] || exit 0
-[ -s "$nvim_config/colors/noctalia.lua" ] && [ -s "$nvim_config/lua/plugins/noctalia.lua" ] && exit 0
-mkdir -p "$nvim_config/colors" || exit 1
-for attempt in 1 2 3; do
-    [ -s "$nvim_config/colors/noctalia.lua" ] && [ -s "$nvim_config/lua/plugins/noctalia.lua" ] && exit 0
-    timeout 10s noctalia msg templates-apply || true
-    sleep 5
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+nvim_config="$config/nvim"
+strata_config="$config/strata"
+# Only check applications that are installed/configured. Noctalia remains the
+# owner of generated palettes, and the selected palette is never changed here.
+themes_ready() {
+    if [ -f "$nvim_config/lazyvim.json" ]; then
+        [ -s "$nvim_config/colors/noctalia.lua" ] && [ -s "$nvim_config/lua/plugins/noctalia.lua" ] || return 1
+    fi
+    if [ -f "$strata_config/settings.toml" ]; then
+        [ -s "$strata_config/themes/noctalia.toml" ] || return 1
+    fi
+    return 0
+}
+themes_ready && exit 0
+if [ -f "$nvim_config/lazyvim.json" ]; then
+    mkdir -p "$nvim_config/colors" || exit 1
+fi
+if [ -f "$strata_config/settings.toml" ]; then
+    mkdir -p "$strata_config/themes" || exit 1
+fi
+# Community templates may not be cached yet, and Wi-Fi can connect after login.
+# IPC success alone does not prove that both templates were rendered.
+for attempt in 1 2 3 4 5 6; do
+    themes_ready && exit 0
+    timeout 25s noctalia msg templates-apply || true
+    themes_ready && exit 0
+    sleep 10
 done
-[ -s "$nvim_config/colors/noctalia.lua" ] && [ -s "$nvim_config/lua/plugins/noctalia.lua" ] && exit 0
-printf '%s\n' 'LazyVim Noctalia theme not generated; check Templates and retry.' >&2
+themes_ready && exit 0
+logger -t archcrafted-startup "LazyVim or Strata Noctalia theme not generated; check network and Templates."
+printf '%s\n' 'LazyVim or Strata Noctalia theme not generated; check Templates and retry.' >&2
 exit 1
 ''',
 ]

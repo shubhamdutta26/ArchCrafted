@@ -155,6 +155,7 @@ Mark PASS, FAIL, or N/A with a reason; never mark an unperformed test PASS.
 | Kitty | Vanilla Super+Q / personal Super+Return opens default terminal | Pending |
 | Strata | Vanilla Super+E / personal Super+Shift+F opens home; file operations and removable storage work | Pending |
 | Strata theme | Noctalia light/dark updates Strata and chooser; no automatic greeter authentication | Pending |
+| Personal first graphical login | With no cached community themes, Strata and a newly opened LazyVim use the selected Noctalia palette during the first session; Proton VPN GUI launches once if installed. Repeat with delayed Wi-Fi; no second reboot required | Pending |
 | Strata updates | Stable channel, signed in-app update workflow; reveal and chooser still work after update | Pending |
 | Strata chooser | Brave upload, Save As, cancellation and downloaded-file reveal; Hyprland screen sharing remains functional | Pending |
 | RealtimeKit | D-Bus activation and no portal startup warnings | Pending |

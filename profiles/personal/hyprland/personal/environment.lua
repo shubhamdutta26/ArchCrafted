@@ -6,12 +6,21 @@ hl.config({ cursor = { enable_hyprcursor = false, sync_gsettings_theme = true } 
 -- Qt 5 and Qt 6 select their respective installed platform theme plugins.
 -- Do not force a toolkit DPI or Qt scale factor; follow the monitor scale.
 hl.env("QT_QPA_PLATFORMTHEME", "qt5ct:qt6ct")
+-- Import the graphical environment before launching anything that relies on
+-- D-Bus activation. Proton requires the session Secret Service (GNOME Keyring).
+-- Wait for readiness rather than relying on the order of asynchronous execs.
 hl.on("hyprland.start", function()
-    hl.exec_cmd("dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME XCURSOR_THEME XCURSOR_SIZE")
-end)
-
--- Launch the VPN GUI once per graphical login, only if the optional package
--- is installed. Proton itself handles credentials and auto-connect settings.
-hl.on("hyprland.start", function()
-    hl.exec_cmd("sh -c 'if [ -x /usr/bin/protonvpn-app ]; then exec /usr/bin/protonvpn-app; fi'")
+    hl.exec_cmd([[sh -c '
+        for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if timeout 5s dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME XCURSOR_THEME XCURSOR_SIZE WAYLAND_DISPLAY XDG_CURRENT_DESKTOP; then
+                [ -x /usr/bin/protonvpn-app ] || exit 0
+                if timeout 5s gdbus call --session --dest org.freedesktop.secrets --object-path /org/freedesktop/secrets --method org.freedesktop.DBus.Peer.Ping >/dev/null 2>&1; then
+                    exec /usr/bin/protonvpn-app
+                fi
+            fi
+            sleep 2
+        done
+        logger -t archcrafted-startup "Session environment or Secret Service not ready; Proton VPN startup skipped."
+        exit 1
+    ']])
 end)

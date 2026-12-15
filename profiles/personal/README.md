@@ -366,14 +366,17 @@ existing desktop. Fresh-install acceptance remains pending.
 
 ### Personal theme defaults and validation (Phase 3.3)
 
-The captured personal defaults select Gruvbox, automatic theme mode, and
-linked shell/system color-scheme synchronization. Built-in templates are
-GTK 3/4, Hyprland, Kitty and Qt; community templates are LazyVim and Strata.
-The personal Noctalia startup hook retries template application when LazyVim
-is present but its generated colorscheme or plugin spec is missing. It stops
-after three attempts and logs a warning if generation fails. Community template
-downloads require network access on first login. Run `noctalia msg templates-apply`
-to retry manually; check `:echo g:colors_name` in Neovim for `noctalia`.
+The captured personal defaults select Nord Dark and linked shell/system
+color-scheme synchronization. Built-in templates are GTK 3/4, Hyprland, Kitty
+and Qt; community templates are LazyVim and Strata. The personal Noctalia
+startup hook checks both LazyVim generated files and the Strata theme file,
+retrying template application up to six times with ten-second pauses when
+files are missing. Community template downloads require network access on
+first login. The hook never switches the active palette or overwrites app
+preferences. If the network remains unavailable, connect and run
+`noctalia msg templates-apply` manually; check `:echo g:colors_name` in
+Neovim for `noctalia`. Reopen Neovim if it was launched before generation.
+Startup failures can be inspected with `journalctl -b -t archcrafted-startup`.
 Hyprland uses outer gaps of 10, inner gaps of 5, a 2-pixel border and square
 corners. Noctalia owns generated palettes; do not commit generated files or
 local machine configuration.
@@ -518,8 +521,10 @@ exact previous managed block without duplicating it.
 
 ### Proton VPN startup
 
-The personal Hyprland session launches `protonvpn-app` once at graphical login
-if installed. Sign in manually the first time. In Proton VPN Settings > General,
+The personal Hyprland session imports the graphical D-Bus environment and
+waits for the Secret Service before launching `protonvpn-app` once, if
+installed. The readiness loop is bounded; failure is logged with the
+`archcrafted-startup` tag. Sign in manually the first time. In Proton VPN Settings > General,
 configure Auto connect and optionally Start app minimized. These settings are
 not written by the installer. Do not add a second independent autostart entry.
 This does not establish a VPN before graphical login or guarantee a connection

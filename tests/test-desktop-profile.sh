@@ -37,6 +37,8 @@ assert 'hl.env("XCURSOR_SIZE", "24")' in env
 assert 'enable_hyprcursor = false' in env and 'sync_gsettings_theme = true' in env
 assert env.count('exec /usr/bin/protonvpn-app') == 1
 assert '[ -x /usr/bin/protonvpn-app ]' in env
+assert env.index('dbus-update-activation-environment') < env.index('gdbus call') < env.index('exec /usr/bin/protonvpn-app')
+assert env.count('hl.on("hyprland.start"') == 1
 assert 'hl.on("hyprland.start"' in env
 assert all('protonvpn-app' not in (p / f'hypr/arch-desktop/{module}.lua').read_text() for module in ('integration', 'applications', 'services'))
 for toolkit in ('gtk-3.0', 'gtk-4.0'):
