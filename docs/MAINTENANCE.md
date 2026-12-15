@@ -80,6 +80,10 @@ Use the normal interactive `yay -S <package>` to review a recipe and manually
 install a package on an already updated machine. `yay -G <package>` retrieves
 recipe files for inspection. Never run Yay or makepkg with sudo; they invoke
 Pacman for privileged operations. Avoid running simultaneous package managers.
+During installer-driven Yay bootstrap, makepkg uses a temporary configuration
+with `PACMAN_AUTH=(sudo -n)` to reuse the existing installer authorization.
+If authorization is unavailable, bootstrap fails rather than prompting again.
+No persistent sudo or makepkg configuration is changed.
 
 Yay does not make AUR recipes trustworthy. The unattended ArchCrafted path
 accepts current community build instructions (including `yay-bin` itself),

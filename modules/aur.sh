@@ -20,7 +20,12 @@ aur_bootstrap() (
     cd "$work/recipe" || die 'Cannot enter Yay recipe directory.'
     revision=$(git rev-parse HEAD) || die 'Cannot identify Yay bootstrap revision.'
     log "Yay bootstrap recipe: $revision"
-    makepkg --syncdeps --install --needed --noconfirm || die 'Yay bootstrap failed; inspect the package manager output.'
+    # Use the system makepkg defaults plus a private user override, never modify sudoers
+    # or the real user's makepkg configuration. Match Yay's noninteractive sudo policy.
+    mkdir -p "$work/config/pacman" || die 'Cannot create private makepkg configuration.'
+    printf '%s\n' 'PACMAN_AUTH=(sudo -n)' > "$work/config/pacman/makepkg.conf" || die 'Cannot write private makepkg configuration.'
+    XDG_CONFIG_HOME="$work/config" MAKEPKG_CONF=/etc/makepkg.conf \
+        makepkg --syncdeps --install --needed --noconfirm || die 'Yay bootstrap failed; inspect the package manager output (including sudo authorization).'
     if ! pacman -Q -- "$package" >/dev/null || ! aur_helper_usable; then
         die 'Yay installation verification failed.'
     fi

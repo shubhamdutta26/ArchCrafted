@@ -56,11 +56,21 @@ if (( EUID != 0 )); then
             elif [[ $* == 'rev-parse HEAD' ]]; then printf '%040d\n' 1
             else return 1; fi
         }
-        makepkg() { printf '%s\n' "$@" > "$TMP/makepkg-args"; }
+        makepkg() {
+            printf '%s\n' "$@" > "$TMP/makepkg-args"
+            printf '%s\n' "$XDG_CONFIG_HOME" > "$TMP/makepkg-config"
+            [[ $MAKEPKG_CONF == /etc/makepkg.conf ]] || return 1
+            [[ $(cat "$XDG_CONFIG_HOME/pacman/makepkg.conf") == 'PACMAN_AUTH=(sudo -n)' ]] || return 1
+            return "${mock_makepkg_status:-0}"
+        }
         pacman() { [[ $* == '-Q -- yay-bin' ]]; }
         aur_helper_usable() { :; }
         aur_bootstrap yay-bin
         [[ $(cat "$TMP/makepkg-args") == $'--syncdeps\n--install\n--needed\n--noconfirm' ]]
+        [[ ! -e $(cat "$TMP/makepkg-config") ]]
+        mock_makepkg_status=14
+        if (aur_bootstrap yay-bin); then exit 1; fi
+        [[ ! -e $(cat "$TMP/makepkg-config") ]]
         if (aur_bootstrap arbitrary); then exit 1; fi
     )
     (
