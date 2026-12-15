@@ -156,7 +156,8 @@ LC_ALL=C pacman -Si noctalia-greeter | grep '^Version'
 
 If the official version is outside the reviewed recipe, `--update` keeps the
 new official package and warns that custom appearance can be missing. A fresh
-personal installation instead stops at the version guard. Do not freeze or
+personal installation also retains the official package, skips custom greeter
+provisioning, disables automatic greeter sync and records the fallback. Do not freeze or
 blindly downgrade the greeter. Do not restart greetd from an active session.
 
 ### Rebase custom greeter when upstream changes

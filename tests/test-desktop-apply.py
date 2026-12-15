@@ -143,6 +143,14 @@ class ApplyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             app.build(self.home)
 
+    def test_official_greeter_fallback_disables_sync_and_prunes_override(self):
+        self.put(app.OVERRIDE, b'[shell.greeter_sync]\nauto_sync = true\n[extra]\nvalue = 1\n')
+        changes = app.build(self.home, greeter_sync=False)
+        merged = tomllib.loads(changes[app.NOCT + 'config.toml'][0].decode())
+        self.assertIs(merged['shell']['greeter_sync']['auto_sync'], False)
+        self.assertEqual(tomllib.loads(changes[app.OVERRIDE][0].decode()), {'extra': {'value': 1}})
+        self.assertTrue(merged['shell']['polkit_agent'])
+
     def test_wallpaper_favorites_preserved(self):
         changes = app.build(self.home)
         merged = tomllib.loads(changes[app.NOCT + 'config.toml'][0].decode())

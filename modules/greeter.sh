@@ -11,6 +11,22 @@ greeter_version_supported() {
     [[ $1 == "$GREETER_BASE_VERSION" ]]
 }
 
+# Build tools are optional for a fresh personal install. Only a failed
+# download/resolution can fall back; a failed package write remains fatal.
+greeter_prepare_build_dependencies() {
+    local entries
+    local -a packages
+    entries=$(package_targets "$ROOT/profiles/personal/packages/greeter-build.txt") || die 'Cannot collect greeter build tools.'
+    [[ -n $entries ]] || die 'Missing greeter build tools.'
+    mapfile -t packages <<< "$entries"
+    if ! personal_official_download -S "${packages[@]}"; then
+        personal_check_database
+        return 1
+    fi
+    personal_pacman -S --needed --noconfirm -- "${packages[@]}" || die 'Greeter build dependency transaction failed; stop and inspect.'
+    required_package_stage prepared "$ROOT/profiles/personal/packages/greeter-build.txt"
+}
+
 greeter_install_custom() (
     local mode=$1 repo installed id state recipe artifact candidate item comparison
     repo=$(greeter_repository_version) || die 'Cannot determine official greeter version.'

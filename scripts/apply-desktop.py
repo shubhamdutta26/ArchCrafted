@@ -191,7 +191,7 @@ def merge_toolkit_settings(existing, defaults, palette_path=None):
     return (out.getvalue().encode('utf-8'), existing[1] if existing else 0o600)
 
 
-def build(home):
+def build(home, *, greeter_sync=True):
     changes = {name: (source(PROFILE / name.removeprefix('.config/')), 0o600)
                for name in (FONTCONF, KITTY)}
     # Noctalia adds the include on first generation. Retain it on profile
@@ -233,6 +233,8 @@ def build(home):
     theme_defaults = defaults.pop('theme', {})
     managed = overlay({'theme': theme_defaults}, with_defaults(tomllib.loads(personal.decode())))
     managed = overlay(managed, defaults)
+    if not greeter_sync:
+        managed.setdefault('shell', {}).setdefault('greeter_sync', {})['auto_sync'] = False
     # Preserve unrelated machine-local settings, but explicitly apply profile
     # and integration values. GUI overrides for these keys must not win.
     # A declared initial wallpaper is a fallback, not a reset of a user's choice.
@@ -379,7 +381,11 @@ def main():
     actions.add_argument('--apply', action='store_true', help='apply the validated profile after logout')
     actions.add_argument('--rollback', metavar='BACKUP_ID', help='restore previous file contents after logout')
     actions.add_argument('--list-backups', action='store_true')
+    parser.add_argument('--no-greeter-sync', action='store_true',
+                        help='disable automatic greeter sync when using the official fallback')
     args = parser.parse_args()
+    if args.no_greeter_sync and (args.rollback or args.list_backups):
+        parser.error('--no-greeter-sync is for profile preview or apply only')
     os.umask(0o077)
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGINT, interrupted)
@@ -400,7 +406,7 @@ def main():
                 else:
                     if not shutil.which('starship'):
                         raise ValueError('Starship missing. Install with sudo pacman -Syu --needed starship first.')
-                    changes = build(home)
+                    changes = build(home, greeter_sync=not args.no_greeter_sync)
                     validate(home, changes)
                     assets = plan_wallpapers(home, ROOT / "wallpapers")
                     ensure_screenshots(home)
@@ -408,7 +414,7 @@ def main():
                     install_wallpapers(home, assets)
                 transact(home, root, changes)
         else:
-            changes = build(home)
+            changes = build(home, greeter_sync=not args.no_greeter_sync)
             validate(home, changes)
             if not screenshot_path(home).exists():
                 print("WOULD CREATE DIRECTORY: Pictures/Screenshots")

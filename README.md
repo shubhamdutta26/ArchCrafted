@@ -38,7 +38,11 @@ command with `bash install.sh --install --profile personal` (preview it with
 Starship and portable Git defaults. Git identity and login are configured by
 the user, never stored in the installer.
 
-The combined install performs one full official upgrade for required packages.
+The combined install retries required downloads up to three times, then performs
+one full official package write transaction. If the custom greeter recipe is
+incompatible or its build dependencies cannot be downloaded, the official greeter
+is retained and personal greeter auto-sync is disabled; the desktop installation
+continues. No package downgrade or signature-policy change is used.
 Optional personal downloads are retried and unavailable builds are reported;
 required failures and failed package writes abort. Exit status `2` indicates
 a completed required workflow with optional personal package failures. See the installation record and

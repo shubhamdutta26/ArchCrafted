@@ -3,7 +3,9 @@
 Development only. Full native and hardware acceptance is not complete. Do not
 install on your existing workstation. Take a snapshot of a fresh x86-64 Arch
 VM with the standard kernel, working NetworkManager, a normal sudo user and
-local TTY. Do not use an SSH session. Use standard XDG paths. The component
+local TTY. On physical hardware, Btrfs and systemd-boot are acceptable base-install
+choices; the installer does not modify the bootloader or partition layout.
+Do not use an SSH session. Use standard XDG paths. The component
 acceptance guides remain relevant. LUKS2/Secure Boot belong to base install.
 
 ## Combined installation
@@ -30,17 +32,24 @@ prompt or cause a noninteractive operation to fail. The installer invalidates
 its sudo timestamp before configuring the Strata file chooser and executing LazyVim plugins. No automatic reboot.
 The first boot and login are still manual.
 
-The combined path performs one `pacman -Syu --needed` transaction for the
-base, desktop, application dependencies, security and detected hardware targets.
-The personal profile adds `desktop-required.txt` and `greeter-build.txt` to
-that transaction. Later configuration stages verify these packages rather than
-refreshing repositories again. Optional official personal applications are
+The combined path prepares downloads with `pacman -Syu --downloadonly --needed`
+(up to three attempts), then performs one full `pacman -Su --needed` write
+transaction for the base, desktop, application dependencies, security and detected
+hardware targets. A failed package write is never retried automatically.
+The personal profile adds `desktop-required.txt` to that transaction. Greeter
+build tools are downloaded/installed separately only for a reviewed compatible
+version, using the same synchronized databases. Later configuration stages verify
+required packages rather than refreshing repositories again. Optional official personal applications are
 installed from the same synchronized databases, and reviewed AUR artifacts are
 installed separately. The standalone component commands still perform a full
 upgrade; they do not assume a combined transaction has taken place. Do not run
 another package manager concurrently with installation or maintenance.
-The required package phase checks the reviewed greeter version before proceeding
-to configuration; an unsupported version still requires maintainer review.
+After the full upgrade, the personal workflow verifies that the installed
+Noctalia Greeter matches the synchronized official package version. An unreviewed
+version or unavailable custom build dependencies triggers a warning and retains
+the official greeter. It skips custom appearance provisioning and authorization,
+and disables automatic greeter sync in the applied personal profile. The record
+contains `greeter-mode` (`official`, `custom` or `official-fallback`).
 
 Before mutation the combined path checks existing configs/services, reviewed
 pins, official repository policy, the standard kernel and NetworkManager.
@@ -200,8 +209,13 @@ and SHA256 checks remain mandatory; the signer key is imported into the
 isolated keyring, not the user's keyring. The package runs upstream tests.
 The vanilla profile continues to use the official package.
 
-A fresh personal installation refuses an official greeter version other than
-1.7.2-2 until the recipe and patches are reviewed. On `--update`, normal Arch
+A fresh personal installation retains the official greeter if its version is
+not 1.7.2-2 or the reviewed build dependencies cannot be downloaded/resolved.
+The full personal desktop still installs. Failed package writes, invalid version
+metadata and custom build/provisioning failures remain fatal. On fallback the
+user profile is applied with `--no-greeter-sync`; use that flag if manually
+reapplying the profile until greeter provisioning and authorization are completed.
+On `--update`, normal Arch
 upgrades take priority: if the official version is still reviewed, the custom
 package is rebuilt against current libraries, using the synchronized databases
 for any missing build tools (no second refresh); otherwise the official upgrade

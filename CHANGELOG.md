@@ -2,6 +2,8 @@
 
 ## 0.7.0-dev
 
+- Make fresh personal installs resilient to unreviewed official greeter versions and unavailable custom build dependencies. Keep the signed official greeter, skip custom provisioning and disable ungranted greeter auto-sync. Record the selected mode, update acceptance checks and retry required downloads without replaying failed package writes. Preserve clean-install and security guards; native acceptance pending.
+
 - Consolidate configuration ownership: separate portable Neovim writing files and shell format flags into the dotfiles repository. Keep base LazyVim, desktop integration and Compose generation in ArchCrafted. Migrate known Bash blocks safely; no editor files are overwritten by Compose operations.
 
 - Personal package selection: add GNU Stow, CMake, GCC Fortran, ShellCheck and zram-generator; stop explicitly installing FiraCode Nerd Font. Retain research applications, TeX Live and other fonts. No package removals or swap configuration changes on existing systems. R libraries remain separate.

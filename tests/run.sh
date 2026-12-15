@@ -354,6 +354,8 @@ pass 'combined workflow order and deferred plugin bootstrap'
     sudo() { printf '%s\n' "$*"; }
     greeter_repository_version() { printf '1.7.2-2\n'; }
     greeter_version_supported() { [[ $1 == 1.7.2-2 ]]; }
+    pacman() { printf 'noctalia-greeter 1.7.2-2\n'; }
+    greeter_prepare_build_dependencies() { :; }
     greeter_install_custom() { printf 'custom-greeter:%s:%s\n' "$1" "$2"; }
     personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
     workflow_steps personal
@@ -372,6 +374,7 @@ source "$ROOT/modules/greeter.sh"
     personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
     greeter_repository_version() { printf '1.7.3-1\n'; }
     pacman() { [[ $* == '-Q noctalia-greeter' ]] || return 1; printf 'noctalia-greeter 1.7.3-1\n'; }
+    greeter_prepare_build_dependencies() { fail 'unexpected build dependency preparation for unsupported greeter'; }
     sudo() { fail 'unexpected privileged greeter customization'; }
     greeter_install_custom() { fail 'unexpected custom greeter build'; }
     workflow_steps personal
@@ -385,14 +388,29 @@ source "$ROOT/modules/greeter.sh"
     greeter_repository_version() { printf '\n'; }
     if (workflow_steps personal) > "$TMP/fallback-error" 2>&1; then fail 'empty greeter version accepted'; fi
     grep -Fq 'Invalid official greeter version' "$TMP/fallback-error"
+    greeter_repository_version() { printf '1.7.2-2\n'; }
+    greeter_prepare_build_dependencies() { return 1; }
+    workflow_steps personal
+    [[ $WORKFLOW_GREETER_MODE == official-fallback ]]
 ) > "$TMP/fallback-stages"
 grep -Fxq 'security:personal:prepared' "$TMP/fallback-stages"
 grep -Fxq 'personal-packages:prepared' "$TMP/fallback-stages"
 grep -Fq 'skipping personal greeter appearance' "$TMP/fallback-stages"
 pass 'fresh personal workflow falls back only to matching official greeter'
 (
+    personal_official_download() { return 1; }
+    personal_check_database() { :; }
+    personal_pacman() { fail 'unexpected package write after download failure'; }
+    expect_failure greeter_prepare_build_dependencies
+    personal_official_download() { :; }
+    personal_pacman() { return 1; }
+    if (greeter_prepare_build_dependencies) > "$TMP/fallback-error" 2>&1; then fail 'failed build dependency transaction accepted'; fi
+    grep -Fq 'Greeter build dependency transaction failed' "$TMP/fallback-error"
+)
+pass 'greeter build dependency download fallback and fatal write guard'
+(
     python3() { printf 'python:%s\n' "${1##*/}"; }
-    bash() { printf 'bash:%s:%s\n' "${1##*/}" "$2"; }
+    bash() { printf 'bash:%s:%s%s\n' "${1##*/}" "$2" "${3:+:$3}"; }
     LOG_FILE=''
     workflow_user_setup vanilla
 ) > "$TMP/vanilla-user-setup"
@@ -400,12 +418,20 @@ printf '%s\n' 'python:desktop_preferences.py' 'python:desktop_prompt.py' 'bash:s
 cmp -s "$TMP/vanilla-user-setup" "$TMP/expected-user-setup"
 (
     python3() { printf 'python:%s\n' "${1##*/}"; }
-    bash() { printf 'bash:%s:%s\n' "${1##*/}" "$2"; }
+    bash() { printf 'bash:%s:%s%s\n' "${1##*/}" "$2" "${3:+:$3}"; }
     LOG_FILE=''
+    WORKFLOW_GREETER_MODE=custom
     workflow_user_setup personal
 ) > "$TMP/personal-user-setup"
 printf '%s\n' 'python:install-personal-fonts.py' 'python:install-personal-cursor.py' 'Applying personal desktop profile before first login.' 'bash:apply-desktop.sh:--apply' 'python:app-compat.py' 'python:personal-dotfiles.py' >> "$TMP/expected-user-setup"
 cmp -s "$TMP/personal-user-setup" "$TMP/expected-user-setup"
+(
+    python3() { :; }
+    bash() { printf '%s\n' "$*"; }
+    WORKFLOW_GREETER_MODE=official-fallback
+    workflow_user_setup personal
+) > "$TMP/fallback-user-setup"
+grep -Fq 'apply-desktop.sh --apply --no-greeter-sync' "$TMP/fallback-user-setup"
 pass 'combined user setup selects personal profile only when requested'
 python3 tests/test-personal-cursor.py
 pass 'pinned cursor archive extraction and existing theme guards'

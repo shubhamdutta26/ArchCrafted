@@ -44,11 +44,11 @@ workflow_required_packages() (
     files+=("$work/hardware.txt")
     case "$profile" in
         vanilla) ;;
-        personal) files+=("$(personal_package_dir)/desktop-required.txt" "$(personal_package_dir)/greeter-build.txt") ;;
+        personal) files+=("$(personal_package_dir)/desktop-required.txt") ;;
         *) die 'Invalid desktop profile.' ;;
     esac
     log 'Stage 1: full Arch upgrade and required package installation.'
-    required_package_stage standalone "${files[@]}" 2>&1 | tee -a "$LOG_FILE" || die 'Required package stage failed; restore the snapshot.'
+    required_package_stage combined "${files[@]}" 2>&1 | tee -a "$LOG_FILE" || die 'Required package stage failed; restore the snapshot.'
     required_package_stage prepared "${files[@]}"
 )
 workflow_steps() {
@@ -58,13 +58,13 @@ workflow_steps() {
     if [[ $profile == personal ]]; then
         repo=$(greeter_repository_version) || die 'Cannot determine official greeter version.'
         [[ -n $repo && $repo != *$'\n'* ]] || die 'Invalid official greeter version.'
-        if greeter_version_supported "$repo"; then
+        installed=$(pacman -Q noctalia-greeter) || die 'Official greeter must be installed first.'
+        [[ $installed == "noctalia-greeter $repo" ]] || die 'Installed greeter does not match the official repository version.'
+        if greeter_version_supported "$repo" && greeter_prepare_build_dependencies; then
             WORKFLOW_GREETER_MODE=custom
         else
-            installed=$(pacman -Q noctalia-greeter) || die 'Official greeter must be installed first.'
-            [[ $installed == "noctalia-greeter $repo" ]] || die 'Installed greeter does not match the official repository version.'
             WORKFLOW_GREETER_MODE=official-fallback
-            log "WARNING: Official greeter $repo is outside the reviewed custom recipe; skipping personal greeter appearance and sync setup."
+            log "WARNING: Official greeter $repo retained (unreviewed version or unavailable build dependencies); skipping personal greeter appearance and sync setup."
         fi
     fi
     log 'Stage 2: desktop configuration.'
@@ -98,13 +98,18 @@ workflow_user_setup() {
         python3 "$ROOT/scripts/install-personal-fonts.py"
         python3 "$ROOT/scripts/install-personal-cursor.py"
         printf '%s\n' 'Applying personal desktop profile before first login.'
-        bash "$ROOT/scripts/apply-desktop.sh" --apply
+        if [[ ${WORKFLOW_GREETER_MODE:-custom} == official-fallback ]]; then
+            bash "$ROOT/scripts/apply-desktop.sh" --apply --no-greeter-sync
+        else
+            bash "$ROOT/scripts/apply-desktop.sh" --apply
+        fi
         python3 "$ROOT/scripts/app-compat.py" --apply
         python3 "$ROOT/scripts/personal-dotfiles.py" --apply
     fi
 }
 workflow_install() (
     local run keeper='' work='' lock lazy_commit profile=$1
+    local WORKFLOW_GREETER_MODE=official
     workflow_guard "$profile"
     lock="$(dirname "$LOG_FILE")/install.lock"
     # Persistent lock on failure: a partial package transaction is not safe to retry blindly.
@@ -138,7 +143,10 @@ workflow_install() (
     verify_manifest_packages
     workflow_user_setup "$profile" 2>&1 | tee -a "$LOG_FILE"
     if [[ $profile == personal ]]; then
-        required_package_stage prepared "$(personal_package_dir)/desktop-required.txt" "$(personal_package_dir)/greeter-build.txt"
+        required_package_stage prepared "$(personal_package_dir)/desktop-required.txt"
+        if [[ $WORKFLOW_GREETER_MODE == custom ]]; then
+            required_package_stage prepared "$(personal_package_dir)/greeter-build.txt"
+        fi
     fi
     workflow_inventory "$run" after
     printf '%s\n' "$LOG_FILE" > "$run/log-path"

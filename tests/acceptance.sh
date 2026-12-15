@@ -152,10 +152,15 @@ if [[ $(installed_profile) == personal ]]; then
         check 'greeter session handoff helper installed' test -x /usr/bin/arch-desktop-greeter-apply-theme
     else
         repo=$(greeter_repository_version) || repo=''
-        if [[ -n $repo && $repo != *$'\n'* ]] && ! greeter_version_supported "$repo"; then
+        mode=''
+        if record_ok; then
+            run=$(cat "$HOME/.local/state/arch-desktop/install.lock/run")
+            mode=$(cat "$run/greeter-mode" 2>/dev/null) || mode=''
+        fi
+        if [[ -n $repo && $repo != *$'\n'* ]] && { [[ $mode == official-fallback ]] || ! greeter_version_supported "$repo"; }; then
             expected="noctalia-greeter $repo"
             check 'official fallback greeter version installed' value_is pacman -Q noctalia-greeter
-            skip 'custom greeter appearance and session handoff (unreviewed upstream version)'
+            skip 'custom greeter appearance and session handoff (official fallback)'
         else
             check 'reviewed custom greeter version installed' value_is pacman -Q noctalia-greeter
         fi

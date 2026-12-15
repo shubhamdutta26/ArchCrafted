@@ -71,6 +71,17 @@ required_package_stage() {
     mapfile -t packages <<< "$entries"
     case "$mode" in
         standalone) sudo -n pacman -Syu --needed --noconfirm -- "${packages[@]}" || die 'Required official package transaction failed; stop and inspect.' ;;
+        combined)
+            # Retry only download-only preparation. Never replay a failed write,
+            # and never refresh databases between preparation and the full upgrade.
+            local attempt
+            for attempt in 1 2 3; do
+                if sudo -n pacman -Syu --downloadonly --needed --noconfirm -- "${packages[@]}"; then break; fi
+                [[ $attempt != 3 ]] || die 'Required package downloads failed after three attempts; stop and inspect.'
+                log "Required package downloads failed (attempt $attempt/3); retrying with cached files."
+                sleep "$(( attempt * 5 ))"
+            done
+            sudo -n pacman -Su --needed --noconfirm -- "${packages[@]}" || die 'Required official package transaction failed; stop and inspect.' ;;
         prepared)
             for package in "${packages[@]}"; do
                 pacman -Q -- "$package" >/dev/null || die "Planned package missing: $package"

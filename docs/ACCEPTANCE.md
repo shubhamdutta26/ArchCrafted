@@ -248,6 +248,7 @@ second mode on top of the first. In both, verify `~/Pictures/Screenshots`
 exists, `starship --version`, `gh --version`, Git defaults and Bash startup.
 On the personal installation additionally check:
 
+- If the installation record reports `official-fallback`, verify ordinary graphical login and confirm automatic greeter sync is off. Skip the custom-only appearance and handoff checks below until the reviewed recipe and authorization have been restored. Record the official package version and fallback reason.
 - On the actual login screen, select Nord, Gruvbox and Catppuccin. Confirm square corners, 100% scale and immediate mapped wallpaper changes. Log in after each selection and verify the desktop palette and wallpaper match. Test Synced (retain desktop appearance), an unmapped scheme (retain desktop wallpaper), and ordinary login. Restart Noctalia after a manual desktop theme change and verify the login choice is not reapplied. Test an explicit nonzero greeter corner radius and restore zero afterward. Record the custom package version and `sudo pacman -Qkk noctalia-greeter` output.
 - A clean spare physical PC or disposable drive is an acceptable alternative to a clean VM for native installation testing; keep independent backups or a disk image for recovery. Do not run the combined installer over a working desktop.
 
