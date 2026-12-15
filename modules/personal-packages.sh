@@ -60,26 +60,9 @@ personal_aur_install() {
     done < "$(personal_package_dir)/aur.txt"
 }
 # Preserve failure status while recording package-manager diagnostics in the private log.
-personal_pacman() {
-    if [[ -n $LOG_FILE ]]; then
-        sudo -n pacman "$@" 2>&1 | tee -a "$LOG_FILE"
-    else
-        sudo -n pacman "$@"
-    fi
-}
+personal_pacman() { run_logged sudo -n pacman "$@"; }
 # Retry download-only operations, without disabling signature checks.
-personal_official_download() {
-    local action=$1 attempt
-    shift
-    for attempt in 1 2 3; do
-        if personal_pacman "$action" --downloadonly --needed --noconfirm -- "$@"; then return 0; fi
-        if (( attempt < 3 )); then
-            log "Download preparation failed (attempt $attempt/3); retrying with the existing pacman cache."
-            sleep "$(( attempt * 5 ))"
-        fi
-    done
-    return 1
-}
+personal_official_download() { package_download_retry personal_pacman "$@"; }
 personal_optional_one() {
     local package=$1
     if pacman -Q -- "$package" >/dev/null 2>&1; then return 0; fi

@@ -274,6 +274,12 @@ source "$ROOT/modules/services.sh"
 grep -Fxq -- '-n systemctl enable NetworkManager.service bluetooth.service' "$TMP/service-calls"
 grep -Fxq -- '--user enable pipewire.socket pipewire-pulse.socket wireplumber.service xdg-user-dirs.service' "$TMP/service-calls"
 if grep -Eq -- '--now|(^| )(start|restart|stop|disable)( |$)' "$TMP/service-calls"; then fail 'live service changed'; fi
+for unit in NetworkManager.service bluetooth.service; do
+    grep -Fxq -- "is-enabled --quiet $unit" "$TMP/service-calls"
+done
+for unit in pipewire.socket pipewire-pulse.socket wireplumber.service xdg-user-dirs.service; do
+    grep -Fxq -- "--user is-enabled --quiet $unit" "$TMP/service-calls"
+done
 pass 'service enablement is deferred until reboot'
 (
     systemctl() {

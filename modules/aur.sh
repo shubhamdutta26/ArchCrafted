@@ -25,9 +25,6 @@ aur_bootstrap() (
         die 'Yay installation verification failed.'
     fi
 )
-aur_logged() {
-    if [[ -n $LOG_FILE ]]; then "$@" 2>&1 | tee -a "$LOG_FILE"; else "$@"; fi
-}
 aur_ensure_helper() {
     local package
     if package=$(aur_helper_package); then
@@ -37,7 +34,7 @@ aur_ensure_helper() {
         if command -v yay >/dev/null; then die 'Unmanaged Yay executable; install yay or yay-bin first.'; fi
         package=yay-bin
     fi
-    aur_logged aur_bootstrap "$package" || die 'Yay bootstrap failed; stop and inspect.'
+    run_logged aur_bootstrap "$package" || die 'Yay bootstrap failed; stop and inspect.'
 }
 aur_yay_install() (
     local package=$1 work
@@ -56,7 +53,7 @@ aur_yay_install() (
 aur_install_target() {
     local package=$1
     log "Installing/updating AUR target with Yay: $package"
-    if aur_logged aur_yay_install "$package"; then return 0; fi
+    if run_logged aur_yay_install "$package"; then return 0; fi
     # Yay may fail at download, build or transaction time. Never replay blindly.
     personal_check_database
     return 1

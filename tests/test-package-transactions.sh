@@ -58,6 +58,19 @@ printf '%s\n' --noconfirm > "$TMP/bad.txt"
 if (required_package_stage standalone "$TMP/bad.txt") > "$TMP/error" 2>&1; then exit 1; fi
 grep -Fq 'Invalid package target' "$TMP/error"
 [[ $(wc -l < "$TMP/calls") == 1 ]]
+# Both required and optional paths share a download-only retry policy.
+(
+    sleep() { printf '%s\n' "$1" >> "$TMP/backoff"; }
+    # shellcheck disable=SC2329
+    sudo() { printf '%s\n' "$*" >> "$TMP/download-args"; return 19; }
+    if personal_official_download -S kitty; then exit 1; fi
+    [[ $(cat "$TMP/backoff") == $'5\n10' ]]
+    [[ $(wc -l < "$TMP/download-args") == 3 ]]
+    [[ $(grep -Fxc -- '-n pacman -S --downloadonly --needed --noconfirm -- kitty' "$TMP/download-args") == 3 ]]
+    if (package_download_retry package_pacman -Su kitty) > "$TMP/error" 2>&1; then exit 1; fi
+    [[ $(wc -l < "$TMP/download-args") == 3 ]]
+    grep -Fq 'Invalid package download action' "$TMP/error"
+)
 # Combined download retries do not replay a failed package write.
 (
     sleep() { :; }

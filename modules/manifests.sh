@@ -63,6 +63,22 @@ package_targets() {
     done
 }
 
+# Retry only download preparation; callers decide whether failure is fatal.
+# The runner preserves the caller's existing logging behavior.
+# shellcheck disable=SC2329 # Invoked indirectly by package_download_retry.
+package_pacman() { sudo -n pacman "$@"; }
+package_download_retry() {
+    local runner=$1 action=$2 attempt
+    shift 2
+    [[ $action == -S || $action == -Syu ]] || die 'Invalid package download action.'
+    for attempt in 1 2 3; do
+        if "$runner" "$action" --downloadonly --needed --noconfirm -- "$@"; then return 0; fi
+        (( attempt < 3 )) || return 1
+        log "Download preparation failed (attempt $attempt/3); retrying with the existing pacman cache."
+        sleep "$(( attempt * 5 ))"
+    done
+}
+
 # Only a combined workflow uses prepared mode. Standalone stages always run
 # a full upgrade. A failed required transaction is never replayed blindly.
 required_package_stage() {
@@ -77,13 +93,7 @@ required_package_stage() {
         combined)
             # Retry only download-only preparation. Never replay a failed write,
             # and never refresh databases between preparation and the full upgrade.
-            local attempt
-            for attempt in 1 2 3; do
-                if sudo -n pacman -Syu --downloadonly --needed --noconfirm -- "${packages[@]}"; then break; fi
-                [[ $attempt != 3 ]] || die 'Required package downloads failed after three attempts; stop and inspect.'
-                log "Required package downloads failed (attempt $attempt/3); retrying with cached files."
-                sleep "$(( attempt * 5 ))"
-            done
+            package_download_retry package_pacman -Syu "${packages[@]}" || die 'Required package downloads failed after three attempts; stop and inspect.'
             sudo -n pacman -Su --needed --noconfirm -- "${packages[@]}" || die 'Required official package transaction failed; stop and inspect.' ;;
         prepared)
             for package in "${packages[@]}"; do

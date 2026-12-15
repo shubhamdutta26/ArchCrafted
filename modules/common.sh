@@ -8,6 +8,10 @@ log() {
         printf '%s %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$message" >> "$LOG_FILE"
     fi
 }
+# Preserve the command status while logging its output (callers use pipefail).
+run_logged() {
+    if [[ -n $LOG_FILE ]]; then "$@" 2>&1 | tee -a "$LOG_FILE"; else "$@"; fi
+}
 die() {
     log "ERROR: $*" >&2
     exit 1

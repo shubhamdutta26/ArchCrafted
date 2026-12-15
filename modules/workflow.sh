@@ -166,7 +166,7 @@ workflow_install() (
 )
 
 workflow_update() (
-    local keeper=''
+    local keeper='' personal=false
     [[ -f $(dirname "$LOG_FILE")/install.lock/run ]] || die 'Full installation record required.'
     local run
     run=$(cat "$(dirname "$LOG_FILE")/install.lock/run")
@@ -175,6 +175,7 @@ workflow_update() (
     pacman -Q brave-bin >/dev/null || die 'Expected Brave package missing.'
     security_package_policy
     if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
+        personal=true
         validate_manifests "$ROOT/packages" "$(personal_package_dir)"
     fi
     sudo -v
@@ -183,7 +184,7 @@ workflow_update() (
     trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; sudo -k >/dev/null 2>&1 || true' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
+    if [[ $personal == true ]]; then
         personal_reset_failures
         personal_official_install update
         greeter_install_custom update 2>&1 | tee -a "$LOG_FILE"
@@ -192,7 +193,7 @@ workflow_update() (
     fi
     aur_update_helper
     brave_install
-    if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
+    if [[ $personal == true ]]; then
         personal_aur_install
         personal_report "${LOG_FILE}.optional-failures.txt"
     fi

@@ -31,13 +31,15 @@ services_guard() {
     done
 }
 services_enable() {
-    sudo -n systemctl enable NetworkManager.service bluetooth.service
-    systemctl --user enable pipewire.socket pipewire-pulse.socket wireplumber.service xdg-user-dirs.service
     local unit
-    for unit in NetworkManager.service bluetooth.service; do
+    local -a system_units=(NetworkManager.service bluetooth.service)
+    local -a user_units=(pipewire.socket pipewire-pulse.socket wireplumber.service xdg-user-dirs.service)
+    sudo -n systemctl enable "${system_units[@]}"
+    systemctl --user enable "${user_units[@]}"
+    for unit in "${system_units[@]}"; do
         systemctl is-enabled --quiet "$unit" || die "System unit not enabled: $unit"
     done
-    for unit in pipewire.socket pipewire-pulse.socket wireplumber.service xdg-user-dirs.service; do
+    for unit in "${user_units[@]}"; do
         systemctl --user is-enabled --quiet "$unit" || die "User unit not enabled: $unit"
     done
     # D-Bus activation is the upstream default for portals, UDisks and power profiles.
