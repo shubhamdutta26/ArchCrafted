@@ -39,7 +39,9 @@ bash tests/test-desktop-profile.sh
 bash tests/test-desktop-capture.sh
 python3 tests/test-desktop-apply.py
 python3 tests/test-git-setup.py
+python3 tests/test-personal-fonts.py
 python3 tests/test-release-layout.py
+bash tests/test-r-system-dependencies.sh
 git diff --check
 ```
 

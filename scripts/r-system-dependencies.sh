@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Standalone Phase 5B helper. The combined installer will reuse the manifest.
+# Optional standalone helper for native R package compilation.
+# The combined installer does not consume this manifest.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 manifest="$root/profiles/personal/packages/r-system-dependencies.txt"

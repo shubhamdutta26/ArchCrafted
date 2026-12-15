@@ -167,7 +167,8 @@ shared defaults. See [Git configuration and recovery](docs/GIT.md).
 
 `bash tests/run.sh` performs Bash syntax checks, manifest validation tests, CLI
 failure-path tests, OS fixture tests and private log tests. ShellCheck runs if
-installed; GitHub Actions requires it. CI is not an Arch installation test.
+installed; GitHub Actions provisions it and Lua 5.4 to exercise the Lua
+fixtures and syntax checks. CI is not an Arch installation test.
 
 Run the profile and Git fixture suites as well:
 
@@ -178,6 +179,7 @@ python3 tests/test-desktop-apply.py
 python3 tests/test-git-setup.py
 python3 tests/test-personal-fonts.py
 python3 tests/test-release-layout.py
+bash tests/test-r-system-dependencies.sh
 ```
 
 For fresh-VM installation, post-reboot checks, failure recovery and release gates,

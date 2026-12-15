@@ -60,6 +60,10 @@ settings; configure swap during the base Arch installation as appropriate.
 Maple Mono NF remains the desktop monospace font; FiraCode Nerd Font is no longer
 an explicit target. Existing installed fonts are not removed. R libraries and
 project-specific environments are maintained separately from ArchCrafted.
+The optional standalone R system dependency helper is not run by the combined
+installer. Use `bash scripts/r-system-dependencies.sh --plan` to inspect its
+additional native compilation dependencies, `--check` to identify missing
+packages, and `--install` only if needed (interactive full Arch upgrade).
 
 ## Acceptance
 
