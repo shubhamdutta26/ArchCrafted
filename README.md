@@ -6,6 +6,27 @@ Status: **v0.7.0-dev** (release preparation). A fresh personal installation
 on physical hardware has been reported working. See [release readiness](docs/RELEASE.md)
 for verified results and outstanding stable-release gates.
 
+## Start here
+
+New to Arch or Git? Follow the [beginner guide](docs/START-HERE.md) first.
+It separates installing a fresh test PC from maintaining a working PC.
+
+| I want to… | Read this |
+| --- | --- |
+| Install or learn the desktop | [Start here](docs/START-HERE.md) |
+| Update my PC or troubleshoot | [Maintenance](docs/MAINTENANCE.md) |
+| Maintain packages and the custom Noctalia Greeter on GitHub | [Package maintenance](docs/PACKAGE-MAINTENANCE.md) |
+| Change shortcuts | [Keybindings](docs/KEYBINDINGS.md) |
+| Save and synchronize settings | [Dotfiles](docs/DOTFILES.md) |
+| Recover from a problem | [Installation and recovery](docs/INSTALLATION.md) |
+| Review security trade-offs | [Security](docs/SECURITY.md) |
+| Test and publish a revision | [Release readiness](docs/RELEASE.md) |
+
+**Git pull updates the source checkout, not your installed packages.** On a
+completed ArchCrafted installation, use `bash install.sh --update` from a
+reviewed checkout after reading Arch news and backing up. Do not rerun the full
+installer for maintenance.
+
 ## Target
 
 Arch x86_64, standard Linux kernel, Bash, Hyprland, Noctalia (including native
@@ -25,7 +46,9 @@ a working NetworkManager connection and an ordinary sudo-capable user.
 Use a local TTY, not SSH or an existing graphical session. Take a VM snapshot
 or a verified independent backup before installation. In archinstall choose
 Minimal, standard `linux`, NetworkManager and a sudo-capable user; add `git sudo curl`.
-Clone the reviewed branch/tag of this repository before proceeding. From the repository:
+Clone the reviewed branch/tag of this repository before proceeding (see the
+[beginner guide](docs/START-HERE.md#2-first-installation-fresh-test-pc-only)).
+From the repository:
 
 ```bash
 bash install.sh --check
@@ -146,8 +169,9 @@ git diff -- profiles/personal/
 ```
 
 Review the diff, commit and push manually. The personal install restores the
-tracked supported preferences; it does not clone user data, credentials,
-wallpapers, custom palettes or hardware-specific settings. On an existing
+tracked supported preferences and bundled wallpaper seeds; it does not copy
+your private data, credentials, personal wallpapers, untracked palettes or
+hardware-specific settings. On an existing
 installation use the standalone apply helper from a local TTY, not the installer.
 
 ## Git configuration

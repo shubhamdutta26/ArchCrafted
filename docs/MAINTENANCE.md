@@ -2,7 +2,10 @@
 
 A practical routine for the maintainer of the personal desktop. ArchCrafted
 installs the system; Pacman updates official packages, Yay updates managed AUR packages, and Git + GNU Stow synchronize portable settings.
-Do not rerun the combined installer to maintain a working PC.
+Do not rerun the combined installer to maintain a working PC. New users can
+follow [Start here](START-HERE.md); maintainers should use the
+[PC and GitHub package guide](PACKAGE-MAINTENANCE.md) for file locations,
+recipe reviews and a step-by-step custom greeter maintenance workflow.
 
 ## 1. Routine system updates (weekly, or sooner for security fixes)
 
@@ -30,6 +33,8 @@ Do not rerun the combined installer to maintain a working PC.
    and Brave, then the personal AUR applications when applicable. It uses noninteractive Pacman transactions
    after sudo authorization; do not run it until you have reviewed the update.
    Strata, LazyVim plugins and R libraries are not upgraded by this command.
+   Newly listed personal official/AUR packages are included; the updater does
+   not reconcile every changed core manifest or deploy all changed dotfiles.
 
    | Exit/result | Response |
    | --- | --- |
@@ -144,7 +149,8 @@ fallback is deliberately not equivalent to the full custom appearance.
 - Choose a custom release greater than the official package for the same version using `vercmp`; update `GREETER_BASE_VERSION` and `GREETER_CUSTOM_VERSION` in `modules/greeter.sh`, artifact/version expectations, affected test fixtures and documentation together. Do not merely change the guard to accept an untested version.
 - On the test PC run `bash tests/run.sh`, `python3 tests/test-personal-greeter.py` and `python3 tests/test-greeter-theme-handoff.py`. Test the actual isolated package build with `--update`, reboot, and verify login, palette/wallpaper selection and session handoff. Also test fallback to the current official greeter. Keep a snapshot and a working TTY.
 
-See the detailed [greeter update and recovery instructions](INSTALLATION.md#personal-greeter-package-maintenance). No new update service is required.
+Use the [step-by-step recipe guide](PACKAGE-MAINTENANCE.md#3-custom-noctalia-greeter)
+for future versions. See the detailed [greeter update and recovery instructions](INSTALLATION.md#personal-greeter-package-maintenance). No new update service is required.
 
 ## 4. Strata and LazyVim
 
@@ -216,7 +222,7 @@ no longer need a package, inspect its installed dependencies and reverse
 requirements (`pacman -Qi NAME`), review `sudo pacman -Rns NAME` carefully and
 cancel if it would remove anything still needed. Check `pacman -Qdt` for
 orphans; do not automatically remove every listed package. Keep R library
-installation in the independent `setup-r.R` script.
+installation independent of ArchCrafted; `setup-r.R` is not provided by this repository.
 
 Capture supported changes from the running desktop, not entire home directories:
 

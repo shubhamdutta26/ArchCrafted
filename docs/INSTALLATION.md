@@ -30,7 +30,10 @@ no sudoers changes. Under Arch's normal sudo timestamp policy initial sudo
 authentication should suffice, but a local custom policy can require another
 prompt or cause a noninteractive operation to fail. The installer invalidates
 its sudo timestamp before configuring the Strata file chooser and executing LazyVim plugins. No automatic reboot.
-The first boot and login are still manual.
+The first boot and login are still manual. For a full personal install, the
+profile apply step requires the two offline LazyVim fallback files after the
+base editor bootstrap, even before LazyVim creates `lazyvim.json`. The files
+are verified before the required workflow is declared complete.
 
 The combined path prepares downloads with `pacman -Syu --downloadonly --needed`
 (up to three attempts), then performs one full `pacman -Su --needed` write
@@ -177,8 +180,8 @@ bash install.sh --update
 This performs a full official Arch upgrade, then updates the managed Yay
 helper and Brave and, for the personal profile, the five optional AUR apps.
 Yay is called with explicit targets, not a blanket foreign-package upgrade;
-it does not update the custom greeter, which follows its existing separate
-reviewed build path. An unusable helper after an ABI change is rebuilt from its
+the custom greeter is handled separately by the reviewed build path within
+`--update` for the personal profile. An unusable helper after an ABI change is rebuilt from its
 current recipe. A required helper or Brave failure means the update is not
 complete; official updates may already have succeeded. Read the logs before
 retrying. No application recipe pins need manual refresh.
@@ -212,11 +215,18 @@ package is rebuilt against current libraries, using the synchronized databases
 for any missing build tools (no second refresh); otherwise the official upgrade
 is retained and a warning reports that custom appearance features may be
 unavailable. Do not use IgnorePkg or downgrade to preserve visual effects.
-Review and rebase the recipe promptly. A manual `pacman -Syu` can also replace
+Review and rebase the recipe promptly using the
+[package maintenance guide](PACKAGE-MAINTENANCE.md#3-custom-noctalia-greeter).
+A later successful custom build does not automatically re-provision an earlier
+fallback installation or update its original mode record; verify that transition
+separately before enabling custom sync. A manual `pacman -Syu` can also replace
 the customized package when the official version increases.
 
-From a TTY, rollback to the current signed official package with
-`sudo pacman -S extra/noctalia-greeter` (review the downgrade prompt if applicable).
+From a TTY, after confirming the local package databases and installed libraries
+are consistent with a completed full upgrade, the matching signed official
+package can be reinstalled with `sudo pacman -S extra/noctalia-greeter`
+(review any downgrade prompt). Do not refresh the database alone or install an
+incompatible version. Restore a snapshot if consistency cannot be established.
 For the originally tested version, a cached signed official package can be
 restored with `sudo pacman -U /var/cache/pacman/pkg/noctalia-greeter-1.7.3-1-x86_64.pkg.tar.zst`
 only when compatible with installed libraries. Keep a VM snapshot. No login

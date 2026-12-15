@@ -21,8 +21,9 @@ On an existing installation, stage the portable dotfiles first, then run
 `python3 scripts/personal_shell.py` to migrate the known managed block and
 load the optional portable shell fragment followed by local settings. The
 script refuses manually edited managed blocks and backs up `.bashrc`. Open a
-new terminal. No new editor files are written by ArchCrafted; existing editor
-files remain unchanged. The live LazyVim plugin lockfile is not managed by Stow.
+new terminal. This Bash migration does not write editor files. The combined
+installer and personal desktop apply helper do deploy the two managed LazyVim
+theme fallback files; the portable editor settings remain separate. The live LazyVim plugin lockfile is not managed by Stow.
 The base installer still accepts a reviewed `sources/lazyvim-lock.json` if
 provided; without one plugin revisions are resolved during bootstrap.
 
