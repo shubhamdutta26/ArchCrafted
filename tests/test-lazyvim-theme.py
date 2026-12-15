@@ -106,6 +106,35 @@ fi
         self.assertEqual(self.run_hook(generate=True).returncode, 0)
         self.assertEqual(self.log.read_text(), 'apply\n' * 7)
 
+    def test_empty_outputs_are_recovered(self):
+        (self.config / 'lazyvim.json').write_text('{}')
+        self.add_strata()
+        for path in (self.config / 'colors/noctalia.lua',
+                     self.config / 'lua/plugins/noctalia.lua',
+                     self.strata / 'themes/noctalia.toml'):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        self.assertEqual(self.run_hook(generate=True).returncode, 0)
+        self.assertEqual(self.log.read_text(), 'apply\n')
+
+    def test_blocked_output_directory_fails_before_ipc(self):
+        (self.config / 'lazyvim.json').write_text('{}')
+        (self.config / 'colors').write_text('not a directory')
+        self.assertNotEqual(self.run_hook(generate=True).returncode, 0)
+        self.assertFalse(self.log.exists())
+        self.assertEqual((self.config / 'colors').read_text(), 'not a directory')
+
+    def test_config_path_with_spaces(self):
+        self.config = self.home / 'config with spaces' / 'nvim'
+        self.config.mkdir(parents=True)
+        self.strata = self.config.parent / 'strata'
+        self.env['XDG_CONFIG_HOME'] = str(self.config.parent)
+        (self.config / 'lazyvim.json').write_text('{}')
+        self.add_strata()
+        self.assertEqual(self.run_hook(generate=True).returncode, 0)
+        self.assertTrue((self.config / 'colors/noctalia.lua').is_file())
+        self.assertTrue((self.strata / 'themes/noctalia.toml').is_file())
+
     def test_both_templates_generated_first_login(self):
         (self.config / 'lazyvim.json').write_text('{}')
         self.add_strata()

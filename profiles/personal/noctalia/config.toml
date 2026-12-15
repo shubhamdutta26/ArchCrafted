@@ -194,35 +194,33 @@ started = [
     "if [ -x /usr/bin/arch-desktop-greeter-apply-theme ]; then /usr/bin/arch-desktop-greeter-apply-theme; fi",
     '''
 config="${XDG_CONFIG_HOME:-$HOME/.config}"
-nvim_config="$config/nvim"
-strata_config="$config/strata"
-# Only check applications that are installed/configured. Noctalia remains the
-# owner of generated palettes, and the selected palette is never changed here.
+# List the outputs of configured community templates once. Noctalia still
+# owns the generated files and the selected palette.
+set --
+if [ -f "$config/nvim/lazyvim.json" ]; then
+    set -- "$@" "$config/nvim/colors/noctalia.lua" "$config/nvim/lua/plugins/noctalia.lua"
+fi
+if [ -f "$config/strata/settings.toml" ]; then
+    set -- "$@" "$config/strata/themes/noctalia.toml"
+fi
 themes_ready() {
-    if [ -f "$nvim_config/lazyvim.json" ]; then
-        [ -s "$nvim_config/colors/noctalia.lua" ] && [ -s "$nvim_config/lua/plugins/noctalia.lua" ] || return 1
-    fi
-    if [ -f "$strata_config/settings.toml" ]; then
-        [ -s "$strata_config/themes/noctalia.toml" ] || return 1
-    fi
-    return 0
+    for file do
+        [ -s "$file" ] || return 1
+    done
 }
-themes_ready && exit 0
-if [ -f "$nvim_config/lazyvim.json" ]; then
-    mkdir -p "$nvim_config/colors" || exit 1
-fi
-if [ -f "$strata_config/settings.toml" ]; then
-    mkdir -p "$strata_config/themes" || exit 1
-fi
+themes_ready "$@" && exit 0
+for file do
+    mkdir -p "${file%/*}" || exit 1
+done
 # Community templates may not be cached yet, and Wi-Fi can connect after login.
 # IPC success alone does not prove that both templates were rendered.
 for attempt in 1 2 3 4 5 6; do
-    themes_ready && exit 0
+    themes_ready "$@" && exit 0
     timeout 25s noctalia msg templates-apply || true
-    themes_ready && exit 0
+    themes_ready "$@" && exit 0
     sleep 10
 done
-themes_ready && exit 0
+themes_ready "$@" && exit 0
 logger -t archcrafted-startup "LazyVim or Strata Noctalia theme not generated; check network and Templates."
 printf '%s\n' 'LazyVim or Strata Noctalia theme not generated; check Templates and retry.' >&2
 exit 1
