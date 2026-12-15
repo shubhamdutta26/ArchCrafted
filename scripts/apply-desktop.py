@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """Preview, apply, or roll back the personal desktop profile (local user only)."""
 import argparse
-import contextlib
 import configparser
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -18,7 +16,8 @@ import tomllib
 from install_personal_wallpapers import plan_wallpapers, install_wallpapers
 from hypr_stow import HYPR, LUA, owned, without_owned
 
-from desktop_prompt import atomic_file, prompt_entry, read_file, safe_path, verify_bash
+from desktop_prompt import (atomic_file, prompt_entry, read_file, safe_path, verify_bash,
+                            locked_state, write_changes)
 from personal_shell import personal_entry
 from desktop_preferences import (ensure_screenshots, screenshot_path, with_defaults,
                                  ensure_wallpapers, wallpaper_path, dump_toml as dump)
@@ -263,16 +262,8 @@ def backup_root(home):
     return root
 
 
-@contextlib.contextmanager
 def lock(home):
-    root = backup_root(home)
-    path = safe_path(home, BACKUPS + '/lock')
-    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield root
-    finally:
-        os.close(fd)
+    return locked_state(home, backup_root(home))
 
 
 def snapshot(root, entries):
@@ -323,23 +314,8 @@ def transact(home, root, changes):
     original = {name: before[name] for name in changes}
     backup = snapshot(root, original)
     print(f'Backup: {backup}\nRollback ID: {backup.name}', flush=True)
-    attempted = []
-    try:
-        for name, entry in changes.items():
-            attempted.append(name)
-            atomic_file(safe_path(home, name), entry)
-    except BaseException:
-        errors = []
-        for name in reversed(attempted):
-            try:
-                atomic_file(safe_path(home, name), original[name])
-            except (OSError, ValueError):
-                errors.append(name)
-        if errors:
-            print(f'Automatic recovery incomplete; use backup {backup.name}: {errors}', file=sys.stderr)
-        else:
-            print('Automatic file rollback completed.', file=sys.stderr)
-        raise
+    write_changes(home, {name: (original[name], entry) for name, entry in changes.items()},
+                  backup, writer=atomic_file)
     print(f'{len(changes)} files updated. Log in again to load the desktop.')
 
 

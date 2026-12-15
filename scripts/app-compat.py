@@ -7,7 +7,7 @@ import re
 import sys
 import tempfile
 
-from desktop_prompt import atomic_file, read_file, safe_path
+from desktop_prompt import atomic_file, read_file, safe_path, write_changes
 
 LAUNCHERS = {
     'zettlr.desktop': b'zettlr',
@@ -85,18 +85,7 @@ def apply(home, changes):
         else:
             atomic_file(backup / (name + '.was-absent'), (b'', 0o600))
     print(f'Backup: {backup}', flush=True)
-    attempted = []
-    try:
-        for name, (old, new) in changes.items():
-            path = safe_path(home, name)
-            if read_file(path) != old:
-                raise ValueError(f'File changed during operation: {name}')
-            attempted.append(name)
-            atomic_file(path, new)
-    except BaseException:
-        for name in reversed(attempted):
-            atomic_file(safe_path(home, name), changes[name][0])
-        raise
+    write_changes(home, changes, backup, writer=atomic_file)
     print(f'{len(changes)} file(s) updated. Restart the affected applications.')
 
 

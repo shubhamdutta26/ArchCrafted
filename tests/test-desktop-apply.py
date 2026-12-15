@@ -292,6 +292,39 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual({n: self.read(n) for n in changes}, before)
         self.assertEqual(len(list(self.root.glob('backup-*'))), 1)
 
+    def test_concurrent_edit_after_snapshot_preserved(self):
+        first = app.HYPR + 'personal/appearance.lua'
+        second = app.HYPR + 'personal/layout.lua'
+        changes = {first: (b'new first', 0o600), second: (b'new second', 0o600)}
+        original = app.atomic_file
+
+        def write(path, entry):
+            original(path, entry)
+            if path == self.home / first and entry is not None:
+                original(self.home / second, (b'external edit', 0o600))
+
+        with patch.object(app, 'atomic_file', side_effect=write):
+            with self.assertRaisesRegex(ValueError, 'File changed during operation'):
+                app.transact(self.home, self.root, changes)
+        self.assertIsNone(self.read(first))
+        self.assertEqual(self.read(second), (b'external edit', 0o600))
+        self.assertEqual(len(list(self.root.glob('backup-*'))), 1)
+
+    def test_shared_lock_conflict_and_special_file(self):
+        with app.lock(self.home):
+            with self.assertRaises(BlockingIOError):
+                with app.lock(self.home):
+                    self.fail('second lock was acquired')
+        path = self.root / 'lock'
+        path.unlink()
+        os.mkfifo(path, 0o600)
+        with self.assertRaisesRegex(ValueError, 'Invalid configuration lock'):
+            with app.lock(self.home):
+                self.fail('FIFO lock was accepted')
+        path.unlink()
+        with app.lock(self.home):
+            pass
+
     def test_validation_failure(self):
         changes = app.build(self.home)
         before = self.read(app.HYPR + 'hyprland.lua')

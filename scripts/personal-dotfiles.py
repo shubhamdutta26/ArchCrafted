@@ -2,8 +2,6 @@
 """Preview, apply or roll back the private local Compose configuration."""
 import argparse
 import base64
-import contextlib
-import fcntl
 import hashlib
 import json
 import os
@@ -13,7 +11,7 @@ import signal
 import sys
 import tempfile
 
-from desktop_prompt import atomic_file, read_file, safe_path
+from desktop_prompt import atomic_file, read_file, safe_path, locked_state, write_changes
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'profiles/personal'
@@ -144,19 +142,8 @@ def state_dir(home, create=False):
     return state
 
 
-@contextlib.contextmanager
 def lock(home):
-    state = state_dir(home, True)
-    path = safe_path(home, STATE + '/lock')
-    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
-    try:
-        import stat
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise ValueError('Invalid dotfiles lock.')
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield state
-    finally:
-        os.close(fd)
+    return locked_state(home, state_dir(home, True))
 
 
 def encode(entry):
@@ -188,25 +175,7 @@ def transact(home, state, changes):
             for name, (old, new) in changes.items()}
     atomic_file(directory / 'manifest.json', (json.dumps(meta).encode(), 0o600))
     print(f'Backup: {directory}\nRollback ID: {directory.name}', flush=True)
-    attempted = []
-    try:
-        for name, (old, new) in changes.items():
-            if current(home, name) != old:
-                raise ValueError(f'File changed during operation: {name}')
-            attempted.append(name)
-            atomic_file(safe_path(home, name), new)
-    except BaseException:
-        errors = []
-        for name in reversed(attempted):
-            try:
-                atomic_file(safe_path(home, name), changes[name][0])
-            except (OSError, ValueError):
-                errors.append(name)
-        if errors:
-            print(f'Automatic recovery incomplete: {errors}; backup: {directory}', file=sys.stderr)
-        else:
-            print('Automatic file rollback completed.', file=sys.stderr)
-        raise
+    write_changes(home, changes, directory, writer=atomic_file)
     print(f'{len(changes)} file(s) updated.')
 
 

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Initialize Starship in Bash without replacing existing shell configuration."""
+"""Shared safe configuration writes and Starship initialization for Bash."""
+import contextlib
+import fcntl
 import os
 from pathlib import Path
 import re
 import stat
 import subprocess
+import sys
 import tempfile
 
 BEGIN = b'# >>> arch-desktop starship >>>'
@@ -54,6 +57,44 @@ def atomic_file(path, entry):
         os.replace(name, path)
     finally:
         Path(name).unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def locked_state(home, state):
+    """Share the existing lock protocol; reject special files as well as links."""
+    path = safe_path(home, state.relative_to(home) / 'lock')
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError('Invalid configuration lock.')
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield state
+    finally:
+        os.close(fd)
+
+
+def write_changes(home, changes, backup, *, writer=atomic_file):
+    """Write pre-backed-up (old, new) entries; recover attempted writes on failure."""
+    attempted = []
+    try:
+        for name, (old, new) in changes.items():
+            path = safe_path(home, name)
+            if read_file(path) != old:
+                raise ValueError(f'File changed during operation: {name}')
+            attempted.append(name)
+            writer(path, new)
+    except BaseException:
+        errors = []
+        for name in reversed(attempted):
+            try:
+                writer(safe_path(home, name), changes[name][0])
+            except (OSError, ValueError):
+                errors.append(name)
+        if errors:
+            print(f'Automatic recovery incomplete: {errors}; backup: {backup}', file=sys.stderr)
+        else:
+            print('Automatic file rollback completed.', file=sys.stderr)
+        raise
 
 
 def prompt_entry(existing):

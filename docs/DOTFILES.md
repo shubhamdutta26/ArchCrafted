@@ -207,3 +207,19 @@ palettes and the greeter handoff remain governed by the existing merge rules.
 Use `bash scripts/capture-desktop.sh --noctalia-only` to preview a capture;
 add `--write` only after reviewing the intended changes. Do not Stow the
 active Noctalia configuration or its state directory.
+
+### Shared configuration transactions
+
+Desktop profile application, private Compose updates and application compatibility
+setup now share the existing atomic-write and failure-recovery helper in
+`scripts/desktop_prompt.py`. Backup locations, manifest formats, and restore
+commands are unchanged. The desktop and Compose operations share lock logic
+(but retain separate lock files); the desktop lock also coordinates Stow
+migration. The installed Compose refresh bundle already includes this helper
+and remains self-contained. Existing backup records remain readable; no
+configuration migration is required by this refactor.
+
+A detected intervening change to a destination aborts the remaining writes.
+Recovery attempts all already-attempted paths and reports the private backup
+if it cannot fully restore them. This is not a filesystem transaction or a
+replacement for logging out and keeping other configuration writers stopped.
