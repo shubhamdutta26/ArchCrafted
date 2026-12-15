@@ -412,12 +412,12 @@ pass 'personal workflow uses prepared packages and preserves configuration order
     if (workflow_steps personal) > "$TMP/fallback-error" 2>&1; then fail 'mismatched installed greeter accepted'; fi
     grep -Fq 'Installed greeter does not match' "$TMP/fallback-error"
     # Called indirectly by the workflow or dependency helper under test.
-    # shellcheck disable=SC2329
+    # shellcheck disable=SC2317,SC2329
     greeter_repository_version() { return 1; }
     if (workflow_steps personal) > "$TMP/fallback-error" 2>&1; then fail 'failed greeter query accepted'; fi
     grep -Fq 'Cannot determine official greeter version' "$TMP/fallback-error"
     # Called indirectly by the workflow or dependency helper under test.
-    # shellcheck disable=SC2329
+    # shellcheck disable=SC2317,SC2329
     greeter_repository_version() { printf '\n'; }
     if (workflow_steps personal) > "$TMP/fallback-error" 2>&1; then fail 'empty greeter version accepted'; fi
     grep -Fq 'Invalid official greeter version' "$TMP/fallback-error"
@@ -434,11 +434,11 @@ grep -Fq 'skipping personal greeter appearance' "$TMP/fallback-stages"
 pass 'fresh personal workflow falls back only to matching official greeter'
 (
     # Called indirectly by the workflow or dependency helper under test.
-    # shellcheck disable=SC2329
+    # shellcheck disable=SC2317,SC2329
     personal_official_download() { return 1; }
     personal_check_database() { :; }
     # Called indirectly by the workflow or dependency helper under test.
-    # shellcheck disable=SC2329
+    # shellcheck disable=SC2317,SC2329
     personal_pacman() { fail 'unexpected package write after download failure'; }
     expect_failure greeter_prepare_build_dependencies
     personal_official_download() { :; }
@@ -494,7 +494,7 @@ expect_failure greeter_version_supported "$GREETER_CUSTOM_VERSION"
 (
     LOG_FILE=''
     # Called indirectly by greeter_install_custom.
-    # shellcheck disable=SC2329
+    # shellcheck disable=SC2317,SC2329
     greeter_repository_version() { printf '1.7.4-1\n'; }
     sudo() { fail 'unexpected privileged call for unreviewed greeter'; }
     greeter_install_custom update
@@ -503,7 +503,7 @@ expect_failure greeter_version_supported "$GREETER_CUSTOM_VERSION"
 pass 'custom greeter recipe integrity and upgrade version guard'
 (
     # Called indirectly by the checked repository lookup.
-    # shellcheck disable=SC2329
+    # shellcheck disable=SC2317,SC2329
     greeter_repository_version() { printf '1.7.4-1\n'; }
     [[ $(greeter_checked_repository_version) == 1.7.4-1 ]]
     greeter_repository_version() { printf '1.7.4-1\n1.7.5-1\n'; }
@@ -512,7 +512,7 @@ pass 'custom greeter recipe integrity and upgrade version guard'
     if (greeter_install_custom update) > "$TMP/greeter-version-error" 2>&1; then fail 'ambiguous greeter version accepted during update'; fi
     grep -Fq 'Invalid official greeter version' "$TMP/greeter-version-error"
     # Called indirectly by greeter_install_custom.
-    # shellcheck disable=SC2329
+    # shellcheck disable=SC2317,SC2329
     greeter_repository_version() { printf '1.7.4-1\n'; return 1; }
     if (greeter_install_custom update) > "$TMP/greeter-version-error" 2>&1; then fail 'failed greeter query accepted during update'; fi
     grep -Fq 'Cannot determine official greeter version' "$TMP/greeter-version-error"

@@ -50,13 +50,14 @@ grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
 (
     aur_ensure_helper() { :; }
     aur_install_target() { printf '%s\n' "$1" >> "$TMP/builds"; }
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() {
         printf '%s\n' "$*" >> "$TMP/calls"
         if [[ $3 == -S && $4 == --needed && ${!#} != git ]]; then printf '%s\n' "$@" > "$TMP/transaction"; fi
     }
     # shellcheck disable=SC2032
     pacman() { return 0; }
-    personal_packages_install
+    personal_packages_install standalone
     personal_report
     [[ ${#PERSONAL_FAILURES[@]} == 0 ]]
     printf '%s\n' -n pacman -S --needed --noconfirm -- "${official[@]}" > "$TMP/expected"
@@ -69,7 +70,7 @@ grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
     [[ $(wc -l < "$TMP/builds") == "${#aur[@]}" ]]
     aur_install_target() { [[ $1 != "${aur[0]}" && $1 != "${aur[1]}" ]]; }
     personal_check_database() { :; }
-    personal_packages_install
+    personal_packages_install standalone
     [[ ${#PERSONAL_FAILURES[@]} == 2 ]]
     personal_report "$TMP/report" > "$TMP/summary"
     grep -Fq "${aur[0]}: Yay installation or update failed" "$TMP/report"
@@ -86,6 +87,7 @@ grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
 )
 # Prepared mode never refreshes or upgrades again after the combined transaction.
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() { printf '%s\n' "$*" >> "$TMP/prepared"; }
     personal_official_install prepared
     [[ $(wc -l < "$TMP/prepared") == 2 ]]
@@ -95,6 +97,7 @@ grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
 )
 # A failed mutating optional transaction is fatal even when the database is consistent.
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() { [[ $3 != -S || $4 == --downloadonly ]]; }
     personal_check_database() { :; }
     if (personal_official_install prepared) > "$TMP/failure" 2>&1; then exit 1; fi
@@ -103,6 +106,7 @@ grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
 # A database failure from the shared AUR handler must stop optional installs.
 (
     aur_ensure_helper() { :; }
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     aur_yay_install() { return 1; }
     personal_check_database() { die 'Package database consistency check failed'; }
     if (personal_aur_install) > "$TMP/failure" 2>&1; then exit 1; fi
@@ -110,10 +114,12 @@ grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
 )
 # Failed optional batch downloads: retry, isolate a bad package, continue others.
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sleep() { :; }
     declare -A installed=()
     # shellcheck disable=SC2032
     pacman() { [[ $1 == -Dk || ${installed[${3:-none}]+yes} ]]; }
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() {
         local package=${!#}
         case "$3:$4" in
@@ -133,7 +139,9 @@ grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
 )
 # Required upgrade failure remains fatal; no optional installs are attempted.
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sleep() { :; }
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() { printf '%s\n' "$3" >> "$TMP/retries"; return 1; }
     if (personal_official_install) > "$TMP/failure" 2>&1; then exit 1; fi
     grep -Fq 'Required system upgrade downloads failed' "$TMP/failure"
@@ -141,7 +149,9 @@ grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
 )
 # A failed optional download must not hide a locked or inconsistent database.
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sleep() { :; }
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() { [[ $3 != -S ]]; }
     personal_check_database() { die 'Package database consistency check failed'; }
     if (personal_official_install) > "$TMP/failure" 2>&1; then exit 1; fi
@@ -149,6 +159,7 @@ grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
 )
 # A failed optional transaction with an inconsistent database remains fatal.
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() { [[ $3 != -S || $4 == --downloadonly ]]; }
     personal_check_database() { die 'Package database consistency check failed'; }
     if (personal_official_install) > "$TMP/failure" 2>&1; then exit 1; fi

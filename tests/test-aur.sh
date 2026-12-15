@@ -16,8 +16,10 @@ LOG_FILE=$TMP/log
 for target in brave-bin quarto-cli-bin rstudio-desktop-bin positron-ide-bin localsend-bin r-air-bin; do aur_app_supported "$target"; done
 if aur_app_supported noctalia-greeter || aur_app_supported --refresh || aur_app_supported yay-bin; then exit 1; fi
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     command() { return 1; }
     aur_helper_package() { return 1; }
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     aur_bootstrap() { printf '%s\n' "$1" >> "$TMP/bootstrap"; }
     aur_ensure_helper
     grep -Fxq yay-bin "$TMP/bootstrap"
@@ -38,6 +40,7 @@ if aur_app_supported noctalia-greeter || aur_app_supported --refresh || aur_app_
     grep -Fxq yay-bin "$TMP/helper-update"
 )
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     aur_yay_install() { printf '%s\n' "$1" >> "$TMP/targets"; [[ $1 != localsend-bin ]]; }
     personal_check_database() { printf 'checked\n' >> "$TMP/db"; }
     aur_install_target brave-bin

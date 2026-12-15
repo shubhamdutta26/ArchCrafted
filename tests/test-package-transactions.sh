@@ -61,7 +61,7 @@ grep -Fq 'Invalid package target' "$TMP/error"
 # Both required and optional paths share a download-only retry policy.
 (
     sleep() { printf '%s\n' "$1" >> "$TMP/backoff"; }
-    # shellcheck disable=SC2329
+    # shellcheck disable=SC2317,SC2329
     sudo() { printf '%s\n' "$*" >> "$TMP/download-args"; return 19; }
     if personal_official_download -S kitty; then exit 1; fi
     [[ $(cat "$TMP/backoff") == $'5\n10' ]]

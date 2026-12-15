@@ -53,7 +53,9 @@ personal_aur_install() {
     aur_ensure_helper
     while IFS= read -r package || [[ -n $package ]]; do
         [[ -z $package || $package == \#* ]] && continue
-        aur_app_supported "$package" && [[ $package != brave-bin ]] || die "Unsupported personal AUR target: $package"
+        if ! aur_app_supported "$package" || [[ $package == brave-bin ]]; then
+            die "Unsupported personal AUR target: $package"
+        fi
         if ! aur_install_target "$package"; then
             personal_failure "$package" 'Yay installation or update failed; inspect log'
         fi
@@ -125,7 +127,7 @@ personal_packages_standalone() (
     trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; sudo -k >/dev/null 2>&1 || true' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    personal_packages_install
+    personal_packages_install standalone
     personal_report "${LOG_FILE}.optional-failures.txt"
     if (( ${#PERSONAL_FAILURES[@]} )); then exit 2; fi
 )
