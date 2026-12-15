@@ -3,7 +3,6 @@
 import argparse
 import contextlib
 import configparser
-import datetime
 import fcntl
 import json
 import os
@@ -22,7 +21,7 @@ from hypr_stow import HYPR, LUA, owned, without_owned
 from desktop_prompt import atomic_file, prompt_entry, read_file, safe_path, verify_bash
 from personal_shell import personal_entry
 from desktop_preferences import (ensure_screenshots, screenshot_path, with_defaults,
-                                 ensure_wallpapers, wallpaper_path)
+                                 ensure_wallpapers, wallpaper_path, dump_toml as dump)
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'profiles/personal'
@@ -81,43 +80,6 @@ def current(home, relative):
 
 def toml_data(entry):
     return tomllib.loads(entry[0].decode()) if entry else {}
-
-
-def quoted(value):
-    return json.dumps(value, ensure_ascii=False).replace('\x7f', '\\u007f')
-
-
-def value_string(value):
-    if isinstance(value, str):
-        return quoted(value)
-    if isinstance(value, bool):
-        return str(value).lower()
-    if isinstance(value, (int, float)):
-        return repr(value)
-    if isinstance(value, (datetime.date, datetime.time, datetime.datetime)):
-        return value.isoformat()
-    if isinstance(value, list):
-        return '[' + ', '.join(value_string(x) for x in value) + ']'
-    if isinstance(value, dict):
-        return '{ ' + ', '.join(quoted(k) + ' = ' + value_string(v) for k, v in value.items()) + ' }'
-    raise ValueError('Unsupported TOML value; no files changed.')
-
-
-def dump(data):
-    lines = ['# Merged by arch-desktop; unrelated local settings retained.']
-    def emit(node, keys):
-        fields = [(k, v) for k, v in node.items() if not isinstance(v, dict)]
-        if keys:
-            lines.extend(('', '[' + '.'.join(quoted(k) for k in keys) + ']'))
-        lines.extend(quoted(k) + ' = ' + value_string(v) for k, v in fields)
-        for key, child in node.items():
-            if isinstance(child, dict):
-                emit(child, (*keys, key))
-    emit(data, ())
-    text = '\n'.join(lines) + '\n'
-    if tomllib.loads(text) != data:
-        raise ValueError('TOML round-trip failed; no files changed.')
-    return text.encode()
 
 
 def overlay(old, new):

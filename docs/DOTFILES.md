@@ -196,3 +196,14 @@ copies before rolling back a desktop backup containing Hyprland paths. The
 ordinary desktop rollback command can then restore the original snapshot if
 needed. Do not Stow the font, LazyVim or other migration candidates yet.
 Live graphical equivalence and real Stow tests on Arch remain required.
+
+### Noctalia ownership
+
+Keep `profiles/personal/noctalia/config.toml` as the reviewed portable seed,
+not a symlink to the live configuration. Profile apply and GUI capture share
+one TOML writer, but capture retains its stricter portable-value policy and
+explicit leaf allowlist. Existing local state, wallpaper choices, generated
+palettes and the greeter handoff remain governed by the existing merge rules.
+Use `bash scripts/capture-desktop.sh --noctalia-only` to preview a capture;
+add `--write` only after reviewing the intended changes. Do not Stow the
+active Noctalia configuration or its state directory.

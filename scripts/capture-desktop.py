@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Capture a reviewed subset of Noctalia and modular Hyprland settings."""
 import argparse
-import json
 import math
 import os
 from pathlib import Path
@@ -12,7 +11,7 @@ import sys
 import tempfile
 import tomllib
 
-from desktop_preferences import EXTRA, with_defaults
+from desktop_preferences import EXTRA, with_defaults, dump_toml
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'profiles/personal'
@@ -63,41 +62,8 @@ def table(data, dotted):
     return data
 
 
-def scalar(value):
-    if type(value) is str:
-        # JSON and TOML basic strings share these escapes; DEL needs escaping too.
-        return json.dumps(value, ensure_ascii=False).replace('\x7f', '\\u007f')
-    if type(value) is bool:
-        return str(value).lower()
-    if type(value) is int or (type(value) is float and math.isfinite(value)):
-        return repr(value)
-    if type(value) is list and all(type(x) in (str, bool, int, float, dict) for x in value):
-        return '[' + ', '.join(scalar(x) for x in value) + ']'
-    if type(value) is dict and all(type(x) is str for x in value.values()):
-        # Trusted tracked wallpaper presets; not imported from the live export.
-        return '{ ' + ', '.join(scalar(k) + ' = ' + scalar(v) for k, v in value.items()) + ' }'
-    raise ValueError('Unsupported value in portable TOML; review the source settings.')
-
-
 def dump(data):
-    lines = ['# Portable Noctalia preferences; updated by capture-desktop.sh.']
-
-    def emit(node, keys):
-        values = {k: v for k, v in node.items() if not isinstance(v, dict)}
-        if values:
-            if keys:
-                lines.extend(('', '[' + '.'.join(scalar(k) for k in keys) + ']'))
-            for key, value in values.items():
-                lines.append(f'{scalar(key)} = {scalar(value)}')
-        for key, child in node.items():
-            if isinstance(child, dict):
-                emit(child, (*keys, key))
-
-    emit(data, ())
-    result = '\n'.join(lines) + '\n'
-    if tomllib.loads(result) != data:
-        raise ValueError('TOML round-trip check failed.')
-    return result.encode()
+    return dump_toml(data, portable=True)
 
 
 def capture_noctalia(destination, temporary):

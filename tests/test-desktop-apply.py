@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Disposable filesystem and mocked native validators; no live desktop writes."""
+import datetime
 import importlib.util
 import os
 from pathlib import Path
@@ -35,6 +36,25 @@ class ApplyTests(unittest.TestCase):
 
     def read(self, relative):
         return app.current(self.home, relative)
+
+    def test_shared_toml_writer_preserves_state(self):
+        data = {'local': {'date': datetime.date(2026, 1, 1),
+                          'empty': {}, 'nested': [{'values': [1, True]}],
+                          'text': 'Unicode é and DEL \x7f'}}
+        result = app.dump(data).decode()
+        self.assertIn('\\u007f', result)
+        self.assertEqual(tomllib.loads(result), data)
+
+    def test_portable_writer_keeps_strict_types(self):
+        from desktop_preferences import dump_toml
+        data = {'wallpaper': {'favorite': [{'path': '~/Pictures/test.png'}]},
+                'widget': {'workspaces': {'capsule_radius': 'auto'}}}
+        result = dump_toml(data, portable=True).decode()
+        self.assertTrue(result.startswith('# Portable Noctalia preferences;'))
+        self.assertEqual(tomllib.loads(result), data)
+        for value in ([{'number': 1}], [[1]], datetime.date(2026, 1, 1), float('inf')):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                dump_toml({'value': value}, portable=True)
 
     def test_merge_and_restore(self):
         self.put(app.KITTY, b'# previous terminal settings\n')
