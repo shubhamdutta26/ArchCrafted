@@ -138,3 +138,22 @@ private Compose, credentials, live state and untracked files. Use the
 exported README for review. Do not Stow these packages until ownership has
 been migrated; the existing profile writer still protects against symlinks.
 An existing `git archive --format=zip HEAD` can be supplied with `--archive`.
+
+### Canonical Hyprland package
+
+The twelve static Lua files now live in `dotfiles/hypr/.config/hypr/`.
+Both the personal profile and the vanilla integration read this single
+source; the vanilla profile still uses only the three shared integration
+modules. No Lua behavior changes in this migration.
+
+For a conflict-free Stow preview in a disposable directory (requires GNU Stow):
+
+```sh
+preview=$(mktemp -d)
+stow --simulate --verbose --no-folding --dir "$PWD/dotfiles" --target "$preview" hypr
+rmdir "$preview"
+```
+
+Keep `local.lua` and `noctalia.lua` out of the package. The installer still
+copies the static files and protects existing configurations and rollback
+records. Do not Stow into the live home until ownership transfer is implemented.

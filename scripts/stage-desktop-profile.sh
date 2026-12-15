@@ -10,10 +10,11 @@ if (( $# != 0 )); then
 fi
 stage=$(mktemp -d "${TMPDIR:-/tmp}/arch-desktop-profile.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
-mkdir -p "$stage/hypr/arch-desktop" "$stage/noctalia"
-cp -R -- "$PROFILE/hyprland/." "$stage/hypr/"
-for module in integration applications services; do
-    install -m 600 -- "$ROOT/config/hypr/$module.lua" "$stage/hypr/arch-desktop/$module.lua"
+mkdir -p "$stage/hypr/arch-desktop" "$stage/hypr/personal" "$stage/noctalia"
+hypr=$ROOT/dotfiles/hypr/.config/hypr
+# Stage only the known static files, never generated palettes or local overrides.
+for file in hyprland.lua personal/{animations,appearance,environment,input,keybindings,layout,monitors,rules}.lua arch-desktop/{integration,applications,services}.lua; do
+    install -m 600 -- "$hypr/$file" "$stage/hypr/$file"
 done
 install -m 600 -- "$PROFILE/noctalia/config.toml" "$stage/noctalia/config.toml"
 install -m 600 -- "$ROOT/config/noctalia/arch-desktop.toml" "$stage/noctalia/arch-desktop.toml"

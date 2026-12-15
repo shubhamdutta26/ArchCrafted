@@ -1,7 +1,7 @@
 # Personal keyboard shortcuts
 
 Reference for the personal profile (Hyprland 0.57.2 / Noctalia 5.7.0).
-Source of truth: [keybindings.lua](../profiles/personal/hyprland/personal/keybindings.lua).
+Source of truth: [keybindings.lua](../dotfiles/hypr/.config/hypr/personal/keybindings.lua).
 The vanilla profile is unchanged. No extra runtime packages were introduced by
 this keymap migration. The installer deploys this keymap when invoked with
 `bash install.sh --install --profile personal`.

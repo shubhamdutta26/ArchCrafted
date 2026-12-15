@@ -221,7 +221,7 @@ def build(home, *, greeter_sync=True):
             source(PROFILE / name.removeprefix('.config/')), palette_path)
     # Only known files are managed; generated theme and local.lua remain untouched.
     for name in LUA:
-        src = ROOT / 'config/hypr' / Path(name).name if name.startswith('arch-desktop/') else PROFILE / 'hyprland' / name
+        src = ROOT / 'dotfiles/hypr/.config/hypr' / name
         changes[HYPR + name] = (source(src), 0o600)
     config_dir = safe_path(home, '.config/noctalia')
     if config_dir.exists():

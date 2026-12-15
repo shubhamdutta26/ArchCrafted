@@ -15,12 +15,12 @@ PROFILE = 'profiles/personal/'
 # Only static, reviewed profile inputs. Mutable Noctalia/toolkit settings and
 # system-level greeter assets are seeds, not Stow packages.
 FILES = {
-    PROFILE + 'hyprland/' + name: 'stow/hypr/.config/hypr/' + name
+    'dotfiles/hypr/.config/hypr/' + name: 'stow/hypr/.config/hypr/' + name
     for name in ('hyprland.lua', *('personal/' + n + '.lua' for n in
         ('animations', 'appearance', 'environment', 'input', 'keybindings',
          'layout', 'monitors', 'rules')))
 }
-FILES.update({f'config/hypr/{n}.lua': f'stow/hypr/.config/hypr/arch-desktop/{n}.lua'
+FILES.update({f'dotfiles/hypr/.config/hypr/arch-desktop/{n}.lua': f'stow/hypr/.config/hypr/arch-desktop/{n}.lua'
               for n in ('applications', 'integration', 'services')})
 for name in ('fontconfig/conf.d/60-arch-desktop-fonts.conf',
              'nvim/colors/archcrafted_nord.lua',

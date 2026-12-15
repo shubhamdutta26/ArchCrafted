@@ -119,7 +119,7 @@ fi
 source "$ROOT/modules/hyprland.sh"
 # shellcheck source=modules/desktop.sh
 source "$ROOT/modules/desktop.sh"
-render_hyprland tests/fixtures/hyprland.lua config/hypr/integration.lua "$TMP/hyprland.lua"
+render_hyprland tests/fixtures/hyprland.lua dotfiles/hypr/.config/hypr/arch-desktop/integration.lua "$TMP/hyprland.lua"
 grep -Fq 'local terminal = "kitty"' "$TMP/hyprland.lua"
 grep -Fq 'noctalia msg panel-toggle session' "$TMP/hyprland.lua"
 grep -Fq 'noctalia msg panel-toggle launcher' "$TMP/hyprland.lua"
@@ -127,7 +127,7 @@ grep -Fq 'hl.exec_cmd("noctalia")' "$TMP/hyprland.lua"
 grep -Fq 'gaps_in = 5' "$TMP/hyprland.lua"
 if grep -Eq 'dolphin|hyprlauncher|hyprshutdown' "$TMP/hyprland.lua"; then fail 'alternate app retained'; fi
 pass 'upstream default config integration'
-expect_failure render_hyprland /dev/null config/hypr/integration.lua "$TMP/invalid.lua"
+expect_failure render_hyprland /dev/null dotfiles/hypr/.config/hypr/arch-desktop/integration.lua "$TMP/invalid.lua"
 pass 'unexpected upstream template rejected'
 grep -Fxq 'polkit_agent = true' config/noctalia/arch-desktop.toml
 grep -Fxq 'setup_wizard_enabled = false' config/noctalia/arch-desktop.toml
@@ -231,8 +231,8 @@ assert policies['BraveP3AEnabled'] is False
 assert not any('Sandbox' in k or 'SafeBrowsing' in k or 'Shields' in k for k in policies)
 PYTEST
 pass 'Brave policy values and security defaults'
-grep -Fq 'hl.bind("SUPER + E",' config/hypr/applications.lua
-grep -Fq 'hl.bind("SUPER + B",' config/hypr/applications.lua
+grep -Fq 'hl.bind("SUPER + E",' dotfiles/hypr/.config/hypr/arch-desktop/applications.lua
+grep -Fq 'hl.bind("SUPER + B",' dotfiles/hypr/.config/hypr/arch-desktop/applications.lua
 pass 'application keybindings'
 # shellcheck source=modules/hardware.sh
 source "$ROOT/modules/hardware.sh"
@@ -282,8 +282,8 @@ pass 'service enablement is deferred until reboot'
 )
 grep -q 'Conflicting service: systemd-networkd.service' "$TMP/failure.out"
 pass 'conflicting network manager rejected'
-grep -Fq 'dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP' config/hypr/services.lua
-if grep -Fq -- '--all' config/hypr/services.lua; then fail 'unrestricted session environment import'; fi
+grep -Fq 'dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP' dotfiles/hypr/.config/hypr/arch-desktop/services.lua
+if grep -Fq -- '--all' dotfiles/hypr/.config/hypr/arch-desktop/services.lua; then fail 'unrestricted session environment import'; fi
 pass 'portal environment integration'
 # shellcheck source=modules/security.sh
 source "$ROOT/modules/security.sh"

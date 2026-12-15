@@ -24,10 +24,10 @@ integration_install() (
     trap 'if [[ -n $keeper ]]; then kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; fi; rm -rf -- "$work"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/config/hypr/integration.lua" "$work/expected.lua" || die 'Unexpected upstream Hyprland template.'
-    cat "$ROOT/config/hypr/applications.lua" >> "$work/expected.lua"
+    render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/integration.lua" "$work/expected.lua" || die 'Unexpected upstream Hyprland template.'
+    cat "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/applications.lua" >> "$work/expected.lua"
     cp "$work/expected.lua" "$work/integrated.lua"
-    cat "$ROOT/config/hypr/services.lua" >> "$work/integrated.lua"
+    cat "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/services.lua" >> "$work/integrated.lua"
     if ! cmp -s "$hypr" "$work/expected.lua" && ! cmp -s "$hypr" "$work/integrated.lua"; then die 'Existing Hyprland config differs from generated application or service configuration; refusing to modify.'; fi
     hardware_packages /sys/bus/pci/devices > "$work/hardware.txt" || die 'Hardware inspection failed.'
     hardware_plan
@@ -36,8 +36,8 @@ integration_install() (
     keeper=$!
     required_package_stage "$mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" "$work/hardware.txt" 2>&1 | tee -a "$LOG_FILE"
     # A rolling upgrade may change the template. Stop rather than silently regenerate it.
-    render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/config/hypr/integration.lua" "$work/after.lua" || die 'Upstream Hyprland template changed during upgrade.'
-    cat "$ROOT/config/hypr/applications.lua" >> "$work/after.lua"
+    render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/integration.lua" "$work/after.lua" || die 'Upstream Hyprland template changed during upgrade.'
+    cat "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/applications.lua" >> "$work/after.lua"
     cmp -s "$work/expected.lua" "$work/after.lua" || die 'Upstream Hyprland template changed during upgrade; review before continuing.'
     services_guard
     services_enable 2>&1 | tee -a "$LOG_FILE"

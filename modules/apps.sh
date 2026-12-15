@@ -49,7 +49,7 @@ apps_install() (
     trap 'exit 130' INT
     trap 'exit 143' TERM
     if [[ ! -f $hypr || -L $hypr ]]; then die 'Install the graphical desktop first, before reboot.'; fi
-    render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/config/hypr/integration.lua" "$work/hyprland.lua" || die 'Upstream template changed.'
+    render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/integration.lua" "$work/hyprland.lua" || die 'Upstream template changed.'
     cmp -s "$hypr" "$work/hyprland.lua" || die 'Generated desktop Hyprland config differs; refusing to modify.'
     if [[ $mode != defer-lazyvim ]]; then lazyvim_prepare "$work/lazyvim" "$lazy_commit"; fi
     sudo -v
@@ -81,7 +81,7 @@ apps_install() (
     xdg-mime default brave-browser.desktop x-scheme-handler/http x-scheme-handler/https text/html
     [[ $(xdg-mime query default inode/directory) == io.github.lgse.Strata.desktop ]] || die 'Strata MIME registration failed.'
     [[ $(xdg-mime query default x-scheme-handler/https) == brave-browser.desktop ]] || die 'Brave MIME registration failed.'
-    cat "$ROOT/config/hypr/applications.lua" >> "$work/hyprland.lua"
+    cat "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/applications.lua" >> "$work/hyprland.lua"
     install -m 600 "$work/hyprland.lua" "$hypr"
     log 'Applications installed. See docs/APPLICATIONS.md for post-reboot checks.'
 )

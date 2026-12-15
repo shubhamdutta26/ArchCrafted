@@ -176,7 +176,7 @@ separately before publishing. See [configuration ownership](DOTFILES.md).
 | --- | --- |
 | Add/remove personal official app | `profiles/personal/packages/official.txt` |
 | Review existing AUR app | `profiles/personal/packages/aur.txt` and the supported AUR list |
-| Keybindings | `profiles/personal/hyprland/personal/keybindings.lua` |
+| Keybindings | `dotfiles/hypr/.config/hypr/personal/keybindings.lua` |
 | Desktop preferences | `profiles/personal/` |
 | Public scientific Compose symbols | `profiles/personal/XCompose` |
 | Private Compose symbols | `~/.XCompose.local`, then `xcompose-refresh` |

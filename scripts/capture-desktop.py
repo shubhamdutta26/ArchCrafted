@@ -164,7 +164,7 @@ def capture_hyprland(config, profile, temporary):
         raise ValueError('Live Hyprland entry point is not the modular profile. Use --noctalia-only until it is deployed; migrate other changes manually.')
     integration = directory(live, 'arch-desktop')
     for name in ('integration', 'applications', 'services'):
-        if regular(integration / f'{name}.lua').read_bytes() != regular(ROOT / 'config/hypr' / f'{name}.lua').read_bytes():
+        if regular(integration / f'{name}.lua').read_bytes() != regular(directory(profile, 'arch-desktop') / f'{name}.lua').read_bytes():
             raise ValueError('Live installer integration differs; refusing full capture.')
     source = directory(live, 'personal')
     dest = directory(profile, 'personal')
@@ -214,7 +214,10 @@ def main():
             temporary = Path(temp)
             changes = {}
             if not args.noctalia_only:
-                changes.update(capture_hyprland(config_home(), directory(profile, 'hyprland'), temporary))
+                hypr = ROOT
+                for part in ('dotfiles', 'hypr', '.config', 'hypr'):
+                    hypr = directory(hypr, part)
+                changes.update(capture_hyprland(config_home(), hypr, temporary))
             changes[dest] = capture_noctalia(dest, temporary)
             changes = {p: b for p, b in changes.items() if p.read_bytes() != b}
             for path, content in changes.items():

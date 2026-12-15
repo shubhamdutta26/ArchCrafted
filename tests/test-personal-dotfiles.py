@@ -195,7 +195,7 @@ class DotfilesTests(unittest.TestCase):
         keys = re.findall(r'^(<Multi_key>.*?)\s*:', content, re.M)
         self.assertEqual(len(keys), len(set(keys)))
         self.assertGreaterEqual(len(keys), 100)
-        self.assertIn('compose:ralt', (dot.PROFILE / 'hyprland/personal/input.lua').read_text())
+        self.assertIn('compose:ralt', (dot.ROOT / 'dotfiles/hypr/.config/hypr/personal/input.lua').read_text())
 
     def test_native_compose_sequences(self):
         name = ctypes.util.find_library('xkbcommon')

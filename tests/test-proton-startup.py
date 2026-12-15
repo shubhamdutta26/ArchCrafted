@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-LUA = (ROOT / 'profiles/personal/hyprland/personal/environment.lua').read_text()
+LUA = (ROOT / 'dotfiles/hypr/.config/hypr/personal/environment.lua').read_text()
 COMMAND = re.search(r"hl\.exec_cmd\(\[\[sh -c '(.*?)'\]\]\)", LUA, re.S).group(1)
 
 

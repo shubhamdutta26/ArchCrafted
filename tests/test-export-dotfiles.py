@@ -33,7 +33,7 @@ class ExportTests(unittest.TestCase):
                     entry.external_attr = (stat.S_IFREG | 0o644) << 16
                     archive.writestr(entry, (ROOT / name).read_bytes())
             archive.writestr('profiles/personal/XCompose.local', 'private fixture')
-            archive.writestr('profiles/personal/hyprland/noctalia.lua', 'generated fixture')
+            archive.writestr('dotfiles/hypr/.config/hypr/noctalia.lua', 'generated fixture')
         return zipfile.ZipFile(data)
 
     def test_exact_allowlist(self):

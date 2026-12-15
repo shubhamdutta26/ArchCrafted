@@ -5,9 +5,9 @@ This optional profile is applied only with `--install --profile personal`.
 
 - `packages/official.txt`: personal applications installed from trusted Arch repositories.
 - `packages/aur.txt`: Quarto, RStudio, Positron, LocalSend and Air via Yay; current AUR recipes are used.
-- `hyprland/hyprland.lua`: entry point; loads portable modules, existing
+- `dotfiles/hypr/.config/hypr/hyprland.lua` (repository root): entry point; loads portable modules, existing
   installer integration, the generated theme, then optional local overrides.
-- `hyprland/personal/`: appearance, animations, layout, monitor fallback,
+- `dotfiles/hypr/.config/hypr/personal/`: appearance, animations, layout, monitor fallback,
   cursor environment, generic input, keybindings and window rules.
 - `noctalia/config.toml`: bar, widgets, palette, templates, clipboard,
   lock screen and idle actions. The disabled custom lock-screen widget's
@@ -17,7 +17,7 @@ This optional profile is applied only with `--install --profile personal`.
   example mouse `epic-mouse-v1` is intentionally not applied everywhere.
 - `wallpapers/`: future portable assets. No wallpapers were captured.
 
-Installer integration is kept in `config/hypr/` and `config/noctalia/`;
+Installer integration is kept in `dotfiles/hypr/.config/hypr/arch-desktop/` and `config/noctalia/`;
 there is no duplicate source of truth. The stage helper assembles both.
 Noctalia owns `hypr/noctalia.lua` and regenerates it when the theme changes.
 The profile tolerates its absence on first login; generated colors take
