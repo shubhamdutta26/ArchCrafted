@@ -1,8 +1,7 @@
 # ArchCrafted maintenance
 
 A practical routine for the maintainer of the personal desktop. ArchCrafted
-installs the system; Pacman updates official packages, reviewed AUR recipes
-supply foreign packages, and Git + GNU Stow synchronize portable settings.
+installs the system; Pacman updates official packages, Yay updates managed AUR packages, and Git + GNU Stow synchronize portable settings.
 Do not rerun the combined installer to maintain a working PC.
 
 ## 1. Routine system updates (weekly, or sooner for security fixes)
@@ -19,7 +18,7 @@ Do not rerun the combined installer to maintain a working PC.
 
    Pull only when on the intended branch with a clean working tree; review
    incoming changes. Git pull does not update the installed system.
-4. Check AUR pins as described below, then run as your regular user:
+4. Review AUR trust and current Arch news, then run as your regular user:
 
    ```bash
    bash install.sh --update
@@ -27,8 +26,8 @@ Do not rerun the combined installer to maintain a working PC.
 
    The command requires a completed installation record and an interactive
    terminal. It upgrades official packages (and newly selected personal
-   targets), attempts the custom greeter and personal AUR recipes on a personal
-   installation, then handles Brave. It uses noninteractive Pacman transactions
+   targets), attempts the custom greeter on a personal installation, updates the Yay helper
+   and Brave, then the personal AUR applications when applicable. It uses noninteractive Pacman transactions
    after sudo authorization; do not run it until you have reviewed the update.
    Strata, LazyVim plugins and R libraries are not upgraded by this command.
 
@@ -38,8 +37,8 @@ Do not rerun the combined installer to maintain a working PC.
    | 2 | Required update completed but optional packages failed. Read the report and correct the cause. |
    | Other nonzero | Stop and inspect the log. Some changes may already be installed. |
 
-   A stale Brave pin is detected **after official updates**, not before them.
-   Review the new recipe promptly and retry the update; do not leave an old
+   A required Yay or Brave failure can occur **after official updates**.
+   Review the log and retry after resolving the cause; do not leave an old
    browser indefinitely. See [installation and recovery](INSTALLATION.md).
 5. Read Pacman warnings and inspect `.pacnew` files if present. Compare and
    merge manually; never replace all of `/etc` with old backups. Reboot after
@@ -58,12 +57,11 @@ foreign packages and ABI changes. Never use `pacman -Sy package`, skip
 signature checks, or hold back critical packages to preserve appearance.
 Do not run simultaneous package managers. See [Arch system maintenance](https://wiki.archlinux.org/title/System_maintenance).
 
-## 2. Review and refresh AUR pins
+## 2. AUR applications and Yay
 
-The current supported recipes are listed below. `sources/<package>.commit`
-contains the full reviewed Git hash, not the application version. The installer
-requires the reviewed revision to match upstream HEAD. A new upstream commit
-can be legitimate, but must be reviewed; the pin is not an automatic updater.
+ArchCrafted now uses current AUR recipes via Yay instead of tracking reviewed
+application commit pins. The core manifest is `packages/aur.txt`; personal
+applications are listed in `profiles/personal/packages/aur.txt`.
 
 | Package | Application |
 | --- | --- |
@@ -72,70 +70,22 @@ can be legitimate, but must be reviewed; the pin is not an automatic updater.
 | `rstudio-desktop-bin` | RStudio |
 | `positron-ide-bin` | Positron |
 | `localsend-bin` | LocalSend |
-| `r-air-bin` | Air formatter (`/usr/bin/r-air`) |
+| `r-air-bin` | Air formatter |
 
-### Check a pin without building or installing
+Run the normal `bash install.sh --update` after reading Arch news and taking a
+backup. It updates official packages first, then the managed AUR targets.
+For optional apps that failed, `bash install.sh --install-personal-packages`
+retries them (and performs a full official upgrade). No stale pin is required.
+Use the normal interactive `yay -S <package>` to review a recipe and manually
+install a package on an already updated machine. `yay -G <package>` retrieves
+recipe files for inspection. Never run Yay or makepkg with sudo; they invoke
+Pacman for privileged operations. Avoid running simultaneous package managers.
 
-From ArchCrafted:
-
-```bash
-pkg=brave-bin
-cat "sources/$pkg.commit"
-git ls-remote --exit-code "https://aur.archlinux.org/$pkg.git" refs/heads/master
-```
-
-Repeat with the other names as needed. Matching hashes mean the recipe has
-not changed since the review; no output or a network error is not a match.
-`pacman -Qm` lists installed foreign packages, but does not check AUR freshness.
-
-### Review a changed recipe (maintainer only)
-
-Use a clean feature branch. Repeat for each stale package:
-
-```bash
-pkg=brave-bin
-old=$(cat "sources/$pkg.commit")
-review=$(mktemp -d)
-git clone "https://aur.archlinux.org/$pkg.git" "$review/$pkg"
-git -C "$review/$pkg" log --oneline "$old..HEAD"
-git -C "$review/$pkg" diff "$old" HEAD --
-```
-
-If the previous commit is missing, stop and review the full history/current
-recipe rather than assuming the diff is complete. Inspect PKGBUILD, .SRCINFO,
-install hooks, patches and all executable files; check upstream release/source
-URLs, versions, architecture, signatures/checksums, dependency changes and
-privileged file modes. A valid checksum does not establish trust. Do not
-source an unreviewed PKGBUILD or run makepkg as root.
-
-Only **after** review, update the relevant pin:
-
-```bash
-git -C "$review/$pkg" rev-parse HEAD > "sources/$pkg.commit"
-git diff -- "sources/$pkg.commit"
-```
-
-If dependencies changed, review `profiles/personal/packages/aur-common-deps.txt`,
-`aur-positron-deps.txt`, `aur-localsend-deps.txt` or the base app manifests as
-appropriate, and the explicit package handling in `modules/personal-packages.sh`
-and `modules/apps.sh`. Do not add arbitrary AUR recipes to the manifest alone.
-On a disposable Arch machine with dependencies installed, validate source
-checksums/signatures and test the existing isolated build/install workflow.
-The package pin must still be current when installation runs.
-
-```bash
-bash install.sh --plan --profile personal
-bash tests/test-personal-packages.sh
-bash tests/test-package-transactions.sh
-bash tests/run.sh
-```
-
-Test `bash install.sh --update` on the installed test PC, check the actual
-application versions and launch them. For an already configured personal PC
-with missing optional apps, the existing `--install-personal-packages` command
-can retry them after fixing the failure; it also upgrades official packages
-and does not reapply the custom greeter. Commit reviewed changes only after
-validation. Keep security-critical Brave updates timely; do not bypass guards.
+Yay does not make AUR recipes trustworthy. The unattended ArchCrafted path
+accepts current community build instructions (including `yay-bin` itself),
+and no longer isolates builds from the user's home or sudo session. Source
+verification remains enabled but is only as strong as the recipe's declared
+checks. Do not disable checks or blindly accept unexpected conflicts.
 
 ## 3. Hyprland, Noctalia and the custom greeter
 
@@ -225,7 +175,7 @@ separately before publishing. See [configuration ownership](DOTFILES.md).
 | Task | Location or command |
 | --- | --- |
 | Add/remove personal official app | `profiles/personal/packages/official.txt` |
-| Review existing AUR app | `profiles/personal/packages/aur.txt`, `sources/` and dependency manifests |
+| Review existing AUR app | `profiles/personal/packages/aur.txt` and the supported AUR list |
 | Keybindings | `profiles/personal/hyprland/personal/keybindings.lua` |
 | Desktop preferences | `profiles/personal/` |
 | Public scientific Compose symbols | `profiles/personal/XCompose` |
@@ -343,8 +293,8 @@ criteria are explicitly resolved. See [signed releases](INSTALLATION.md#signed-d
 
 | When | Task |
 | --- | --- |
-| Weekly / security alerts | Read Arch news, review AUR pins, update, reboot if needed |
-| When a package pin changes | Review recipe and dependencies, test, commit |
+| Weekly / security alerts | Read Arch news, review AUR changes, update, reboot if needed |
+| When an AUR app fails | Review the current recipe and dependencies; resolve and retry |
 | When greeter changes upstream | Rebase and validate custom recipe; accept official fallback meanwhile |
 | When editing portable settings | Pull, edit, review, commit, push; other PCs pull |
 | Before publishing | Full regression and native acceptance, licensing/trust review |

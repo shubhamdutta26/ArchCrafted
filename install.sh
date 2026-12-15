@@ -18,6 +18,8 @@ source "$ROOT/modules/desktop.sh"
 source "$ROOT/modules/sources.sh"
 # shellcheck source=modules/strata.sh
 source "$ROOT/modules/strata.sh"
+# shellcheck source=modules/aur.sh
+source "$ROOT/modules/aur.sh"
 # shellcheck source=modules/brave.sh
 source "$ROOT/modules/brave.sh"
 # shellcheck source=modules/lazyvim.sh
@@ -51,11 +53,11 @@ Usage: bash install.sh [--check | --plan | --install | --update | --install-desk
   --plan     Display planned components and validate manifests; no log.
              Add --profile personal to preview the personal desktop.
   --install-desktop  Install the graphical desktop only, on a fresh Arch system from a TTY.
-  --install-apps     Install applications after the desktop, before reboot (reviewed pins required).
-  --install-personal-packages  Install personal official and reviewed AUR applications (fresh or existing Arch).
+  --install-apps     Install applications after the desktop, before reboot (Yay for Brave).
+  --install-personal-packages  Install personal official and Yay-managed AUR applications (fresh or existing Arch).
   --install-integration  Configure hardware and services after applications, before reboot.
   --install-security  Configure security after hardware and services, before reboot.
-  --update   Full Arch upgrade and reviewed custom packages; installed systems only.
+  --update   Full Arch upgrade, managed AUR apps and reviewed custom greeter; installed systems only.
   --help     Show this help.
   --version  Show installer version.
   --install  Run all components on a fresh Arch system from a local TTY.
@@ -99,7 +101,7 @@ main() {
                 printf '\n[optional greeter build packages (reviewed versions only)]\n'
                 package_targets "$(personal_package_dir)/greeter-build.txt" | sed 's/^/  /'
                 personal_package_plan
-                printf '\n[optional official targets including reviewed AUR dependencies]\n'
+                printf '\n[optional official targets]\n'
                 personal_official_targets | sed 's/^/  /'
                 printf 'Restore and validate the tracked desktop profile before first login; save private backups.\n'
             fi

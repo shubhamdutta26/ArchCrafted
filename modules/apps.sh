@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 apps_plan() {
-    printf '\nApplications: Strata signed stable archive; reviewed Brave AUR and LazyVim starter; MIME, native file chooser and keybindings.\n'
-    local name value
-    for name in brave-bin lazyvim-starter; do
-        if value=$(read_reviewed_commit "$ROOT/sources/$name.commit"); then
-            printf '  %s: %s\n' "$name" "$value"
-        else
-            printf '  %s: REVIEW PIN REQUIRED\n' "$name"
-        fi
-    done
+    printf '\nApplications: Strata signed stable archive; Brave via Yay and reviewed LazyVim starter; MIME, native file chooser and keybindings.\n'
+    local value
+    printf '  AUR: automatic Yay bootstrap (yay-bin if absent); current recipes, no per-app pins.\n'
+    if value=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit"); then
+        printf '  lazyvim-starter: %s\n' "$value"
+    else
+        printf '  lazyvim-starter: REVIEW PIN REQUIRED\n'
+    fi
 }
 install_new() {
     local source=$1 target=$2 mode=$3
@@ -41,9 +40,8 @@ apps_guard() {
 }
 apps_install() (
     local mode=${1:-standalone}
-    local brave_commit lazy_commit work tool keeper='' hypr=$HOME/.config/hypr/hyprland.lua
+    local lazy_commit work tool keeper='' hypr=$HOME/.config/hypr/hyprland.lua
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Use a fresh Arch VM from a local text console.'
-    brave_commit=$(read_reviewed_commit "$ROOT/sources/brave-bin.commit") || die 'Reviewed Brave AUR pin required; see docs/APPLICATIONS.md.'
     lazy_commit=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit") || die 'Reviewed LazyVim starter pin required; see docs/APPLICATIONS.md.'
     apps_guard
     work=$(mktemp -d)
@@ -53,7 +51,6 @@ apps_install() (
     if [[ ! -f $hypr || -L $hypr ]]; then die 'Install the graphical desktop first, before reboot.'; fi
     render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/config/hypr/integration.lua" "$work/hyprland.lua" || die 'Upstream template changed.'
     cmp -s "$hypr" "$work/hyprland.lua" || die 'Generated desktop Hyprland config differs; refusing to modify.'
-    brave_prepare "$work/brave" "$brave_commit"
     if [[ $mode != defer-lazyvim ]]; then lazyvim_prepare "$work/lazyvim" "$lazy_commit"; fi
     sudo -v
     (while sleep 30; do sudo -n -v || exit; done) &
@@ -66,7 +63,7 @@ apps_install() (
         command -v "$tool" >/dev/null || die "Missing application prerequisite: $tool"
     done
     strata_prepare "$work/strata"
-    brave_install "$work/brave" 2>&1 | tee -a "$LOG_FILE"
+    brave_install
     # End timestamp maintenance before running upstream user applications.
     kill "$keeper" 2>/dev/null || true
     wait "$keeper" 2>/dev/null || true

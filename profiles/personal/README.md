@@ -4,7 +4,7 @@ Baseline: Hyprland 0.57.2 and Noctalia 5.7.0, from the audited desktop.
 This optional profile is applied only with `--install --profile personal`.
 
 - `packages/official.txt`: personal applications installed from trusted Arch repositories.
-- `packages/aur.txt`: reviewed Quarto, RStudio and Positron AUR packages; current pins in `sources/` required.
+- `packages/aur.txt`: Quarto, RStudio, Positron, LocalSend and Air via Yay; current AUR recipes are used.
 - `hyprland/hyprland.lua`: entry point; loads portable modules, existing
   installer integration, the generated theme, then optional local overrides.
 - `hyprland/personal/`: appearance, animations, layout, monitor fallback,

@@ -21,9 +21,12 @@ validate_manifests() {
             count=$((count + 1))
         done < "$file"
     done
+    [[ $(package_targets "$directory/aur.txt") == brave-bin ]] || die 'Core AUR manifest must contain brave-bin only.'
     if [[ -n $personal ]]; then
-        # Dependency lists can intentionally overlap core and optional targets.
-        package_targets "$personal/aur-common-deps.txt" "$personal/aur-positron-deps.txt" "$personal/aur-localsend-deps.txt" >/dev/null || die 'Invalid personal AUR dependencies.'
+        while IFS= read -r line; do
+            [[ -z $line ]] && continue
+            case "$line" in quarto-cli-bin|rstudio-desktop-bin|positron-ide-bin|localsend-bin|r-air-bin) ;; *) die "Unsupported personal AUR target: $line" ;; esac
+        done < <(package_targets "$personal/aur.txt")
     fi
     (( count > 0 )) || die 'Package manifests are empty.'
     log "PASS: $count unique package names across selected manifests (syntax only)."

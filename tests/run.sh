@@ -503,23 +503,12 @@ expect_failure bash -c 'set -Eeuo pipefail; ROOT=$PWD; source modules/common.sh;
 if grep -Fq SHOULD_NOT_REACH "$TMP/failure.out"; then fail 'profile failure did not stop combined install'; fi
 pass 'profile restoration failure aborts combined installation'
 
-# shellcheck source=modules/brave.sh
-source "$ROOT/modules/brave.sh"
-# Fixture timeout replaces network calls; no actual AUR query.
-(
-    timeout() { printf '%s\trefs/heads/master\n' 1725f97a011005ba2b778484842cbaf4fc267f28; }
-    brave_pin_current 1725f97a011005ba2b778484842cbaf4fc267f28
-    expect_failure brave_pin_current 0000000000000000000000000000000000000000
-)
-pass 'current Brave revision enforcement'
+bash tests/test-aur.sh
+pass 'Yay bootstrap, allowed targets and transaction failure handling'
 expect_failure bash install.sh --update --plan
 expect_failure bash scripts/bootstrap.sh invalid "v$(cat VERSION)" /nonexistent
 expect_failure bash scripts/sign-release.sh v1.0.0 0123456789012345678901234567890123456789
 pass 'update argument and release signing guards'
-grep -Fq -- '--property=NoNewPrivileges=yes' modules/brave.sh
-grep -Fq -- '--property=ProtectHome=yes' modules/brave.sh
-if grep -Eq 'makepkg .*--syncdeps|makepkg .*--skip' modules/brave.sh; then fail 'unsafe makepkg flags'; fi
-pass 'Brave isolated build configuration (static)'
 acceptance_help=$(bash tests/acceptance.sh --help)
 grep -Fq 'Manual acceptance' <<< "$acceptance_help"
 expect_failure bash tests/acceptance.sh --invalid

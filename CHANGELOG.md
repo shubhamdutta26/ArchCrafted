@@ -2,6 +2,8 @@
 
 ## 0.7.0-dev
 
+- Replace six application AUR recipe pins and duplicated build code with automatic Yay bootstrap and explicit managed targets. Resolve dependencies through Yay, retain required Brave and optional personal failure handling, preserve official full-upgrade and signature policy, and leave Strata, Bibata and the custom greeter unchanged. Unattended current AUR recipes replace isolated reviewed builds; native acceptance pending.
+
 - Update the custom Noctalia Greeter recipe to official 1.7.3-1 and custom 1.7.3-1.2. All three customization patches apply unchanged to upstream v1.7.3; pin the new source digest, retain signed tag verification and test newer and older version guards. Native package build and login acceptance pending.
 
 - Make fresh personal installs resilient to unreviewed official greeter versions and unavailable custom build dependencies. Keep the signed official greeter, skip custom provisioning and disable ungranted greeter auto-sync. Record the selected mode, update acceptance checks and retry required downloads without replaying failed package writes. Preserve clean-install and security guards; native acceptance pending.

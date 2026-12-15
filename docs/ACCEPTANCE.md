@@ -68,21 +68,11 @@ bash install.sh --check
 The archive path assumes you copied it into the guest's home. This transfer
 is for local development, not public release verification.
 
-## 3. Check source freshness, then install
+## 3. Check Arch news, then install
 
-In the guest from the installer directory:
-
-```bash
-pin=$(cat sources/brave-bin.commit)
-remote=$(git ls-remote --exit-code https://aur.archlinux.org/brave-bin.git refs/heads/master)
-printf 'Reviewed: %s\nUpstream: %s\n' "$pin" "$remote"
-```
-
-Proceed only if the upstream hash matches the reviewed hash. If it differs,
-stop, inspect the new recipe and all changed executable/install files on the
-maintainer machine, and regenerate the source archive after review. Never
-blindly replace the pin to bypass the guard. Also inspect Arch news before
-upgrades: https://archlinux.org/news/. Take the clean snapshot if not yet done.
+Read https://archlinux.org/news/ before upgrades. Take the clean snapshot if
+not yet done. Yay uses the current AUR recipes without a commit freshness gate;
+review and accept that trust model before installation.
 
 Run once, from a local TTY as the ordinary user:
 
@@ -128,7 +118,7 @@ sudo nft list table inet arch_desktop
 sudo nft list ruleset
 sudo -l
 sudo stat -c '%U:%G %a %n' /opt/brave-bin/chrome-sandbox
-sudo find /var/lib -maxdepth 1 -name 'adbrave-*' -print
+yay --version
 pacman-conf SigLevel
 pacman-conf --repo-list
 ```
@@ -136,7 +126,7 @@ pacman-conf --repo-list
 Expect active IPv4/IPv6 input and forward drop policies, outbound accept,
 only expected rules, trusted official repository package signatures, normal
 sudo authentication, sandbox file root-owned with mode 4755 as specified in
-the reviewed recipe, and no leftover temporary Brave build state. Inspect
+the current recipe, and a functioning Yay helper. Inspect
 per-repo effective SigLevel (`pacman-conf --repo core SigLevel` and `extra`,
 plus `multilib` if enabled). File mode alone does not prove the sandbox works.
 
@@ -191,13 +181,11 @@ clean-arch. Perform the following on disposable clones/snapshots, not the host.
 - Second install rejection: from a local TTY (after logging out), a repeated
   combined install must fail without replacing application data. Record the
   reason; existing greeter/config guards may fire before the lock guard.
-- Stale Brave pin: on a disposable clean snapshot modify a copy of the pin to
-  40 zeroes; verify combined install refuses before package transactions.
-  Restore clean-arch afterward; do not use a deliberately invalid tree.
-- Update: from an installed snapshot with reviewed current Brave pin and no
-  custom repositories run `bash install.sh --update`; reboot, rerun smoke and
-  browser tests. Repeat with a stale pin on a disposable clone: the official
-  upgrade may succeed but Brave must fail closed; restore the clone afterward.
+- AUR failure: on a disposable clone, test unavailable AUR recipes/network,
+  verify optional failures are recorded and required Brave failures are fatal.
+- Update: from an installed snapshot run `bash install.sh --update`; verify
+  official packages, the Yay helper and managed AUR applications, reboot and
+  rerun smoke/browser tests. Do not treat a failed required update as success.
 - Failure/recovery: on a disposable guest interrupt a running install and
   confirm no completion marker was written; capture the log and restore the
   clean snapshot. Verify base networking/TTY and repeat a clean install.

@@ -124,8 +124,7 @@ for key in kernel.dmesg_restrict fs.protected_hardlinks fs.protected_symlinks; d
 done
 expected=2
 check 'effective kernel.kptr_restrict = 2' value_is sysctl -n kernel.kptr_restrict
-build_account_absent() { ! getent passwd | grep -E '^adbrave-' >/dev/null; }
-check 'no temporary Brave build account remains' build_account_absent
+check 'Yay helper responds' yay --version
 greeter_build_account_absent() { ! getent passwd | grep -E '^adgreeter-' >/dev/null; }
 check 'no temporary greeter build account remains' greeter_build_account_absent
 if [[ $(installed_profile) == personal ]]; then
@@ -134,9 +133,7 @@ if [[ $(installed_profile) == personal ]]; then
     check 'Noctalia LazyVim colorscheme generated' test -s "$HOME/.config/nvim/colors/noctalia.lua"
     check 'Noctalia LazyVim plugin spec generated' test -s "$HOME/.config/nvim/lua/plugins/noctalia.lua"
     check 'personal official applications installed' manifest_installed "$ROOT/profiles/personal/packages/official.txt"
-    check 'personal reviewed AUR applications installed' manifest_installed "$ROOT/profiles/personal/packages/aur.txt"
-    personal_build_account_absent() { ! getent passwd | grep -E '^adaur-' >/dev/null; }
-    check 'no temporary personal AUR build account remains' personal_build_account_absent
+    check 'personal Yay-managed AUR applications installed' manifest_installed "$ROOT/profiles/personal/packages/aur.txt"
     check 'Air CLI responds' /usr/bin/r-air --version
     check 'Quarto CLI responds' quarto --version
     check 'Positron CLI responds' positron --version

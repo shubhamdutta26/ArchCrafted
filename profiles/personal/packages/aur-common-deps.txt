@@ -1,9 +1,0 @@
-# Common reviewed AUR build/runtime dependencies; overlaps with other manifests are intentional.
-base-devel
-git
-bash
-sqlite
-libxkbcommon
-r
-glibc
-libgcc

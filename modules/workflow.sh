@@ -20,10 +20,7 @@ workflow_guard() {
     security_guard_firewall "${1:-vanilla}"
     security_guard_nft_file "${1:-vanilla}"
     security_guard_config /etc/sysctl.d/90-arch-desktop.conf "$ROOT/config/security/90-arch-desktop.conf"
-    local pin
-    pin=$(read_reviewed_commit "$ROOT/sources/brave-bin.commit") || die 'Reviewed Brave pin required.'
     read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit" >/dev/null || die 'Reviewed LazyVim pin required.'
-    brave_pin_current "$pin" || die 'Brave pin is not current or cannot be verified; maintainer review required.'
 }
 workflow_inventory() {
     local directory=$1 label=$2
@@ -170,7 +167,7 @@ workflow_install() (
 )
 
 workflow_update() (
-    local keeper='' work='' pin
+    local keeper=''
     [[ -f $(dirname "$LOG_FILE")/install.lock/run ]] || die 'Full installation record required.'
     local run
     run=$(cat "$(dirname "$LOG_FILE")/install.lock/run")
@@ -184,23 +181,22 @@ workflow_update() (
     sudo -v
     (while sleep 30; do sudo -n -v || exit; done) &
     keeper=$!
-    trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; if [[ -n $work ]]; then rm -rf -- "$work"; fi; sudo -k >/dev/null 2>&1 || true' EXIT
+    trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; sudo -k >/dev/null 2>&1 || true' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
     if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
         personal_reset_failures
         personal_official_install update
         greeter_install_custom update 2>&1 | tee -a "$LOG_FILE"
-        personal_aur_install
-        personal_report "${LOG_FILE}.optional-failures.txt"
     else
         sudo -n pacman -Syu --noconfirm 2>&1 | tee -a "$LOG_FILE"
     fi
-    pin=$(read_reviewed_commit "$ROOT/sources/brave-bin.commit") || die 'Official updates applied; Brave pin missing. Review and update separately.'
-    brave_pin_current "$pin" || die 'Official updates applied; Brave pin is stale or unavailable. Review and publish a new pin promptly.'
-    work=$(mktemp -d)
-    brave_prepare "$work/brave" "$pin"
-    brave_install "$work/brave" 2>&1 | tee -a "$LOG_FILE"
+    aur_update_helper
+    brave_install
+    if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
+        personal_aur_install
+        personal_report "${LOG_FILE}.optional-failures.txt"
+    fi
     if (( ${#PERSONAL_FAILURES[@]} )); then
         log 'System update completed with personal package failures; see the optional failure report.'
         exit 2

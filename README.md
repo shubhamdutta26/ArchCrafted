@@ -57,7 +57,7 @@ sudo reboot
 
 After graphical login, run `bash tests/acceptance.sh` to check the installed system.
 See [installation, updates and recovery](docs/INSTALLATION.md) for details.
-For everyday updates, AUR pin reviews, dotfiles and release preparation, see
+For everyday updates, AUR package maintenance, dotfiles and release preparation, see
 [the maintenance guide](docs/MAINTENANCE.md).
 
 ## Repository rename
@@ -74,9 +74,9 @@ for updating Git remotes, retained internal identifiers and signed release layou
 | `bash install.sh --plan` | Validate manifests and show planned components. |
 | `bash install.sh --install` | Install the complete desktop and applications with vanilla appearance. |
 | `bash install.sh --install --profile personal` | Install the desktop, attempt personal packages, and restore the personal profile before first login (status 2 if optional packages fail). |
-| `bash install.sh --install-personal-packages` | Install personal official and reviewed AUR applications on an existing Arch system (full upgrade). |
+| `bash install.sh --install-personal-packages` | Install personal official and Yay-managed AUR applications on an existing Arch system (full upgrade). |
 | `bash install.sh --plan --profile personal` | Preview the personalized installation without changes. |
-| `bash install.sh --update` | Upgrade official packages and reviewed AUR recipes on a completed installation (including personal packages for personal profiles). |
+| `bash install.sh --update` | Upgrade official packages and Yay-managed AUR applications on a completed installation (including personal packages for personal profiles). |
 | `bash install.sh --help` | Show all options. |
 | `bash install.sh --version` | Print the installer version. |
 
@@ -99,7 +99,7 @@ commands or blindly retry a partial installation. Restore the clean snapshot
 or backup if installation fails. Mutating commands check effective official
 repository signature policy. If Git/curl/sudo are missing, provision them during
 base installation or use a full upgrade (`pacman -Syu --needed`).
-Strata and LazyVim updates are separate; reviewed pins must be kept current.
+Strata and LazyVim updates are separate. Yay is installed automatically for Brave and the personal AUR apps; current community recipes are trusted without interactive review during the installer. Use normal interactive Yay for manual recipe review.
 
 The personal profile includes scientific Compose shortcuts and the base LazyVim setup.
 Portable editor settings and Quarto shell flags belong to a separate dotfiles repository.

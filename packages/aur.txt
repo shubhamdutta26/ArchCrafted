@@ -1,2 +1,2 @@
-# AUR recipes require review; no AUR helper is selected or installed yet.
+# Required AUR application installed through Yay.
 brave-bin

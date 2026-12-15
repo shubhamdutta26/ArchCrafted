@@ -4,36 +4,23 @@ Do not run mutating commands on a working desktop. Take a clean VM snapshot.
 Desktop and application installation must run from a local TTY before the first graphical login.
 No desktop manager, authentication agent or locker is added. Kitty is the default terminal for both profiles.
 
-## Source review gate (maintainer, not end-user setup)
+## AUR application management and the LazyVim starter
 
-The two pin files contain recorded revisions. A release maintainer must review the
-actual commits and commit their full 40-character SHA values. Pinning an arbitrary
-latest revision without review is not a security check. Review all files in the
-AUR recipe (including wrapper, desktop entry and any install hooks), the upstream
-binary source URL, hashes and package privileges. Review the LazyVim starter Lua
-and its bootstrap chain. For example, clone in a scratch directory:
+ArchCrafted bootstraps `yay-bin` from the current AUR recipe if Yay is absent
+(or reuses a working `yay`/`yay-bin` installation). Brave uses the current
+`brave-bin` recipe; Yay resolves dependencies from the synchronized official
+repositories and AUR. No per-application commit pins are required. The installer
+runs Yay as the normal user with noninteractive choices, without disabling
+source verification or changing Pacman signature policy. This trusts moving
+community recipes and their dependencies, which can execute arbitrary code as
+the user and install privileged files. The previous isolated Brave/AUR build
+accounts are no longer used. Review recipes interactively if this trade-off is
+not acceptable; see [Yay upstream](https://github.com/Jguer/yay).
 
-```bash
-review=$(mktemp -d)
-git clone https://aur.archlinux.org/brave-bin.git "$review/brave"
-git clone https://github.com/LazyVim/starter.git "$review/lazyvim"
-git -C "$review/brave" rev-parse HEAD
-git -C "$review/brave" ls-tree -r --name-only HEAD
-git -C "$review/brave" show HEAD:PKGBUILD
-git -C "$review/lazyvim" rev-parse HEAD
-git -C "$review/lazyvim" ls-tree -r --name-only HEAD
-```
-
-After reviewing every relevant file and confirming these are current, supported
-revisions, write each reviewed SHA to `sources/brave-bin.commit` and
-`sources/lazyvim-starter.commit`. Commit the pins. The installer checks out these
-exact commits and will refuse to install without them. Refresh browser pins for
-security updates; don't leave an old browser pinned indefinitely. AUR checksums
-are recipe-provided, not an independent vendor signature. No AUR helper is used.
-LazyVim still downloads plugins and tools at bootstrap; its generated lockfile
-is not a pre-reviewed lockfile. Full supply-chain review, plugin locks and browser
-update automation are deferred. Treat this as a development installer, not a
-security-hardened production release.
+The LazyVim starter still uses `sources/lazyvim-starter.commit`. Maintainers
+must review its Lua and bootstrap chain before updating that pin. Plugins
+and tools remain separate; the generated lockfile is not a reviewed lockfile.
+Strata signed release verification is unchanged.
 
 ## Installation (fresh VM only)
 

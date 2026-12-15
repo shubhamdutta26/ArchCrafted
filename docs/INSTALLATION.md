@@ -40,8 +40,8 @@ The personal profile adds `desktop-required.txt` to that transaction. Greeter
 build tools are downloaded/installed separately only for a reviewed compatible
 version, using the same synchronized databases. Later configuration stages verify
 required packages rather than refreshing repositories again. Optional official personal applications are
-installed from the same synchronized databases, and reviewed AUR artifacts are
-installed separately. The standalone component commands still perform a full
+installed from the same synchronized databases, and AUR applications are
+installed separately through Yay. The standalone component commands still perform a full
 upgrade; they do not assume a combined transaction has taken place. Do not run
 another package manager concurrently with installation or maintenance.
 After the full upgrade, the personal workflow verifies that the installed
@@ -51,22 +51,19 @@ the official greeter. It skips custom appearance provisioning and authorization,
 and disables automatic greeter sync in the applied personal profile. The record
 contains `greeter-mode` (`official`, `custom` or `official-fallback`).
 
-Before mutation the combined path checks existing configs/services, reviewed
-pins, official repository policy, the standard kernel and NetworkManager.
-It requires the reviewed Brave AUR revision to match current upstream HEAD;
-if outdated or unreachable, stop and have a maintainer review the new recipe.
-This is an upstream freshness guard, not proof that the recipe is vulnerability-free.
+Before mutation the combined path checks existing configs/services, the reviewed
+LazyVim starter pin, official repository policy, the standard kernel and
+NetworkManager. It automatically installs `yay-bin` using the upstream project's
+AUR bootstrap method, or reuses an existing working `yay`/`yay-bin`. Brave is a
+required Yay target. No stale application commit pins can block the install.
 
-Brave builds via a temporary non-login system account and a transient systemd
-service with no access to home directories, no new privileges and a mostly
-read-only filesystem. Build dependencies are installed from official repos;
-makepkg does not install dependencies itself. The reviewed PKGBUILD requires
-setting the sandbox setuid bit, so the service uses a temporary static UID,
-not DynamicUser (which forbids setuid creation). The account and state directory
-are removed on normal exit, including handled failure. Power loss may leave them
-behind; restore the snapshot. This is defense in depth, not a clean chroot or
-proof of safety; installing a package remains a privileged trust decision.
-Verify sandbox behavior on the VM.
+Yay runs as the normal user, with standard source verification, a temporary
+configuration/build directory, and noninteractive menus. This is a deliberate
+usability trade-off: current community recipes (including the helper bootstrap
+and dependencies) are not reviewed by ArchCrafted before each installation.
+They run with access to the user's files and may use the existing sudo session;
+this replaces the previous isolated AUR builds. Pacman repository signature
+policy and custom greeter isolation/signature verification are unchanged.
 
 ## Personal applications and command-line tools
 
@@ -100,10 +97,12 @@ packages from the same synchronized databases (no partial upgrades). Downloads
 are retried up to three times (5 and 10 second pauses), retaining the cache and
 normal signature policy. Only a failed download/dependency-resolution phase
 can fall back to individual missing packages, after a database consistency check.
-A failed mutating official or AUR package transaction aborts even when the
-local database is consistent; a consistency check does not prove that all
-package hooks and filesystem changes succeeded. Non-mutating skips and failed
-builds can be reported without aborting the required desktop. Failures are
+A failed mutating official package transaction aborts even when the
+local database is consistent. Yay failures for optional applications are
+reported after a package database/lock check, without automatically replaying the
+failed command. Yay does not distinguish all build failures from transaction
+failures via exit status; consistency checks cannot prove filesystem or hook
+success. Review the log before retrying. Failures are
 reported at the end, including missing
 packages and skipped AUR recipes; on a combined install the report is saved as
 `personal-package-failures.txt` in the installation record. Core desktop,
@@ -127,26 +126,16 @@ profile installation. The standalone command is available for other existing sys
 
 Quarto (`quarto-cli-bin`), RStudio (`rstudio-desktop-bin`), Positron
 (`positron-ide-bin`), LocalSend (`localsend-bin`) and Air (`r-air-bin`) are installed
-from the reviewed AUR manifest `aur.txt`. Their exact recipe commits are in
-`sources/`. Installation and personal-profile updates skip and report stale or unavailable
-AUR pins; a new upstream commit requires recipe review and pin maintenance. Recipes build as temporary non-login users with protected home,
-verified source checksums, and official dependencies installed outside makepkg.
-The reviewed RStudio recipe's `.SRCINFO` has a stale `provides` version; makepkg
-uses the correct version from PKGBUILD. Positron repackages the upstream Posit
-DEB with pinned SHA-256 checksums. Its recipe installs a setuid Chromium sandbox
-helper (`/usr/share/positron/chrome-sandbox`, mode 4755); this is a privileged
-runtime component, not a sandbox for the AUR build. Verify its root ownership,
-permissions and GUI behavior on the VM; do not launch with `--no-sandbox`.
+from the personal AUR manifest `aur.txt` through Yay. Recipe dependencies are
+resolved by Yay instead of separate pinned dependency manifests. The current
+upstream recipes determine package versions and packaging details. Verify the
+application launchers, Positron sandbox ownership and runtime behavior, and
+`r-air --version` on native Arch. Do not disable application sandboxing.
 System R and Python are already in the personal and base package selections;
-additional language environments remain manual. Air repackages the upstream
-x86_64 Linux binary with SHA-256 checksums; it installs `/usr/bin/r-air`,
-not `/usr/bin/air`. Verify with `r-air --version`. In RStudio, use the external
-formatter command `/usr/bin/r-air format` and enable format on save if desired.
-No Rust toolchain or R library installation is needed. Native application
-testing is required.
+additional language environments remain manual. In RStudio, use the external
+formatter command `/usr/bin/r-air format` if appropriate.
 Do not add arbitrary AUR names without reviewing their dependencies and extending
-the explicit supported-package list. No AUR helper is installed. LocalSend repackages the upstream DEB with pinned
-SHA-256 checksums. The personal profile automatically configures the nftables
+the explicit supported-package list. The personal profile automatically configures the nftables
 firewall for LocalSend immediately and at boot, even if the optional package needs a later
 retry. It permits TCP and UDP port 53317 from private/link-local IPv4 addresses
 on standard Ethernet/Wi-Fi interface names (`en*`, `eth*`, `wl*`); other inbound
@@ -185,12 +174,14 @@ with `--install`:
 bash install.sh --update
 ```
 
-This performs a full official Arch upgrade, then checks that the Brave pin is
-current and builds/installs the reviewed recipe without a downgrade. If Brave
-review is stale/unavailable, official updates have already been applied and the
-command reports failure for Brave. Do not treat that as a complete security
-update. Maintainers must review new Brave recipes promptly and distribute
-updated signed releases. Do not reuse a stale pinned browser as a long-term plan.
+This performs a full official Arch upgrade, then updates the managed Yay
+helper and Brave and, for the personal profile, the five optional AUR apps.
+Yay is called with explicit targets, not a blanket foreign-package upgrade;
+it does not update the custom greeter, which follows its existing separate
+reviewed build path. An unusable helper after an ABI change is rebuilt from its
+current recipe. A required helper or Brave failure means the update is not
+complete; official updates may already have succeeded. Read the logs before
+retrying. No application recipe pins need manual refresh.
 Review Arch news before upgrades and reboot for kernel/security updates as
 appropriate. Updates to Strata and LazyVim are not automated by this command;
 use Strata Settings > Updates for signed stable releases (see [Applications](APPLICATIONS.md#theme-and-updates)), and review LazyVim updates separately. Record revisions.
@@ -279,8 +270,8 @@ distribution have not been verified. A signed archive does not establish that co
 
 - Native Arch run of combined install, reboot, graphical login, Polkit, apps,
   services, nftables and sandbox verification; confirm sudo prompt count.
-- Test transient build account and cleanup, upgrade and browser freshness guard.
+- Test Yay bootstrap/reuse, current AUR target updates, optional failure reporting and custom greeter build cleanup.
 - Review and lock LazyVim bootstrap/plugins/tools and Strata release; confirm
   package availability, recovery and release verification with real keys.
 - Test installer failure and snapshot restoration, then repeat clean install.
-- Test update path on a disposable installed VM, including stale Brave pin.
+- Test update path on a disposable installed VM, including AUR download/build failures.
