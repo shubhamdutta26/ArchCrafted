@@ -207,7 +207,7 @@ separately before publishing. See [configuration ownership](DOTFILES.md).
 | Desktop preferences | `profiles/personal/` |
 | Public scientific Compose symbols | `profiles/personal/XCompose` |
 | Private Compose symbols | `~/.XCompose.local`, then `xcompose-refresh` |
-| Text associations | `bash scripts/setup-text-defaults.sh --apply` (then `--check`) |
+| Text associations | Inspect with `xdg-mime query default text/plain`; select an installed editor using desktop preferences or `xdg-mime default` |
 
 For new official apps, verify the name in Arch's official package database;
 edit the manifest, preview the personal plan and use the normal update command.

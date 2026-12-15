@@ -15,10 +15,10 @@ jobs:
       - name: Install fixture test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends shellcheck lua5.4 gnupg
+          sudo apt-get install -y --no-install-recommends shellcheck lua5.4 gnupg stow
       - name: ShellCheck and tests
         run: |
-          for tool in shellcheck lua luac gpg gpgv; do command -v "$tool"; done
+          for tool in shellcheck lua luac gpg gpgv stow; do command -v "$tool"; done
           bash tests/run.sh
           bash tests/test-desktop-profile.sh
           bash tests/test-desktop-capture.sh

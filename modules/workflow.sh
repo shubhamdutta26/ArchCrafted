@@ -115,6 +115,8 @@ workflow_install() (
     mkdir -- "$lock" || die 'Previous or concurrent installation detected; restore clean snapshot before retrying.'
     run=$(mktemp -d -- "$(dirname "$LOG_FILE")/install.XXXXXXXX")
     printf '%s\n' "$run" > "$lock/run"
+    # Keep the diagnostic log discoverable even when installation fails.
+    printf '%s\n' "$LOG_FILE" > "$run/log-path"
     trap 'if [[ -n $keeper ]]; then kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; fi; if [[ -n $work ]]; then rm -rf -- "$work"; fi; sudo -k >/dev/null 2>&1 || true; if [[ ! -f $run/complete ]]; then printf "Incomplete install: %s. Restore the pre-install snapshot.\n" "$run" >&2; fi' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
@@ -148,7 +150,6 @@ workflow_install() (
         fi
     fi
     workflow_inventory "$run" after
-    printf '%s\n' "$LOG_FILE" > "$run/log-path"
     printf '%s\n' "$WORKFLOW_GREETER_MODE" > "$run/greeter-mode"
     if [[ $profile == personal ]]; then
         personal_report "$run/personal-package-failures.txt"

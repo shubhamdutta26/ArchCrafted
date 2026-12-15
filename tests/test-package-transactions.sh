@@ -137,6 +137,7 @@ for fixture in success fallback optional fatal; do
     status=0
     FIXTURE=$fixture bash "$TMP/completion-fixture" "$ROOT" "$TMP/$fixture" > "$TMP/result-$fixture" 2>&1 || status=$?
     run=$(cat "$TMP/$fixture/install.lock/run")
+    [[ $(cat "$run/log-path") == "$TMP/$fixture/check.log" ]]
     case "$fixture" in
         success) [[ $status == 0 && -f $run/complete && ! -e $run/personal-package-failures.txt ]]; grep -Fxq custom "$run/greeter-mode" ;;
         fallback) [[ $status == 0 && -f $run/complete ]]; grep -Fxq official-fallback "$run/greeter-mode"; grep -Fq 'Personal greeter customizations skipped' "$TMP/result-$fixture" ;;

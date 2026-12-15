@@ -80,7 +80,7 @@ greeter_install_custom() (
     for item in PKGBUILD noctalia-greeter-square-corners.patch noctalia-greeter-theme-wallpapers.patch noctalia-greeter-session-theme.patch; do
         sudo -n install -o root -g root -m 644 -- "$ROOT/packages/custom/noctalia-greeter/$item" "$recipe/$item"
     done
-    # Same isolation as the reviewed Brave build. No build access to the caller's home or sudo.
+    # Isolated greeter build: no build access to the caller's home or sudo.
     # shellcheck disable=SC2016
     sudo -n systemd-run --unit="$id" --wait --pipe --collect --expand-environment=no \
         --property="User=$id" --property="Group=$id" --property="StateDirectory=$id" \
