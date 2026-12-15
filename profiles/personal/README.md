@@ -375,7 +375,13 @@ files are missing. Community template downloads require network access on
 first login. The hook never switches the active palette or overwrites app
 preferences. If the network remains unavailable, connect and run
 `noctalia msg templates-apply` manually; check `:echo g:colors_name` in
-Neovim for `noctalia`. Reopen Neovim if it was launched before generation.
+Neovim for `noctalia`. The personal profile also installs a local Nord Dark
+fallback (`archcrafted_nord`) before first login, independent of the network.
+The editor prefers the generated `noctalia` scheme when available, and retries
+for two minutes if opened before generation. It stops retrying if the user
+changes themes. The local fallback approximates Nord Dark; it does not replace
+or modify the community template. The upstream Hyprland update-news dialog is
+disabled by the shared integration, without disabling upgrades.
 Startup failures can be inspected with `journalctl -b -t archcrafted-startup`.
 Hyprland uses outer gaps of 10, inner gaps of 5, a 2-pixel border and square
 corners. Noctalia owns generated palettes; do not commit generated files or
@@ -522,8 +528,16 @@ exact previous managed block without duplicating it.
 ### Proton VPN startup
 
 The personal Hyprland session imports the graphical D-Bus environment and
-waits for the Secret Service before launching `protonvpn-app` once, if
-installed. The readiness loop is bounded; failure is logged with the
+initializes the GNOME Keyring daemon, then waits for Secret Service and
+NetworkManager before launching `protonvpn-app`, if installed. Fast unsuccessful
+exits are retried; a normal exit is never restarted. The fresh personal installer
+also adds optional PAM hooks to the standard greetd stack, backing up the
+original under `/var/backups/arch-desktop-greetd-pam.*`. Nonstandard PAM
+configurations are left alone with a warning. The login keyring password must
+match the Linux account password for automatic unlock; existing credentials are
+not modified. To enable this integration on an existing personal system, run
+`sudo python3 -B scripts/setup-greetd-keyring.py` from the repository.
+The readiness loop is bounded; failure is logged with the
 `archcrafted-startup` tag. Sign in manually the first time. In Proton VPN Settings > General,
 configure Auto connect and optionally Start app minimized. These settings are
 not written by the installer. Do not add a second independent autostart entry.

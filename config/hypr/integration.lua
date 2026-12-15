@@ -1,5 +1,7 @@
 
 -- arch-desktop: phase 2 integration
+-- Suppress only the upstream release-news dialog; updates remain enabled.
+hl.config({ ecosystem = { no_update_news = true } })
 hl.env("TERMINAL", "kitty")
 hl.on("hyprland.start", function()
     hl.exec_cmd("noctalia")

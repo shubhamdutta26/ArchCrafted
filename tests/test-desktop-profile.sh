@@ -35,9 +35,9 @@ env = (p / 'hypr/personal/environment.lua').read_text()
 assert 'hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")' in env
 assert 'hl.env("XCURSOR_SIZE", "24")' in env
 assert 'enable_hyprcursor = false' in env and 'sync_gsettings_theme = true' in env
-assert env.count('exec /usr/bin/protonvpn-app') == 1
+assert env.count('if /usr/bin/protonvpn-app;') == 1
 assert '[ -x /usr/bin/protonvpn-app ]' in env
-assert env.index('dbus-update-activation-environment') < env.index('gdbus call') < env.index('exec /usr/bin/protonvpn-app')
+assert env.index('dbus-update-activation-environment') < env.index('gdbus call') < env.index('if /usr/bin/protonvpn-app;')
 assert env.count('hl.on("hyprland.start"') == 1
 assert 'hl.on("hyprland.start"' in env
 assert all('protonvpn-app' not in (p / f'hypr/arch-desktop/{module}.lua').read_text() for module in ('integration', 'applications', 'services'))
@@ -70,6 +70,7 @@ assert 'widget' not in c['lockscreen_widgets']
 assert not c['lockscreen_widgets']['enabled']
 assert 'eDP-1' not in (p / 'noctalia/config.toml').read_text()
 assert 'epic-mouse-v1' not in (p / 'hypr/personal/input.lua').read_text()
+assert 'ecosystem = { no_update_news = true }' in (p / 'hypr/arch-desktop/integration.lua').read_text()
 # Noctalia owns the desktop background; avoid mascot/splash flashes on hotplug.
 layout = (p / 'hypr/personal/layout.lua').read_text()
 assert 'disable_hyprland_logo   = true' in layout

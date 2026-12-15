@@ -201,7 +201,20 @@ python3 tests/test-app-compat.py
 python3 tests/test-personal-dotfiles.py
 bash tests/test-lazyvim-profile.sh
 pass 'personal LazyVim and Strata startup template recovery'
+if command -v nvim >/dev/null 2>&1; then
+    nvim --headless -u NONE -l tests/test-nord-fallback.lua
+    pass 'offline Nord fallback and delayed Noctalia adoption'
+elif command -v lua >/dev/null 2>&1; then
+    lua tests/test-nord-fallback.lua
+    pass 'offline Nord fallback and delayed Noctalia adoption'
+elif command -v texlua >/dev/null 2>&1; then
+    texlua tests/test-nord-fallback.lua
+    pass 'offline Nord fallback and delayed Noctalia adoption'
+else
+    printf 'SKIP: Lua interpreter unavailable for Nord fallback test\n'
+fi
 python3 tests/test-proton-startup.py
+python3 tests/test-greetd-keyring.py
 pass 'Proton VPN graphical environment and Secret Service readiness'
 python3 tests/test-strata-preferences.py
 pass 'Strata preferences and Noctalia defaults'
@@ -364,7 +377,7 @@ pass 'combined workflow order and deferred plugin bootstrap'
     personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
     workflow_steps personal
 ) > "$TMP/personal-stages"
-printf '%s\n' 'required:personal' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'personal-packages:prepared' 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:personal:prepared' 'custom-greeter:install:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/install-personal-greeter.py" "-n /usr/bin/noctalia-greeter passwordless-sync enable $(id -un)" > "$TMP/expected-personal-stages"
+printf '%s\n' 'required:personal' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'personal-packages:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/setup-greetd-keyring.py" 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:personal:prepared' 'custom-greeter:install:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/install-personal-greeter.py" "-n /usr/bin/noctalia-greeter passwordless-sync enable $(id -un)" > "$TMP/expected-personal-stages"
 cmp -s "$TMP/personal-stages" "$TMP/expected-personal-stages"
 pass 'personal workflow uses prepared packages and preserves configuration ordering'
 # shellcheck source=modules/greeter.sh
@@ -379,7 +392,7 @@ source "$ROOT/modules/greeter.sh"
     greeter_repository_version() { printf '1.7.4-1\n'; }
     pacman() { [[ $* == '-Q noctalia-greeter' ]] || return 1; printf 'noctalia-greeter 1.7.4-1\n'; }
     greeter_prepare_build_dependencies() { fail 'unexpected build dependency preparation for unsupported greeter'; }
-    sudo() { fail 'unexpected privileged greeter customization'; }
+    sudo() { [[ $* == "-n /usr/bin/python3 -B $ROOT/scripts/setup-greetd-keyring.py" ]] || fail 'unexpected privileged greeter customization'; }
     greeter_install_custom() { fail 'unexpected custom greeter build'; }
     workflow_steps personal
     # workflow_steps sets this variable in the same fixture subshell.

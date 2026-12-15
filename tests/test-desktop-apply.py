@@ -68,6 +68,29 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual({n: self.read(n) for n in app.ALLOWED}, before)
         self.assertEqual(len(list(self.root.glob('backup-*'))), 2)
 
+    def test_nord_fallback_is_deployed_before_login_and_rollback_safe(self):
+        self.assertFalse(set(app.NVIM_THEME) & app.build(self.home).keys())
+        self.put('.config/nvim/lazyvim.json', b'{}')
+        generated = '.config/nvim/colors/noctalia.lua'
+        spec = '.config/nvim/lua/plugins/noctalia.lua'
+        self.put(generated, b'-- generated palette')
+        self.put(spec, b'-- generated spec')
+        changes = app.build(self.home)
+        self.assertTrue(set(app.NVIM_THEME) <= changes.keys())
+        self.assertNotIn(generated, changes)
+        self.assertNotIn(spec, changes)
+        app.transact(self.home, self.root, changes)
+        self.assertEqual(self.read(generated)[0], b'-- generated palette')
+        self.assertEqual(self.read(spec)[0], b'-- generated spec')
+        self.assertEqual(app.build(self.home)[app.NVIM_THEME[0]], self.read(app.NVIM_THEME[0]))
+        snapshot = next(self.root.glob('backup-*'))
+        app.transact(self.home, self.root, app.load_snapshot(self.root, snapshot.name))
+        self.assertTrue(all(self.read(name) is None for name in app.NVIM_THEME))
+        self.assertEqual(self.read(generated)[0], b'-- generated palette')
+        self.put(app.NVIM_THEME[0], b'-- locally edited file')
+        with self.assertRaisesRegex(ValueError, 'Existing personal theme file differs'):
+            app.build(self.home)
+
     def test_kitty_generated_theme_reapplication(self):
         previous = b'# previous config\ninclude themes/noctalia.conf\n'
         self.put(app.KITTY, previous)

@@ -129,6 +129,8 @@ check 'no temporary Brave build account remains' build_account_absent
 greeter_build_account_absent() { ! getent passwd | grep -E '^adgreeter-' >/dev/null; }
 check 'no temporary greeter build account remains' greeter_build_account_absent
 if [[ $(installed_profile) == personal ]]; then
+    check 'Offline Nord fallback installed' test -s "$HOME/.config/nvim/colors/archcrafted_nord.lua"
+    check 'LazyVim fallback selector installed' test -s "$HOME/.config/nvim/lua/plugins/zz_archcrafted_theme.lua"
     check 'Noctalia LazyVim colorscheme generated' test -s "$HOME/.config/nvim/colors/noctalia.lua"
     check 'Noctalia LazyVim plugin spec generated' test -s "$HOME/.config/nvim/lua/plugins/noctalia.lua"
     check 'personal official applications installed' manifest_installed "$ROOT/profiles/personal/packages/official.txt"

@@ -73,6 +73,9 @@ workflow_steps() {
     apps_install defer-lazyvim
     if [[ $profile == personal ]]; then
         personal_packages_install prepared
+        if ! sudo -n /usr/bin/python3 -B "$ROOT/scripts/setup-greetd-keyring.py"; then
+            log 'WARNING: Optional greetd keyring integration skipped; review before enabling automatic unlock.'
+        fi
     fi
     log 'Stage 4: hardware, services and security.'
     integration_install prepared
