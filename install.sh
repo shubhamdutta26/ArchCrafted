@@ -66,6 +66,20 @@ Usage: bash install.sh [--check | --plan | --install | --update | --install-desk
 HELP
 }
 
+prepare_action() {
+    (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
+    init_log
+    if [[ ${1:-base} == check ]]; then
+        log 'ArchCrafted Installer — checking local prerequisites.'
+    fi
+    case ${1:-base} in
+        check|personal) validate_manifests "$ROOT/packages" "$(personal_package_dir)" ;;
+        base) validate_manifests "$ROOT/packages" ;;
+        *) die 'Invalid prerequisite scope.' ;;
+    esac
+    preflight
+}
+
 main() {
     local action=${1:---check} profile=vanilla
     if (( $# > 1 )); then
@@ -107,69 +121,44 @@ main() {
             fi
             ;;
         --check)
-            (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
-            init_log
-            log 'ArchCrafted Installer — checking local prerequisites.'
-            validate_manifests "$ROOT/packages" "$(personal_package_dir)"
-            preflight
+            prepare_action check
             log 'PASS: All prerequisite checks passed. No packages, configuration, or services changed.'
             log "Log: $LOG_FILE"
             ;;
         --install-desktop)
-            (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
-            init_log
-            validate_manifests "$ROOT/packages"
-            preflight
+            prepare_action
             log "Log: $LOG_FILE"
             security_package_policy
             desktop_install
             ;;
         --install-apps)
-            (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
-            init_log
-            validate_manifests "$ROOT/packages"
-            preflight
+            prepare_action
             log "Log: $LOG_FILE"
             security_package_policy
             apps_install
             ;;
         --install-personal-packages)
-            (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
-            init_log
-            validate_manifests "$ROOT/packages" "$(personal_package_dir)"
-            preflight
+            prepare_action personal
             log "Log: $LOG_FILE"
             personal_packages_standalone
             ;;
         --install-integration)
-            (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
-            init_log
-            validate_manifests "$ROOT/packages"
-            preflight
+            prepare_action
             log "Log: $LOG_FILE"
             security_package_policy
             integration_install
             ;;
         --install-security)
-            (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
-            init_log
-            validate_manifests "$ROOT/packages"
-            preflight
+            prepare_action
             log "Log: $LOG_FILE"
             security_install
             ;;
         --update)
-            (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
-            init_log
-            validate_manifests "$ROOT/packages"
-            preflight
+            prepare_action
             workflow_update
             ;;
         --install)
-            (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
-            init_log
-            validate_manifests "$ROOT/packages"
-            preflight
+            prepare_action
             security_package_policy
             if [[ $profile == personal ]]; then
                 validate_manifests "$ROOT/packages" "$(personal_package_dir)"

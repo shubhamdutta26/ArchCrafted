@@ -14,6 +14,8 @@ expect_failure() {
 }
 for script in install.sh modules/*.sh scripts/*.sh tests/*.sh; do bash -n "$script"; done
 pass 'Bash syntax'
+python3 tests/test-export-dotfiles.py
+pass 'Committed dotfiles export, exact allowlist and destination guards'
 if command -v shellcheck >/dev/null 2>&1; then
     shellcheck -x install.sh modules/*.sh scripts/*.sh tests/*.sh
     pass 'ShellCheck'

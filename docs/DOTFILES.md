@@ -121,3 +121,20 @@ bash tests/run.sh
 ```
 
 The portable editor and format-flag tests now live in the dotfiles repository.
+
+## Dotfiles-first migration draft
+
+Export only committed desktop inputs, without changing the current desktop:
+
+```sh
+python3 scripts/export-dotfiles.py ~/archcrafted-dotfiles-draft
+```
+
+The destination must not exist. The export records the source commit and
+includes static Stow candidates for Hyprland, fontconfig and the LazyVim
+fallback, plus separate mutable Noctalia, Kitty, GTK/Qt, Strata and system
+Greeter seeds and wallpapers. It deliberately excludes generated themes,
+private Compose, credentials, live state and untracked files. Use the
+exported README for review. Do not Stow these packages until ownership has
+been migrated; the existing profile writer still protects against symlinks.
+An existing `git archive --format=zip HEAD` can be supplied with `--archive`.
