@@ -52,9 +52,10 @@ Source: exact committed Git archive; no live home directory was read.
   These are not Stow packages. The current installer merges or deploys them.
 - `examples/`: optional machine-local Hyprland override example.
 
-Do not Stow over an existing ArchCrafted installation. Its profile writer,
-backup and rollback logic currently own these paths and reject symlinks.
-Do not use --adopt or replace existing files to resolve conflicts.
+Do not manually Stow over an existing ArchCrafted installation. For Hyprland,
+use the canonical checkout and scripts/stow-hypr.py per docs/DOTFILES.md.
+Other packages remain migration candidates. Do not use --adopt or replace
+existing files to resolve conflicts.
 
 After ownership migration, on a fresh test account with all required apps:
 

@@ -135,8 +135,8 @@ includes static Stow candidates for Hyprland, fontconfig and the LazyVim
 fallback, plus separate mutable Noctalia, Kitty, GTK/Qt, Strata and system
 Greeter seeds and wallpapers. It deliberately excludes generated themes,
 private Compose, credentials, live state and untracked files. Use the
-exported README for review. Do not Stow these packages until ownership has
-been migrated; the existing profile writer still protects against symlinks.
+exported README for review. Use the opt-in Hyprland migration below. Other exported packages remain
+review-only; the profile writer still rejects unmanaged symlinks.
 An existing `git archive --format=zip HEAD` can be supplied with `--archive`.
 
 ### Canonical Hyprland package
@@ -154,6 +154,45 @@ stow --simulate --verbose --no-folding --dir "$PWD/dotfiles" --target "$preview"
 rmdir "$preview"
 ```
 
-Keep `local.lua` and `noctalia.lua` out of the package. The installer still
-copies the static files and protects existing configurations and rollback
-records. Do not Stow into the live home until ownership transfer is implemented.
+### Opt-in ownership transfer (existing personal desktop only)
+
+The normal fresh installer still copies the profile. After testing on a VM,
+commit reviewed configuration changes and keep the checkout at a stable path.
+Install GNU Stow if needed (`sudo pacman -Syu --needed stow`). From the checkout:
+
+```sh
+python3 scripts/stow-hypr.py
+```
+
+Preview must find twelve existing, byte-identical static files. Missing or
+modified files, foreign/partial links and extra package files are conflicts;
+never use `--adopt`. Log out to a local TTY before applying:
+
+```sh
+python3 scripts/stow-hypr.py --apply
+```
+
+The script shares the desktop apply lock, makes a private snapshot of original
+copies, runs Stow without directory folding, and restores original copies on
+ordinary failure. It does not manage `local.lua`, `noctalia.lua`, or any other
+configuration. In case of an uncatchable interruption, retain the printed
+snapshot path and review the affected twelve paths before manual recovery.
+
+The personal profile writer validates all Lua sources but skips the twelve
+Stow-owned live files. Full capture still expects regular files: edit the
+tracked Lua directly and use `bash scripts/capture-desktop.sh --noctalia-only`
+for Noctalia. Do not run vanilla desktop/application/integration setup stages
+against the linked personal profile. Do not move or delete the checkout, switch
+to an incompatible branch, or pull unreviewed changes while linked.
+
+To return to regular files, log out to a local TTY and run:
+
+```sh
+python3 scripts/stow-hypr.py --restore-copies
+```
+
+This copies current repository bytes (mode 0600), not the old snapshot. Restore
+copies before rolling back a desktop backup containing Hyprland paths. The
+ordinary desktop rollback command can then restore the original snapshot if
+needed. Do not Stow the font, LazyVim or other migration candidates yet.
+Live graphical equivalence and real Stow tests on Arch remain required.

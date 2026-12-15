@@ -16,6 +16,8 @@ for script in install.sh modules/*.sh scripts/*.sh tests/*.sh; do bash -n "$scri
 pass 'Bash syntax'
 python3 tests/test-export-dotfiles.py
 pass 'Committed dotfiles export, exact allowlist and destination guards'
+python3 tests/test-hypr-stow.py
+pass 'Opt-in Hyprland Stow ownership, conflict guards and recovery'
 if command -v shellcheck >/dev/null 2>&1; then
     shellcheck -x install.sh modules/*.sh scripts/*.sh tests/*.sh
     pass 'ShellCheck'

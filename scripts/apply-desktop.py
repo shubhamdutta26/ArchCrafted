@@ -17,6 +17,7 @@ import tempfile
 import tomllib
 
 from install_personal_wallpapers import plan_wallpapers, install_wallpapers
+from hypr_stow import HYPR, LUA, owned, without_owned
 
 from desktop_prompt import atomic_file, prompt_entry, read_file, safe_path, verify_bash
 from personal_shell import personal_entry
@@ -25,7 +26,6 @@ from desktop_preferences import (ensure_screenshots, screenshot_path, with_defau
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'profiles/personal'
-HYPR = '.config/hypr/'
 NOCT = '.config/noctalia/'
 # Exact previous installer-managed bytes, not arbitrary user configuration.
 LEGACY_INTEGRATION = (b'# Only integration settings; leave appearance and other defaults upstream.\n'
@@ -46,9 +46,6 @@ OVERRIDE = '.local/state/noctalia/settings.toml'
 BACKUPS = '.local/state/arch-desktop/desktop-backups'
 NVIM_THEME = ('.config/nvim/colors/archcrafted_nord.lua',
               '.config/nvim/lua/plugins/zz_archcrafted_theme.lua')
-LUA = ('hyprland.lua', *('personal/' + name + '.lua' for name in
-       ('monitors', 'environment', 'appearance', 'animations', 'layout', 'input', 'keybindings', 'rules')),
-       *('arch-desktop/' + name + '.lua' for name in ('integration', 'applications', 'services')))
 ALLOWED = {*(HYPR + name for name in LUA), NOCT + 'config.toml',
            NOCT + 'arch-desktop.toml', OVERRIDE, FONTCONF, KITTY, XDG_TERMINALS, *TOOLKIT_FONTS, *NVIM_THEME, '.bashrc'}
 
@@ -194,6 +191,7 @@ def merge_toolkit_settings(existing, defaults, palette_path=None):
 
 
 def build(home, *, greeter_sync=True):
+    owned(home, ROOT)  # Reject partial or foreign links before any assets are written.
     changes = {name: (source(PROFILE / name.removeprefix('.config/')), 0o600)
                for name in (FONTCONF, KITTY)}
     # The combined installer bootstraps LazyVim before deploying this profile.
@@ -415,11 +413,14 @@ def main():
             with lock(home) as root:
                 if args.rollback:
                     changes = load_snapshot(root, args.rollback)
+                    if any(name.startswith(HYPR) for name in changes) and owned(home, ROOT):
+                        raise ValueError('Restore ordinary copies using stow-hypr.py --restore-copies before rolling back Hyprland.')
                 else:
                     if not shutil.which('starship'):
                         raise ValueError('Starship missing. Install with sudo pacman -Syu --needed starship first.')
                     changes = build(home, greeter_sync=not args.no_greeter_sync)
                     validate(home, changes)
+                    changes = without_owned(home, ROOT, changes)
                     assets = plan_wallpapers(home, ROOT / "wallpapers")
                     ensure_screenshots(home)
                     ensure_wallpapers(home)
@@ -428,6 +429,7 @@ def main():
         else:
             changes = build(home, greeter_sync=not args.no_greeter_sync)
             validate(home, changes)
+            changes = without_owned(home, ROOT, changes)
             if not screenshot_path(home).exists():
                 print("WOULD CREATE DIRECTORY: Pictures/Screenshots")
             if not wallpaper_path(home).exists():
