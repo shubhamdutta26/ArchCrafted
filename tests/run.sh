@@ -462,7 +462,7 @@ cmp -s "$TMP/vanilla-user-setup" "$TMP/expected-user-setup"
     WORKFLOW_GREETER_MODE=custom
     workflow_user_setup personal
 ) > "$TMP/personal-user-setup"
-printf '%s\n' 'python:install-personal-fonts.py' 'python:install-personal-cursor.py' 'Applying personal desktop profile before first login.' 'bash:apply-desktop.sh:--apply' 'python:app-compat.py' 'python:personal-dotfiles.py' >> "$TMP/expected-user-setup"
+printf '%s\n' 'python:install-personal-fonts.py' 'python:install-personal-cursor.py' 'Applying personal desktop profile before first login.' 'bash:apply-desktop.sh:--apply:--require-lazyvim' 'python:app-compat.py' 'python:personal-dotfiles.py' >> "$TMP/expected-user-setup"
 cmp -s "$TMP/personal-user-setup" "$TMP/expected-user-setup"
 (
     python3() { :; }
@@ -470,7 +470,7 @@ cmp -s "$TMP/personal-user-setup" "$TMP/expected-user-setup"
     WORKFLOW_GREETER_MODE=official-fallback
     workflow_user_setup personal
 ) > "$TMP/fallback-user-setup"
-grep -Fq 'apply-desktop.sh --apply --no-greeter-sync' "$TMP/fallback-user-setup"
+grep -Fq 'apply-desktop.sh --apply --no-greeter-sync --require-lazyvim' "$TMP/fallback-user-setup"
 pass 'combined user setup selects personal profile only when requested'
 python3 tests/test-personal-cursor.py
 pass 'pinned cursor archive extraction and existing theme guards'

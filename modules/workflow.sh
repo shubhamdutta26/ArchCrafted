@@ -98,9 +98,9 @@ workflow_user_setup() {
         python3 "$ROOT/scripts/install-personal-cursor.py"
         printf '%s\n' 'Applying personal desktop profile before first login.'
         if [[ ${WORKFLOW_GREETER_MODE:-custom} == official-fallback ]]; then
-            bash "$ROOT/scripts/apply-desktop.sh" --apply --no-greeter-sync
+            bash "$ROOT/scripts/apply-desktop.sh" --apply --no-greeter-sync --require-lazyvim
         else
-            bash "$ROOT/scripts/apply-desktop.sh" --apply
+            bash "$ROOT/scripts/apply-desktop.sh" --apply --require-lazyvim
         fi
         python3 "$ROOT/scripts/app-compat.py" --apply
         python3 "$ROOT/scripts/personal-dotfiles.py" --apply

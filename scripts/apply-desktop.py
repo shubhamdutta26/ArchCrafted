@@ -151,14 +151,21 @@ def merge_toolkit_settings(existing, defaults, palette_path=None):
     return (out.getvalue().encode('utf-8'), existing[1] if existing else 0o600)
 
 
-def build(home, *, greeter_sync=True):
+def build(home, *, greeter_sync=True, require_lazyvim=False):
     owned(home, ROOT)  # Reject partial or foreign links before any assets are written.
     changes = {name: (source(PROFILE / name.removeprefix('.config/')), 0o600)
                for name in (FONTCONF, KITTY)}
     # The combined installer bootstraps LazyVim before deploying this profile.
     # Don't create an editor config when LazyVim isn't installed, or replace
     # an unrelated user's file. Noctalia retains ownership of its outputs.
-    if current(home, '.config/nvim/lazyvim.json') is not None:
+    # A full personal installation has already run lazyvim_install. Its
+    # bootstrap evidence, not the optional starter metadata, is authoritative.
+    if require_lazyvim:
+        for name in ('.config/nvim/init.lua', '.config/nvim/lazy-lock.json'):
+            entry = current(home, name)
+            if not entry or not entry[0].strip():
+                raise ValueError(f'LazyVim bootstrap incomplete: {name}')
+    if require_lazyvim or current(home, '.config/nvim/lazyvim.json') is not None:
         for name in NVIM_THEME:
             entry = (source(PROFILE / name.removeprefix('.config/')), 0o600)
             existing = current(home, name)
@@ -331,9 +338,13 @@ def main():
     actions.add_argument('--list-backups', action='store_true')
     parser.add_argument('--no-greeter-sync', action='store_true',
                         help='disable automatic greeter sync when using the official fallback')
+    parser.add_argument('--require-lazyvim', action='store_true',
+                        help='require the bootstrapped editor and deploy both fallback files')
     args = parser.parse_args()
     if args.no_greeter_sync and (args.rollback or args.list_backups):
         parser.error('--no-greeter-sync is for profile preview or apply only')
+    if args.require_lazyvim and (args.rollback or args.list_backups):
+        parser.error('--require-lazyvim is for profile preview or apply only')
     os.umask(0o077)
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGINT, interrupted)
@@ -356,7 +367,8 @@ def main():
                 else:
                     if not shutil.which('starship'):
                         raise ValueError('Starship missing. Install with sudo pacman -Syu --needed starship first.')
-                    changes = build(home, greeter_sync=not args.no_greeter_sync)
+                    changes = build(home, greeter_sync=not args.no_greeter_sync,
+                                    require_lazyvim=args.require_lazyvim)
                     validate(home, changes)
                     changes = without_owned(home, ROOT, changes)
                     assets = plan_wallpapers(home, ROOT / "wallpapers")
@@ -364,8 +376,13 @@ def main():
                     ensure_wallpapers(home)
                     install_wallpapers(home, assets)
                 transact(home, root, changes)
+                if args.require_lazyvim:
+                    for name in NVIM_THEME:
+                        if current(home, name) != changes[name]:
+                            raise ValueError(f'LazyVim fallback verification failed: {name}')
         else:
-            changes = build(home, greeter_sync=not args.no_greeter_sync)
+            changes = build(home, greeter_sync=not args.no_greeter_sync,
+                                    require_lazyvim=args.require_lazyvim)
             validate(home, changes)
             changes = without_owned(home, ROOT, changes)
             if not screenshot_path(home).exists():

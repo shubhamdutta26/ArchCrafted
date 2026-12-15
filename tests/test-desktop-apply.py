@@ -111,6 +111,32 @@ class ApplyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Existing personal theme file differs'):
             app.build(self.home)
 
+    def test_required_fallback_without_starter_metadata(self):
+        self.put('.config/nvim/init.lua', b'-- starter')
+        self.put('.config/nvim/lazy-lock.json', b'{}')
+        generated = '.config/nvim/colors/noctalia.lua'
+        self.put(generated, b'-- generated palette')
+        self.assertIsNone(self.read('.config/nvim/lazyvim.json'))
+        self.assertFalse(set(app.NVIM_THEME) & app.build(self.home).keys())
+        changes = app.build(self.home, require_lazyvim=True)
+        self.assertTrue(set(app.NVIM_THEME) <= changes.keys())
+        self.assertNotIn(generated, changes)
+        app.transact(self.home, self.root, changes)
+        for name in app.NVIM_THEME:
+            self.assertEqual(self.read(name), changes[name])
+        self.assertEqual(self.read(generated)[0], b'-- generated palette')
+        self.put(app.NVIM_THEME[0], b'-- local edit')
+        with self.assertRaisesRegex(ValueError, 'Existing personal theme file differs'):
+            app.build(self.home, require_lazyvim=True)
+
+    def test_required_fallback_rejects_incomplete_bootstrap(self):
+        with self.assertRaisesRegex(ValueError, 'LazyVim bootstrap incomplete'):
+            app.build(self.home, require_lazyvim=True)
+        self.put('.config/nvim/init.lua', b'-- starter')
+        with self.assertRaisesRegex(ValueError, 'lazy-lock.json'):
+            app.build(self.home, require_lazyvim=True)
+        self.assertTrue(all(self.read(name) is None for name in app.NVIM_THEME))
+
     def test_kitty_generated_theme_reapplication(self):
         previous = b'# previous config\ninclude themes/noctalia.conf\n'
         self.put(app.KITTY, previous)
