@@ -53,8 +53,7 @@ workflow_steps() {
     WORKFLOW_GREETER_MODE=official
     workflow_required_packages "$profile"
     if [[ $profile == personal ]]; then
-        repo=$(greeter_repository_version) || die 'Cannot determine official greeter version.'
-        [[ -n $repo && $repo != *$'\n'* ]] || die 'Invalid official greeter version.'
+        repo=$(greeter_checked_repository_version) || exit 1
         installed=$(pacman -Q noctalia-greeter) || die 'Official greeter must be installed first.'
         [[ $installed == "noctalia-greeter $repo" ]] || die 'Installed greeter does not match the official repository version.'
         if greeter_version_supported "$repo" && greeter_prepare_build_dependencies; then

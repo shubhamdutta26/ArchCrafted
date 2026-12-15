@@ -110,6 +110,29 @@ personal installation also retains the official package, skips custom greeter
 provisioning, disables automatic greeter sync and records the fallback. Do not freeze or
 blindly downgrade the greeter. Do not restart greetd from an active session.
 
+### When to retire the custom greeter
+
+Prefer the official package once it meets the full personal-profile acceptance
+criteria. [Upstream appearance sync](https://docs.noctalia.dev/greeter/sync/)
+primarily documents Shell-to-greeter synchronization; that alone does not prove
+that the local customizations are redundant. Verify on the exact official
+package version, on a test machine, before removing any patch:
+
+- Square corners at first login and after choosing each built-in palette, not
+  only the Synced palette (`noctalia-greeter-square-corners.patch`).
+- Greeter wallpaper changes immediately when a mapped palette is selected;
+  Synced and unmapped palettes keep the normal wallpaper
+  (`noctalia-greeter-theme-wallpapers.patch`).
+- A built-in greeter palette and its mapped wallpaper are carried into the
+  authenticated desktop session once, without overriding subsequent desktop
+  choices or a shell restart (`noctalia-greeter-session-theme.patch`).
+- Shell-to-greeter sync continues to use the upstream constrained authorization;
+  retain the existing first-login font, cursor, wallpaper and configuration
+  protections. No broad passwordless sudo rule is needed.
+
+Keep the existing version guard and fallback until these checks pass. The
+fallback is deliberately not equivalent to the full custom appearance.
+
 ### Rebase custom greeter when upstream changes
 
 - Obtain the new official recipe from [Arch packaging](https://gitlab.archlinux.org/archlinux/packaging/packages/noctalia-greeter) and review the corresponding signed upstream release.

@@ -7,6 +7,14 @@ greeter_repository_version() {
     LC_ALL=C pacman -Si -- noctalia-greeter | awk '$1 == "Version" && $2 == ":" {print $3}'
 }
 
+# Both fresh installs and updates require a single, successful repository result.
+greeter_checked_repository_version() {
+    local repo
+    repo=$(greeter_repository_version) || die 'Cannot determine official greeter version.'
+    [[ -n $repo && $repo != *$'\n'* ]] || die 'Invalid official greeter version.'
+    printf '%s\n' "$repo"
+}
+
 greeter_version_supported() {
     [[ $1 == "$GREETER_BASE_VERSION" ]]
 }
@@ -29,8 +37,7 @@ greeter_prepare_build_dependencies() {
 
 greeter_install_custom() (
     local mode=$1 repo installed id state recipe artifact candidate item comparison
-    repo=$(greeter_repository_version) || die 'Cannot determine official greeter version.'
-    [[ -n $repo && $repo != *$'\n'* ]] || die 'Invalid official greeter version.'
+    repo=$(greeter_checked_repository_version) || exit 1
     if ! greeter_version_supported "$repo"; then
         if [[ $mode == update ]]; then
             log "WARNING: Official greeter $repo is outside the reviewed custom recipe; retaining the official upgrade. Custom appearance features may be unavailable. Review and rebase the recipe."

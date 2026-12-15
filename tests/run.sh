@@ -351,6 +351,8 @@ bash tests/test-firewall-live.sh
 pass 'live firewall policy and boot dependency guards'
 expect_failure bash install.sh --install-security --plan
 pass 'security install cannot be combined with plan'
+# shellcheck source=modules/greeter.sh
+source "$ROOT/modules/greeter.sh"
 # shellcheck source=modules/workflow.sh
 source "$ROOT/modules/workflow.sh"
 (
@@ -384,8 +386,6 @@ pass 'combined workflow order and deferred plugin bootstrap'
 printf '%s\n' 'required:personal' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'personal-packages:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/setup-greetd-keyring.py" 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:personal:prepared' 'custom-greeter:install:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/install-personal-greeter.py" "-n /usr/bin/noctalia-greeter passwordless-sync enable $(id -un)" > "$TMP/expected-personal-stages"
 cmp -s "$TMP/personal-stages" "$TMP/expected-personal-stages"
 pass 'personal workflow uses prepared packages and preserves configuration ordering'
-# shellcheck source=modules/greeter.sh
-source "$ROOT/modules/greeter.sh"
 (
     workflow_required_packages() { printf 'required:%s\n' "$1"; }
     desktop_install() { printf 'desktop:%s\n' "$1"; }
@@ -470,8 +470,6 @@ python3 tests/test-personal-cursor.py
 pass 'pinned cursor archive extraction and existing theme guards'
 python3 tests/test-personal-greeter.py
 pass 'personal greeter assets and declarative configuration guards'
-# shellcheck source=modules/greeter.sh
-source "$ROOT/modules/greeter.sh"
 bash -n packages/custom/noctalia-greeter/PKGBUILD
 (
     cd packages/custom/noctalia-greeter
@@ -489,12 +487,32 @@ expect_failure greeter_version_supported 1.7.3-2
 expect_failure greeter_version_supported "$GREETER_CUSTOM_VERSION"
 (
     LOG_FILE=''
+    # Called indirectly by greeter_install_custom.
+    # shellcheck disable=SC2329
     greeter_repository_version() { printf '1.7.4-1\n'; }
     sudo() { fail 'unexpected privileged call for unreviewed greeter'; }
     greeter_install_custom update
     expect_failure greeter_install_custom install
 )
 pass 'custom greeter recipe integrity and upgrade version guard'
+(
+    # Called indirectly by the checked repository lookup.
+    # shellcheck disable=SC2329
+    greeter_repository_version() { printf '1.7.4-1\n'; }
+    [[ $(greeter_checked_repository_version) == 1.7.4-1 ]]
+    greeter_repository_version() { printf '1.7.4-1\n1.7.5-1\n'; }
+    if (greeter_checked_repository_version) > "$TMP/greeter-version-error" 2>&1; then fail 'ambiguous greeter version accepted'; fi
+    grep -Fq 'Invalid official greeter version' "$TMP/greeter-version-error"
+    if (greeter_install_custom update) > "$TMP/greeter-version-error" 2>&1; then fail 'ambiguous greeter version accepted during update'; fi
+    grep -Fq 'Invalid official greeter version' "$TMP/greeter-version-error"
+    # Called indirectly by greeter_install_custom.
+    # shellcheck disable=SC2329
+    greeter_repository_version() { printf '1.7.4-1\n'; return 1; }
+    if (greeter_install_custom update) > "$TMP/greeter-version-error" 2>&1; then fail 'failed greeter query accepted during update'; fi
+    grep -Fq 'Cannot determine official greeter version' "$TMP/greeter-version-error"
+)
+pass 'shared greeter repository version validation'
+
 if (( EUID != 0 )); then
     python3 tests/test-greeter-theme-handoff.py
     pass 'greeter session theme handoff and restart guards'
