@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reviewed personal greeter recipe. Never hold back security updates or downgrade.
-GREETER_BASE_VERSION=1.7.2-2
-GREETER_CUSTOM_VERSION=1.7.2-2.2
+GREETER_BASE_VERSION=1.7.3-1
+GREETER_CUSTOM_VERSION=1.7.3-1.2
 
 greeter_repository_version() {
     LC_ALL=C pacman -Si -- noctalia-greeter | awk '$1 == "Version" && $2 == ":" {print $3}'

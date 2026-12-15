@@ -2,6 +2,8 @@
 
 ## 0.7.0-dev
 
+- Update the custom Noctalia Greeter recipe to official 1.7.3-1 and custom 1.7.3-1.2. All three customization patches apply unchanged to upstream v1.7.3; pin the new source digest, retain signed tag verification and test newer and older version guards. Native package build and login acceptance pending.
+
 - Make fresh personal installs resilient to unreviewed official greeter versions and unavailable custom build dependencies. Keep the signed official greeter, skip custom provisioning and disable ungranted greeter auto-sync. Record the selected mode, update acceptance checks and retry required downloads without replaying failed package writes. Preserve clean-install and security guards; native acceptance pending.
 
 - Consolidate configuration ownership: separate portable Neovim writing files and shell format flags into the dotfiles repository. Keep base LazyVim, desktop integration and Compose generation in ArchCrafted. Migrate known Bash blocks safely; no editor files are overwritten by Compose operations.

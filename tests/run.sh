@@ -352,9 +352,9 @@ pass 'combined workflow order and deferred plugin bootstrap'
     integration_install() { printf 'integration:%s\n' "$1"; }
     security_install() { printf 'security:%s:%s\n' "$1" "$2"; }
     sudo() { printf '%s\n' "$*"; }
-    greeter_repository_version() { printf '1.7.2-2\n'; }
-    greeter_version_supported() { [[ $1 == 1.7.2-2 ]]; }
-    pacman() { printf 'noctalia-greeter 1.7.2-2\n'; }
+    greeter_repository_version() { printf '1.7.3-1\n'; }
+    greeter_version_supported() { [[ $1 == 1.7.3-1 ]]; }
+    pacman() { printf 'noctalia-greeter 1.7.3-1\n'; }
     greeter_prepare_build_dependencies() { :; }
     greeter_install_custom() { printf 'custom-greeter:%s:%s\n' "$1" "$2"; }
     personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
@@ -372,14 +372,14 @@ source "$ROOT/modules/greeter.sh"
     integration_install() { printf 'integration:%s\n' "$1"; }
     security_install() { printf 'security:%s:%s\n' "$1" "$2"; }
     personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
-    greeter_repository_version() { printf '1.7.3-1\n'; }
-    pacman() { [[ $* == '-Q noctalia-greeter' ]] || return 1; printf 'noctalia-greeter 1.7.3-1\n'; }
+    greeter_repository_version() { printf '1.7.4-1\n'; }
+    pacman() { [[ $* == '-Q noctalia-greeter' ]] || return 1; printf 'noctalia-greeter 1.7.4-1\n'; }
     greeter_prepare_build_dependencies() { fail 'unexpected build dependency preparation for unsupported greeter'; }
     sudo() { fail 'unexpected privileged greeter customization'; }
     greeter_install_custom() { fail 'unexpected custom greeter build'; }
     workflow_steps personal
     [[ $WORKFLOW_GREETER_MODE == official-fallback ]]
-    pacman() { printf 'noctalia-greeter 1.7.2-2\n'; }
+    pacman() { printf 'noctalia-greeter 1.7.3-1\n'; }
     if (workflow_steps personal) > "$TMP/fallback-error" 2>&1; then fail 'mismatched installed greeter accepted'; fi
     grep -Fq 'Installed greeter does not match' "$TMP/fallback-error"
     greeter_repository_version() { return 1; }
@@ -388,7 +388,7 @@ source "$ROOT/modules/greeter.sh"
     greeter_repository_version() { printf '\n'; }
     if (workflow_steps personal) > "$TMP/fallback-error" 2>&1; then fail 'empty greeter version accepted'; fi
     grep -Fq 'Invalid official greeter version' "$TMP/fallback-error"
-    greeter_repository_version() { printf '1.7.2-2\n'; }
+    greeter_repository_version() { printf '1.7.3-1\n'; }
     greeter_prepare_build_dependencies() { return 1; }
     workflow_steps personal
     [[ $WORKFLOW_GREETER_MODE == official-fallback ]]
@@ -449,11 +449,14 @@ bash -n packages/custom/noctalia-greeter/PKGBUILD
     [[ ${#sums[@]} == 4 ]]
     printf '%s  %s\n' "${sums[1]}" noctalia-greeter-square-corners.patch "${sums[2]}" noctalia-greeter-theme-wallpapers.patch "${sums[3]}" noctalia-greeter-session-theme.patch | sha256sum -c -
 )
-greeter_version_supported 1.7.2-2
-expect_failure greeter_version_supported 1.7.3-1
+greeter_version_supported 1.7.3-1
+expect_failure greeter_version_supported 1.7.4-1
+expect_failure greeter_version_supported 1.7.2-2
+expect_failure greeter_version_supported 1.7.3-2
+expect_failure greeter_version_supported "$GREETER_CUSTOM_VERSION"
 (
     LOG_FILE=''
-    greeter_repository_version() { printf '1.7.3-1\n'; }
+    greeter_repository_version() { printf '1.7.4-1\n'; }
     sudo() { fail 'unexpected privileged call for unreviewed greeter'; }
     greeter_install_custom update
     expect_failure greeter_install_custom install

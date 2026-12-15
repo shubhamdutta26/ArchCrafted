@@ -199,7 +199,7 @@ No automatic unattended rolling system updates are enabled.
 ### Personal greeter package maintenance
 
 The personal installer builds `packages/custom/noctalia-greeter/PKGBUILD`
-(1.7.2-2.2) after the official package transactions, under a temporary
+(1.7.3-1.2) after the official package transactions, under a temporary
 non-login build account with an isolated home. The three reviewed patches keep
 square corners, add immediate per-scheme wallpapers, and pass explicit built-in
 login selections to the desktop. Noctalia’s started hook applies the selected
@@ -210,7 +210,7 @@ isolated keyring, not the user's keyring. The package runs upstream tests.
 The vanilla profile continues to use the official package.
 
 A fresh personal installation retains the official greeter if its version is
-not 1.7.2-2 or the reviewed build dependencies cannot be downloaded/resolved.
+not 1.7.3-1 or the reviewed build dependencies cannot be downloaded/resolved.
 The full personal desktop still installs. Failed package writes, invalid version
 metadata and custom build/provisioning failures remain fatal. On fallback the
 user profile is applied with `--no-greeter-sync`; use that flag if manually
@@ -227,7 +227,7 @@ the customized package when the official version increases.
 From a TTY, rollback to the current signed official package with
 `sudo pacman -S extra/noctalia-greeter` (review the downgrade prompt if applicable).
 For the originally tested version, a cached signed official package can be
-restored with `sudo pacman -U /var/cache/pacman/pkg/noctalia-greeter-1.7.2-2-x86_64.pkg.tar.zst`
+restored with `sudo pacman -U /var/cache/pacman/pkg/noctalia-greeter-1.7.3-1-x86_64.pkg.tar.zst`
 only when compatible with installed libraries. Keep a VM snapshot. No login
 manager restart or authentication change is performed by the custom build.
 Record full acceptance on the final revision using a clean Arch VM or a spare physical PC with independent backups. A successful login alone does not complete the native acceptance matrix.

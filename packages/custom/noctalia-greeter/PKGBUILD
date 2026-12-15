@@ -3,8 +3,8 @@
 # Local customization: square corners and scheme-specific wallpapers.
 
 pkgname=noctalia-greeter
-pkgver=1.7.2
-pkgrel=2.2
+pkgver=1.7.3
+pkgrel=1.2
 pkgdesc='Minimal greetd greeter matching the look and feel of Noctalia Shell'
 arch=('x86_64')
 url='https://github.com/noctalia-dev/noctalia-greeter'
@@ -29,7 +29,7 @@ source=(
   'noctalia-greeter-session-theme.patch'
 )
 sha256sums=(
-  '1d9ca31de9c821a4edc79f1d8581d800cb1fb1120e59c26db16c9ef3035df90d'
+  'b0fdb427b1fadf3d4deddde5e3874916ecfe651ff559e4770c760b453165a3d7'
   '49c8cc6c21d055426638b1cc628876398da9c50e2db9d6d4ebe896d77caaba11'
   '3ade8173cee97551f764db63de700dccba70d0935766d68cbab9a270edcda23b'
   'c0fcd2f4b47daad9f53529aa7099e4e414a7a41033412d37809eb6356d60c985'

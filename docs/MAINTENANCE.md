@@ -145,7 +145,7 @@ Check the upstream release notes for breaking configuration/API changes. Test
 login, lock, suspend, monitor docking, audio, application launch and shortcuts
 on the test PC before rolling out a significant desktop upgrade.
 
-The current custom greeter is based on official `1.7.2-2`, custom `1.7.2-2.2`.
+The current custom greeter is based on official `1.7.3-1`, custom `1.7.3-1.2`.
 These are the reviewed recipe versions, not claims about the current upstream
 version. Check the installed and locally synchronized repository versions:
 

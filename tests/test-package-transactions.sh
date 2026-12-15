@@ -15,8 +15,8 @@ LOG_FILE="$TMP/log"
 # Never call real nft, sudo, pacman or hardware detection in these fixtures.
 command() { return 1; }
 hardware_packages() { printf '%s\n' vulkan-intel intel-media-driver mesa; }
-greeter_repository_version() { printf '%s\n' 1.7.2-2; }
-greeter_version_supported() { [[ $1 == 1.7.2-2 ]]; }
+greeter_repository_version() { printf '%s\n' 1.7.3-1; }
+greeter_version_supported() { [[ $1 == 1.7.3-1 ]]; }
 sudo() {
     printf '%s\n' "$*" >> "$TMP/calls"
     if [[ $* == '-n pacman -Syu '* ]]; then printf '%s\n' "$@" > "$TMP/args"; fi
