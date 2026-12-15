@@ -38,6 +38,11 @@ command with `bash install.sh --install --profile personal` (preview it with
 Starship and portable Git defaults. Git identity and login are configured by
 the user, never stored in the installer.
 
+For a dotfiles-first personal setup, keep the checkout at a stable path and
+use the optional, reversible Hyprland Stow migration after testing the normal
+installation. See [configuration ownership and dotfiles](docs/DOTFILES.md).
+The fresh installer does not require Stow links to remain usable.
+
 The combined install retries required downloads up to three times, then performs
 one full official package write transaction. If the custom greeter recipe is
 incompatible or its build dependencies cannot be downloaded, the official greeter

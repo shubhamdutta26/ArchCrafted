@@ -3,12 +3,15 @@
 import importlib.util
 import io
 from pathlib import Path
+from unittest import mock
 import stat
+import sys
 import tempfile
 import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
 spec = importlib.util.spec_from_file_location('export_dotfiles', ROOT / 'scripts/export-dotfiles.py')
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -48,6 +51,30 @@ class ExportTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 module.export(archive, output)
             self.assertEqual((output / 'SOURCE-COMMIT').read_text(), '1' * 40 + '\n')
+
+    def test_stage_uses_same_static_inputs_and_private_modes(self):
+        stage = module.stage_profile(ROOT)
+        self.addCleanup(module.shutil.rmtree, stage)
+        self.assertEqual(stat.S_IMODE(stage.stat().st_mode), 0o700)
+        self.assertEqual({str(p.relative_to(stage)) for p in stage.rglob('*') if p.is_file()},
+                         set(module.STAGE_FILES.values()))
+        for src, dest in module.STAGE_FILES.items():
+            self.assertEqual((stage / dest).read_bytes(), (ROOT / src).read_bytes())
+            self.assertEqual(stat.S_IMODE((stage / dest).stat().st_mode), 0o600)
+        self.assertEqual(set(module.HYPR_STAGE.values()),
+                         {name.removeprefix('.config/') for name in module.HYPR_FILES})
+        self.assertFalse((stage / 'hypr/noctalia.lua').exists())
+        self.assertFalse((stage / 'hypr/local.lua').exists())
+
+    def test_stage_failure_removes_temporary_tree(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stage = root / 'staged'
+            stage.mkdir()
+            with mock.patch.object(module.tempfile, 'mkdtemp', return_value=str(stage)):
+                with self.assertRaises(ValueError):
+                    module.stage_profile(root)
+            self.assertFalse(stage.exists())
 
     def test_invalid_inputs_do_not_create_output(self):
         name = next(iter(module.FILES))

@@ -12,6 +12,7 @@ import tempfile
 import tomllib
 
 from desktop_preferences import EXTRA, with_defaults, dump_toml
+from desktop_prompt import atomic_file
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'profiles/personal'
@@ -153,19 +154,6 @@ def capture_hyprland(config, profile, temporary):
     return changes
 
 
-def replace(path, content):
-    # Stage in the same directory so replacement is atomic per file.
-    with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.capture-', delete=False) as output:
-        tmp = Path(output.name)
-        try:
-            output.write(content)
-            output.close()
-            os.chmod(tmp, path.stat().st_mode & 0o777)
-            os.replace(tmp, path)
-        finally:
-            tmp.unlink(missing_ok=True)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--write', action='store_true', help='update the tracked profile; default is preview')
@@ -189,7 +177,7 @@ def main():
             for path, content in changes.items():
                 print(f'{"UPDATE" if args.write else "WOULD UPDATE"}: {path.relative_to(ROOT)}')
                 if args.write:
-                    replace(path, content)
+                    atomic_file(path, (content, path.stat().st_mode & 0o777))
             print(f'{len(changes)} profile file(s) {"updated" if args.write else "would change"}.')
             if args.noctalia_only:
                 print('Hyprland skipped by request.')

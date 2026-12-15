@@ -195,7 +195,7 @@ This copies current repository bytes (mode 0600), not the old snapshot. Restore
 copies before rolling back a desktop backup containing Hyprland paths. The
 ordinary desktop rollback command can then restore the original snapshot if
 needed. Do not Stow the font, LazyVim or other migration candidates yet.
-Live graphical equivalence and real Stow tests on Arch remain required.
+Real Stow migration and restoration are covered by the fixture suite; live graphical equivalence still requires a fresh Arch test.
 
 ### Noctalia ownership
 
@@ -223,3 +223,24 @@ A detected intervening change to a destination aborts the remaining writes.
 Recovery attempts all already-attempted paths and reports the private backup
 if it cannot fully restore them. This is not a filesystem transaction or a
 replacement for logging out and keeping other configuration writers stopped.
+
+### Recommended everyday workflow
+
+Use one reviewed checkout and a fresh Arch TTY for the combined personal
+installation (`bash install.sh --install --profile personal`). Keep its normal
+copy-based deployment: it is self-contained and does not depend on a persistent
+checkout, unlike symlinked dotfiles. The signed release bootstrap also uses a
+temporary checkout, so it must never create links to that checkout.
+
+The optional Hyprland Stow migration above is for a persistent personal checkout
+only. Keep that checkout at the same path while linked. Use the separate portable
+editor/shell dotfiles as before; Noctalia and generated palettes remain writable
+local files. Do not run a second configuration installer over linked paths.
+
+The committed exporter and disposable working-tree staging helper now share the
+same Hyprland allowlist and seed definitions. `bash scripts/stage-desktop-profile.sh`
+retains its original interface, including support for inspecting uncommitted
+profile changes; `python3 scripts/export-dotfiles.py DEST` still reads only Git
+HEAD. Neither deploys any live configuration. The capture writer uses the shared
+atomic file helper, but capture remains a per-file repository update rather than
+a rollback transaction.

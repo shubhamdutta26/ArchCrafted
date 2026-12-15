@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export an allowlisted desktop draft from a committed Git archive; never deploy."""
+"""Export committed desktop inputs or stage a working-tree profile; never deploy."""
 import argparse
 import io
 from pathlib import Path
@@ -7,31 +7,31 @@ import re
 import shutil
 import stat
 import subprocess
+import tempfile
 import zipfile
+
+from desktop_prompt import atomic_file, read_file
+from hypr_stow import FILES as HYPR_FILES
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = 'profiles/personal/'
 
 # Only static, reviewed profile inputs. Mutable Noctalia/toolkit settings and
 # system-level greeter assets are seeds, not Stow packages.
-FILES = {
-    'dotfiles/hypr/.config/hypr/' + name: 'stow/hypr/.config/hypr/' + name
-    for name in ('hyprland.lua', *('personal/' + n + '.lua' for n in
-        ('animations', 'appearance', 'environment', 'input', 'keybindings',
-         'layout', 'monitors', 'rules')))
-}
-FILES.update({f'dotfiles/hypr/.config/hypr/arch-desktop/{n}.lua': f'stow/hypr/.config/hypr/arch-desktop/{n}.lua'
-              for n in ('applications', 'integration', 'services')})
-for name in ('fontconfig/conf.d/60-arch-desktop-fonts.conf',
-             'nvim/colors/archcrafted_nord.lua',
-             'nvim/lua/plugins/zz_archcrafted_theme.lua'):
-    package = 'nvim-theme' if name.startswith('nvim/') else 'fontconfig'
-    FILES[PROFILE + name] = f'stow/{package}/.config/{name}'
-for name in ('noctalia/config.toml', 'kitty/kitty.conf', 'gtk-3.0/settings.ini',
-             'gtk-4.0/settings.ini', 'qt5ct/qt5ct.conf', 'qt6ct/qt6ct.conf',
-             'greeter/greeter.toml'):
+HYPR_STAGE = {'dotfiles/hypr/' + name: name.removeprefix('.config/') for name in HYPR_FILES}
+FONT = 'fontconfig/conf.d/60-arch-desktop-fonts.conf'
+PROFILE_SEEDS = ('noctalia/config.toml', 'kitty/kitty.conf', 'gtk-3.0/settings.ini',
+                 'gtk-4.0/settings.ini', 'qt5ct/qt5ct.conf', 'qt6ct/qt6ct.conf')
+BASE_SEEDS = ('noctalia/arch-desktop.toml', 'xdg-terminals.list')
+STAGE_FILES = HYPR_STAGE | {PROFILE + name: name for name in (*PROFILE_SEEDS, FONT)} | {
+    'config/' + name: name for name in BASE_SEEDS}
+FILES = {src: 'stow/hypr/.config/' + dest for src, dest in HYPR_STAGE.items()}
+FILES[PROFILE + FONT] = 'stow/fontconfig/.config/' + FONT
+for name in ('nvim/colors/archcrafted_nord.lua', 'nvim/lua/plugins/zz_archcrafted_theme.lua'):
+    FILES[PROFILE + name] = 'stow/nvim-theme/.config/' + name
+for name in (*PROFILE_SEEDS, 'greeter/greeter.toml'):
     FILES[PROFILE + name] = 'seeds/' + name
-for name in ('noctalia/arch-desktop.toml', 'strata/settings.toml', 'xdg-terminals.list'):
+for name in (*BASE_SEEDS, 'strata/settings.toml'):
     FILES['config/' + name] = 'seeds/' + name
 for name in ('nord/astronaut.png', 'nord/ign_lighthouse.webp',
              'gruvbox/canopy.jpg', 'gruvbox/gruvbox_astro.jpg',
@@ -57,9 +57,12 @@ use the canonical checkout and scripts/stow-hypr.py per docs/DOTFILES.md.
 Other packages remain migration candidates. Do not use --adopt or replace
 existing files to resolve conflicts.
 
-After ownership migration, on a fresh test account with all required apps:
+To inspect the Hyprland package without changing a live desktop, use a
+disposable target directory (from the exported directory):
 
-    stow --simulate --verbose --no-folding --dir stow --target "$HOME" hypr fontconfig nvim-theme
+    preview=$(mktemp -d)
+    stow --simulate --verbose --no-folding --dir "$PWD/stow" --target "$preview" hypr
+    rmdir "$preview"
 
 Noctalia-generated palettes (Hyprland, Kitty, Strata, LazyVim, GTK/Qt),
 GUI state, private Compose, local overrides, credentials and lockfiles are
@@ -100,11 +103,37 @@ def export(archive, output):
     return commit
 
 
+def stage_profile(root):
+    """Stage working-tree inputs for native validation, without reading the live home."""
+    stage = Path(tempfile.mkdtemp(prefix='arch-desktop-profile.'))
+    try:
+        for src, dest in STAGE_FILES.items():
+            entry = read_file(root / src)
+            if entry is None or not entry[0].strip():
+                raise ValueError(f'Missing or empty profile input: {src}')
+            atomic_file(stage / dest, (entry[0], 0o600))
+    except BaseException:
+        shutil.rmtree(stage)
+        raise
+    return stage
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('output', type=Path, help='new directory with an existing parent')
+    parser.add_argument('output', nargs='?', type=Path, help='new directory with an existing parent')
+    parser.add_argument('--stage-profile', action='store_true', help='stage working-tree files for native validation')
     parser.add_argument('--archive', type=Path, help='use an existing git archive ZIP instead of HEAD')
     args = parser.parse_args()
+    if args.stage_profile:
+        if args.output or args.archive:
+            parser.error('--stage-profile cannot be combined with an export destination or archive')
+        try:
+            print(stage_profile(ROOT))
+        except (OSError, ValueError) as exc:
+            parser.exit(1, f'Staging failed: {exc}\n')
+        return
+    if args.output is None:
+        parser.error('an export destination is required')
     try:
         source = args.archive if args.archive else io.BytesIO(subprocess.check_output(
             ['git', '-C', str(ROOT), 'archive', '--format=zip', 'HEAD']))
