@@ -28,3 +28,6 @@ local local_ok, local_config = pcall(require, "local")
 if not local_ok and not tostring(local_config):find("module 'local' not found", 1, true) then
     error(local_config)
 end
+
+-- Apply the workspace policy after monitor and local configuration.
+require("personal.workspaces")
