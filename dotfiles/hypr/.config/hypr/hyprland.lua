@@ -1,5 +1,6 @@
 -- Personal desktop profile. Installer integration is staged separately.
 require("personal.monitors")
+require("personal.wallpaper_sync")
 require("personal.environment")
 require("personal.appearance")
 require("personal.animations")
