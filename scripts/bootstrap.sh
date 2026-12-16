@@ -6,7 +6,7 @@ umask 077
 repo=$1 tag=$2 keyring=$3
 layout=archcrafted
 if [[ ${4:-} == --legacy-layout ]]; then layout=arch-desktop; fi
-[[ $repo =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$ && $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-dev)?$ ]] || { echo 'Invalid repository or version.' >&2; exit 2; }
+[[ $repo =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$ && $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-dev|-rc\.[1-9][0-9]*)?$ ]] || { echo 'Invalid repository or version.' >&2; exit 2; }
 [[ $keyring == /* && -f $keyring && ! -L $keyring ]] || { echo 'An independently trusted absolute keyring path is required.' >&2; exit 2; }
 (( EUID != 0 )) || { echo 'Run as normal user.' >&2; exit 1; }
 work=$(mktemp -d)

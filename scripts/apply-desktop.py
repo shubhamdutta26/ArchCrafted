@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
 """Preview, apply, or roll back the personal desktop profile (local user only)."""
 import argparse
-import contextlib
 import configparser
-import datetime
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -17,15 +14,16 @@ import tempfile
 import tomllib
 
 from install_personal_wallpapers import plan_wallpapers, install_wallpapers
+from hypr_stow import HYPR, LUA, owned, without_owned
 
-from desktop_prompt import atomic_file, prompt_entry, read_file, safe_path, verify_bash
+from desktop_prompt import (atomic_file, prompt_entry, read_file, safe_path, verify_bash,
+                            locked_state, write_changes)
 from personal_shell import personal_entry
 from desktop_preferences import (ensure_screenshots, screenshot_path, with_defaults,
-                                 ensure_wallpapers, wallpaper_path)
+                                 ensure_wallpapers, wallpaper_path, dump_toml as dump)
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'profiles/personal'
-HYPR = '.config/hypr/'
 NOCT = '.config/noctalia/'
 # Exact previous installer-managed bytes, not arbitrary user configuration.
 LEGACY_INTEGRATION = (b'# Only integration settings; leave appearance and other defaults upstream.\n'
@@ -44,11 +42,10 @@ TOOLKIT_FONTS = ('.config/gtk-3.0/settings.ini', '.config/gtk-4.0/settings.ini',
                  '.config/qt5ct/qt5ct.conf', '.config/qt6ct/qt6ct.conf')
 OVERRIDE = '.local/state/noctalia/settings.toml'
 BACKUPS = '.local/state/arch-desktop/desktop-backups'
-LUA = ('hyprland.lua', *('personal/' + name + '.lua' for name in
-       ('monitors', 'environment', 'appearance', 'animations', 'layout', 'input', 'keybindings', 'rules')),
-       *('arch-desktop/' + name + '.lua' for name in ('integration', 'applications', 'services')))
+NVIM_THEME = ('.config/nvim/colors/archcrafted_nord.lua',
+              '.config/nvim/lua/plugins/zz_archcrafted_theme.lua')
 ALLOWED = {*(HYPR + name for name in LUA), NOCT + 'config.toml',
-           NOCT + 'arch-desktop.toml', OVERRIDE, FONTCONF, KITTY, XDG_TERMINALS, *TOOLKIT_FONTS, '.bashrc'}
+           NOCT + 'arch-desktop.toml', OVERRIDE, FONTCONF, KITTY, XDG_TERMINALS, *TOOLKIT_FONTS, *NVIM_THEME, '.bashrc'}
 
 
 def check_environment():
@@ -82,43 +79,6 @@ def current(home, relative):
 
 def toml_data(entry):
     return tomllib.loads(entry[0].decode()) if entry else {}
-
-
-def quoted(value):
-    return json.dumps(value, ensure_ascii=False).replace('\x7f', '\\u007f')
-
-
-def value_string(value):
-    if isinstance(value, str):
-        return quoted(value)
-    if isinstance(value, bool):
-        return str(value).lower()
-    if isinstance(value, (int, float)):
-        return repr(value)
-    if isinstance(value, (datetime.date, datetime.time, datetime.datetime)):
-        return value.isoformat()
-    if isinstance(value, list):
-        return '[' + ', '.join(value_string(x) for x in value) + ']'
-    if isinstance(value, dict):
-        return '{ ' + ', '.join(quoted(k) + ' = ' + value_string(v) for k, v in value.items()) + ' }'
-    raise ValueError('Unsupported TOML value; no files changed.')
-
-
-def dump(data):
-    lines = ['# Merged by arch-desktop; unrelated local settings retained.']
-    def emit(node, keys):
-        fields = [(k, v) for k, v in node.items() if not isinstance(v, dict)]
-        if keys:
-            lines.extend(('', '[' + '.'.join(quoted(k) for k in keys) + ']'))
-        lines.extend(quoted(k) + ' = ' + value_string(v) for k, v in fields)
-        for key, child in node.items():
-            if isinstance(child, dict):
-                emit(child, (*keys, key))
-    emit(data, ())
-    text = '\n'.join(lines) + '\n'
-    if tomllib.loads(text) != data:
-        raise ValueError('TOML round-trip failed; no files changed.')
-    return text.encode()
 
 
 def overlay(old, new):
@@ -191,9 +151,27 @@ def merge_toolkit_settings(existing, defaults, palette_path=None):
     return (out.getvalue().encode('utf-8'), existing[1] if existing else 0o600)
 
 
-def build(home):
+def build(home, *, greeter_sync=True, require_lazyvim=False):
+    owned(home, ROOT)  # Reject partial or foreign links before any assets are written.
     changes = {name: (source(PROFILE / name.removeprefix('.config/')), 0o600)
                for name in (FONTCONF, KITTY)}
+    # The combined installer bootstraps LazyVim before deploying this profile.
+    # Don't create an editor config when LazyVim isn't installed, or replace
+    # an unrelated user's file. Noctalia retains ownership of its outputs.
+    # A full personal installation has already run lazyvim_install. Its
+    # bootstrap evidence, not the optional starter metadata, is authoritative.
+    if require_lazyvim:
+        for name in ('.config/nvim/init.lua', '.config/nvim/lazy-lock.json'):
+            entry = current(home, name)
+            if not entry or not entry[0].strip():
+                raise ValueError(f'LazyVim bootstrap incomplete: {name}')
+    if require_lazyvim or current(home, '.config/nvim/lazyvim.json') is not None:
+        for name in NVIM_THEME:
+            entry = (source(PROFILE / name.removeprefix('.config/')), 0o600)
+            existing = current(home, name)
+            if existing is not None and existing[0] != entry[0]:
+                raise ValueError(f'Existing personal theme file differs: {name}; review manually.')
+            changes[name] = entry
     # Noctalia adds the include on first generation. Retain it on profile
     # reapplication when a palette is already present, without managing the
     # generated file or referencing a missing palette on first login.
@@ -209,7 +187,7 @@ def build(home):
             source(PROFILE / name.removeprefix('.config/')), palette_path)
     # Only known files are managed; generated theme and local.lua remain untouched.
     for name in LUA:
-        src = ROOT / 'config/hypr' / Path(name).name if name.startswith('arch-desktop/') else PROFILE / 'hyprland' / name
+        src = ROOT / 'dotfiles/hypr/.config/hypr' / name
         changes[HYPR + name] = (source(src), 0o600)
     config_dir = safe_path(home, '.config/noctalia')
     if config_dir.exists():
@@ -233,6 +211,8 @@ def build(home):
     theme_defaults = defaults.pop('theme', {})
     managed = overlay({'theme': theme_defaults}, with_defaults(tomllib.loads(personal.decode())))
     managed = overlay(managed, defaults)
+    if not greeter_sync:
+        managed.setdefault('shell', {}).setdefault('greeter_sync', {})['auto_sync'] = False
     # Preserve unrelated machine-local settings, but explicitly apply profile
     # and integration values. GUI overrides for these keys must not win.
     # A declared initial wallpaper is a fallback, not a reset of a user's choice.
@@ -289,16 +269,8 @@ def backup_root(home):
     return root
 
 
-@contextlib.contextmanager
 def lock(home):
-    root = backup_root(home)
-    path = safe_path(home, BACKUPS + '/lock')
-    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield root
-    finally:
-        os.close(fd)
+    return locked_state(home, backup_root(home))
 
 
 def snapshot(root, entries):
@@ -349,23 +321,8 @@ def transact(home, root, changes):
     original = {name: before[name] for name in changes}
     backup = snapshot(root, original)
     print(f'Backup: {backup}\nRollback ID: {backup.name}', flush=True)
-    attempted = []
-    try:
-        for name, entry in changes.items():
-            attempted.append(name)
-            atomic_file(safe_path(home, name), entry)
-    except BaseException:
-        errors = []
-        for name in reversed(attempted):
-            try:
-                atomic_file(safe_path(home, name), original[name])
-            except (OSError, ValueError):
-                errors.append(name)
-        if errors:
-            print(f'Automatic recovery incomplete; use backup {backup.name}: {errors}', file=sys.stderr)
-        else:
-            print('Automatic file rollback completed.', file=sys.stderr)
-        raise
+    write_changes(home, {name: (original[name], entry) for name, entry in changes.items()},
+                  backup, writer=atomic_file)
     print(f'{len(changes)} files updated. Log in again to load the desktop.')
 
 
@@ -379,7 +336,15 @@ def main():
     actions.add_argument('--apply', action='store_true', help='apply the validated profile after logout')
     actions.add_argument('--rollback', metavar='BACKUP_ID', help='restore previous file contents after logout')
     actions.add_argument('--list-backups', action='store_true')
+    parser.add_argument('--no-greeter-sync', action='store_true',
+                        help='disable automatic greeter sync when using the official fallback')
+    parser.add_argument('--require-lazyvim', action='store_true',
+                        help='require the bootstrapped editor and deploy both fallback files')
     args = parser.parse_args()
+    if args.no_greeter_sync and (args.rollback or args.list_backups):
+        parser.error('--no-greeter-sync is for profile preview or apply only')
+    if args.require_lazyvim and (args.rollback or args.list_backups):
+        parser.error('--require-lazyvim is for profile preview or apply only')
     os.umask(0o077)
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGINT, interrupted)
@@ -397,19 +362,29 @@ def main():
             with lock(home) as root:
                 if args.rollback:
                     changes = load_snapshot(root, args.rollback)
+                    if any(name.startswith(HYPR) for name in changes) and owned(home, ROOT):
+                        raise ValueError('Restore ordinary copies using stow-hypr.py --restore-copies before rolling back Hyprland.')
                 else:
                     if not shutil.which('starship'):
                         raise ValueError('Starship missing. Install with sudo pacman -Syu --needed starship first.')
-                    changes = build(home)
+                    changes = build(home, greeter_sync=not args.no_greeter_sync,
+                                    require_lazyvim=args.require_lazyvim)
                     validate(home, changes)
+                    changes = without_owned(home, ROOT, changes)
                     assets = plan_wallpapers(home, ROOT / "wallpapers")
                     ensure_screenshots(home)
                     ensure_wallpapers(home)
                     install_wallpapers(home, assets)
                 transact(home, root, changes)
+                if args.require_lazyvim:
+                    for name in NVIM_THEME:
+                        if current(home, name) != changes[name]:
+                            raise ValueError(f'LazyVim fallback verification failed: {name}')
         else:
-            changes = build(home)
+            changes = build(home, greeter_sync=not args.no_greeter_sync,
+                                    require_lazyvim=args.require_lazyvim)
             validate(home, changes)
+            changes = without_owned(home, ROOT, changes)
             if not screenshot_path(home).exists():
                 print("WOULD CREATE DIRECTORY: Pictures/Screenshots")
             if not wallpaper_path(home).exists():

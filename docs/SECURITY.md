@@ -9,7 +9,7 @@ existing desktop, remote SSH session, router, container host or VPN gateway.
 - Require trusted repository package signatures using effective `pacman-conf`
   settings, including repository overrides; allow only core, extra, multilib.
   Arch's optional database signatures are retained. Local AUR package signature
-  policy is not altered: the reviewed recipe and source hashes are separate checks.
+  policy is not altered: AUR recipes are trusted as current community code and source verification is recipe-defined.
 - Install nftables; accept loopback, established/related traffic, ICMP/ICMPv6,
   DHCP client replies and outbound traffic. Drop unsolicited inbound and forwarded
   traffic. IPv6 stays enabled. No inbound SSH, SMB server or casting allowances. The personal profile
@@ -94,8 +94,9 @@ sysctl config does not immediately restore previous live values; reboot.
 ## Deferred
 
 LUKS2, Secure Boot, firmware trust and base installation are outside this
-installer. Signed development bootstrap and isolated Brave builds are implemented; exact
+installer. Signed development bootstrap and isolated custom greeter builds are implemented;
+Yay uses normal-user builds (not isolated accounts), with access to home and
+the existing sudo session. Unattended AUR installs accept moving recipes. Exact
 package snapshots, reviewed LazyVim plugin locks, independent upstream binary
-authentication and a complete security update strategy remain release requirements. Current pinned
-Brave version is not an ongoing security update mechanism. No claim of a fully
+authentication and a complete security update strategy remain release requirements. Current Brave updates use Yay; prompt maintenance is still required. No claim of a fully
 hardened or audited system is made by this baseline.

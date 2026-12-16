@@ -124,17 +124,17 @@ for key in kernel.dmesg_restrict fs.protected_hardlinks fs.protected_symlinks; d
 done
 expected=2
 check 'effective kernel.kptr_restrict = 2' value_is sysctl -n kernel.kptr_restrict
-build_account_absent() { ! getent passwd | grep -E '^adbrave-' >/dev/null; }
-check 'no temporary Brave build account remains' build_account_absent
+check 'Yay helper responds' yay --version
 greeter_build_account_absent() { ! getent passwd | grep -E '^adgreeter-' >/dev/null; }
 check 'no temporary greeter build account remains' greeter_build_account_absent
 if [[ $(installed_profile) == personal ]]; then
+    check 'Offline Nord fallback installed' test -s "$HOME/.config/nvim/colors/archcrafted_nord.lua"
+    check 'LazyVim fallback selector installed' test -s "$HOME/.config/nvim/lua/plugins/zz_archcrafted_theme.lua"
     check 'Noctalia LazyVim colorscheme generated' test -s "$HOME/.config/nvim/colors/noctalia.lua"
     check 'Noctalia LazyVim plugin spec generated' test -s "$HOME/.config/nvim/lua/plugins/noctalia.lua"
     check 'personal official applications installed' manifest_installed "$ROOT/profiles/personal/packages/official.txt"
-    check 'personal reviewed AUR applications installed' manifest_installed "$ROOT/profiles/personal/packages/aur.txt"
-    personal_build_account_absent() { ! getent passwd | grep -E '^adaur-' >/dev/null; }
-    check 'no temporary personal AUR build account remains' personal_build_account_absent
+    check 'personal Yay-managed AUR applications installed' manifest_installed "$ROOT/profiles/personal/packages/aur.txt"
+    check 'Air CLI responds' /usr/bin/r-air --version
     check 'Quarto CLI responds' quarto --version
     check 'Positron CLI responds' positron --version
     check 'LocalSend executable installed' test -x /usr/bin/localsend
@@ -146,8 +146,24 @@ if [[ $(installed_profile) == personal ]]; then
     # shellcheck source=modules/greeter.sh
     source "$ROOT/modules/greeter.sh"
     expected="noctalia-greeter $GREETER_CUSTOM_VERSION"
-    check 'reviewed custom greeter version installed' value_is pacman -Q noctalia-greeter
-    check 'greeter session handoff helper installed' test -x /usr/bin/arch-desktop-greeter-apply-theme
+    if value_is pacman -Q noctalia-greeter; then
+        check 'reviewed custom greeter version installed' value_is pacman -Q noctalia-greeter
+        check 'greeter session handoff helper installed' test -x /usr/bin/arch-desktop-greeter-apply-theme
+    else
+        repo=$(greeter_repository_version) || repo=''
+        mode=''
+        if record_ok; then
+            run=$(cat "$HOME/.local/state/arch-desktop/install.lock/run")
+            mode=$(cat "$run/greeter-mode" 2>/dev/null) || mode=''
+        fi
+        if [[ -n $repo && $repo != *$'\n'* ]] && { [[ $mode == official-fallback ]] || ! greeter_version_supported "$repo"; }; then
+            expected="noctalia-greeter $repo"
+            check 'official fallback greeter version installed' value_is pacman -Q noctalia-greeter
+            skip 'custom greeter appearance and session handoff (official fallback)'
+        else
+            check 'reviewed custom greeter version installed' value_is pacman -Q noctalia-greeter
+        fi
+    fi
 fi
 printf '\n%d passed; %d failed; %d skipped.\n' "$passed" "$failed" "$skipped"
 printf '%s\n' 'Manual GUI, live firewall, sandbox, update, recovery and hardware tests remain mandatory.'

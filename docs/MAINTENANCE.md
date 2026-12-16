@@ -1,0 +1,338 @@
+# ArchCrafted maintenance
+
+A practical routine for the maintainer of the personal desktop. ArchCrafted
+installs the system; Pacman updates official packages, Yay updates managed AUR packages, and Git + GNU Stow synchronize portable settings.
+Do not rerun the combined installer to maintain a working PC. New users can
+follow [Start here](START-HERE.md); maintainers should use the
+[PC and GitHub package guide](PACKAGE-MAINTENANCE.md) for file locations,
+recipe reviews and a step-by-step custom greeter maintenance workflow.
+
+## 1. Routine system updates (weekly, or sooner for security fixes)
+
+1. Read [Arch news](https://archlinux.org/news/) for manual interventions.
+2. Back up important files independently; use a disposable snapshot or spare
+   PC to test changes to the installer itself. Close important applications.
+3. In your trusted ArchCrafted checkout, inspect and update the Git branch:
+
+   ```bash
+   git status --short
+   git pull --ff-only
+   ```
+
+   Pull only when on the intended branch with a clean working tree; review
+   incoming changes. Git pull does not update the installed system.
+4. Review AUR trust and current Arch news, then run as your regular user:
+
+   ```bash
+   bash install.sh --update
+   ```
+
+   The command requires a completed installation record and an interactive
+   terminal. It upgrades official packages (and newly selected personal
+   targets), attempts the custom greeter on a personal installation, updates the Yay helper
+   and Brave, then the personal AUR applications when applicable. It uses noninteractive Pacman transactions
+   after sudo authorization; do not run it until you have reviewed the update.
+   Strata, LazyVim plugins and R libraries are not upgraded by this command.
+   Newly listed personal official/AUR packages are included; the updater does
+   not reconcile every changed core manifest or deploy all changed dotfiles.
+
+   | Exit/result | Response |
+   | --- | --- |
+   | 0 | Review warnings too; an unsupported custom greeter can fall back to official. |
+   | 2 | Required update completed but optional packages failed. Read the report and correct the cause. |
+   | Other nonzero | Stop and inspect the log. Some changes may already be installed. |
+
+   A required Yay or Brave failure can occur **after official updates**.
+   Review the log and retry after resolving the cause; do not leave an old
+   browser indefinitely. See [installation and recovery](INSTALLATION.md).
+5. Read Pacman warnings and inspect `.pacnew` files if present. Compare and
+   merge manually; never replace all of `/etc` with old backups. Reboot after
+   kernel/firmware or major desktop/library updates. Verify after login:
+
+   ```bash
+   systemctl --failed --no-pager
+   systemctl --user --failed --no-pager
+   hyprctl configerrors
+   bash tests/acceptance.sh
+   ```
+
+If only official packages need updating, `sudo pacman -Syu` is valid, but it
+can replace the custom greeter and does not update AUR packages. Follow up on
+foreign packages and ABI changes. Never use `pacman -Sy package`, skip
+signature checks, or hold back critical packages to preserve appearance.
+Do not run simultaneous package managers. See [Arch system maintenance](https://wiki.archlinux.org/title/System_maintenance).
+
+## 2. AUR applications and Yay
+
+ArchCrafted now uses current AUR recipes via Yay instead of tracking reviewed
+application commit pins. The core manifest is `packages/aur.txt`; personal
+applications are listed in `profiles/personal/packages/aur.txt`.
+
+| Package | Application |
+| --- | --- |
+| `brave-bin` | Brave (required) |
+| `quarto-cli-bin` | Quarto |
+| `rstudio-desktop-bin` | RStudio |
+| `positron-ide-bin` | Positron |
+| `localsend-bin` | LocalSend |
+| `r-air-bin` | Air formatter |
+
+Run the normal `bash install.sh --update` after reading Arch news and taking a
+backup. It updates official packages first, then the managed AUR targets.
+For optional apps that failed, `bash install.sh --install-personal-packages`
+retries them (and performs a full official upgrade). No stale pin is required.
+Use the normal interactive `yay -S <package>` to review a recipe and manually
+install a package on an already updated machine. `yay -G <package>` retrieves
+recipe files for inspection. Never run Yay or makepkg with sudo; they invoke
+Pacman for privileged operations. Avoid running simultaneous package managers.
+During installer-driven Yay bootstrap, makepkg uses a temporary configuration
+with `PACMAN_AUTH=(sudo -n)` to reuse the existing installer authorization.
+If authorization is unavailable, bootstrap fails rather than prompting again.
+No persistent sudo or makepkg configuration is changed.
+
+Yay does not make AUR recipes trustworthy. The unattended ArchCrafted path
+accepts current community build instructions (including `yay-bin` itself),
+and no longer isolates builds from the user's home or sudo session. Source
+verification remains enabled but is only as strong as the recipe's declared
+checks. Do not disable checks or blindly accept unexpected conflicts.
+
+## 3. Hyprland, Noctalia and the custom greeter
+
+Hyprland and Noctalia are ordinary official packages. Use the normal update
+routine; do not reinstall or replace your desktop configuration on every update.
+Check the upstream release notes for breaking configuration/API changes. Test
+login, lock, suspend, monitor docking, audio, application launch and shortcuts
+on the test PC before rolling out a significant desktop upgrade.
+
+The current custom greeter is based on official `1.7.3-1`, custom `1.7.3-1.2`.
+These are the reviewed recipe versions, not claims about the current upstream
+version. Check the installed and locally synchronized repository versions:
+
+```bash
+pacman -Q noctalia-greeter
+LC_ALL=C pacman -Si noctalia-greeter | grep '^Version'
+```
+
+If the official version is outside the reviewed recipe, `--update` keeps the
+new official package and warns that custom appearance can be missing. A fresh
+personal installation also retains the official package, skips custom greeter
+provisioning, disables automatic greeter sync and records the fallback. Do not freeze or
+blindly downgrade the greeter. Do not restart greetd from an active session.
+
+### When to retire the custom greeter
+
+Prefer the official package once it meets the full personal-profile acceptance
+criteria. [Upstream appearance sync](https://docs.noctalia.dev/greeter/sync/)
+primarily documents Shell-to-greeter synchronization; that alone does not prove
+that the local customizations are redundant. Verify on the exact official
+package version, on a test machine, before removing any patch:
+
+- Square corners at first login and after choosing each built-in palette, not
+  only the Synced palette (`noctalia-greeter-square-corners.patch`).
+- Greeter wallpaper changes immediately when a mapped palette is selected;
+  Synced and unmapped palettes keep the normal wallpaper
+  (`noctalia-greeter-theme-wallpapers.patch`).
+- A built-in greeter palette and its mapped wallpaper are carried into the
+  authenticated desktop session once, without overriding subsequent desktop
+  choices or a shell restart (`noctalia-greeter-session-theme.patch`).
+- Shell-to-greeter sync continues to use the upstream constrained authorization;
+  retain the existing first-login font, cursor, wallpaper and configuration
+  protections. No broad passwordless sudo rule is needed.
+
+Keep the existing version guard and fallback until these checks pass. The
+fallback is deliberately not equivalent to the full custom appearance.
+
+### Rebase custom greeter when upstream changes
+
+- Obtain the new official recipe from [Arch packaging](https://gitlab.archlinux.org/archlinux/packaging/packages/noctalia-greeter) and review the corresponding signed upstream release.
+- Update `packages/custom/noctalia-greeter/PKGBUILD` against that recipe. Rebase the three patches (square corners, theme wallpapers, session theme handoff) against the new upstream source. Preserve trusted signature verification and verify source and patch hashes. Review new build/runtime dependencies and license changes.
+- Choose a custom release greater than the official package for the same version using `vercmp`; update `GREETER_BASE_VERSION` and `GREETER_CUSTOM_VERSION` in `modules/greeter.sh`, artifact/version expectations, affected test fixtures and documentation together. Do not merely change the guard to accept an untested version.
+- On the test PC run `bash tests/run.sh`, `python3 tests/test-personal-greeter.py` and `python3 tests/test-greeter-theme-handoff.py`. Test the actual isolated package build with `--update`, reboot, and verify login, palette/wallpaper selection and session handoff. Also test fallback to the current official greeter. Keep a snapshot and a working TTY.
+
+Use the [step-by-step recipe guide](PACKAGE-MAINTENANCE.md#3-custom-noctalia-greeter)
+for future versions. See the detailed [greeter update and recovery instructions](INSTALLATION.md#personal-greeter-package-maintenance). No new update service is required.
+
+## 4. Strata and LazyVim
+
+- **Strata:** use Settings > Updates for signed stable in-app updates. Review the release; verify file browsing, default applications and file chooser integration. Record the version. The installer uses signed stable metadata, not a permanently fixed release.
+- **LazyVim:** back up the local `~/.config/nvim/lazy-lock.json` (if present) and plugin settings. Review [LazyVim](https://www.lazyvim.org/) changes and update plugins from `:Lazy`; use `:Lazy update` when ready. If needed, restore the saved lockfile and use `:Lazy restore`. Check `:checkhealth` and your Markdown, Typst and RevealJS templates. The pinned starter is separate from installed plugins; do not reinstall the starter on an existing editor. Review `sources/lazyvim-starter.commit` for new installs separately. The optional reviewed `sources/lazyvim-lock.json` is not currently present. Full plugin/tool reproducibility remains unverified.
+
+## 5. Manage your dotfiles (all Linux PCs)
+
+ArchCrafted owns the desktop, Kitty, Compose, base LazyVim and essential Bash
+integration. The separate dotfiles repository owns the personal editor files,
+portable shell functions and selected IDE preferences. R libraries and Zettui
+are independent. Do not Stow all packages indiscriminately.
+
+For an initial setup on ArchCrafted, clone your own reviewed dotfiles checkout
+into `~/dotfiles`, after the desktop install. From that repository:
+
+```bash
+bash bin/.local/bin/setup-dotfiles.sh --plan rstudio positron
+# Resolve any conflicts by backing up the existing affected files first.
+bash bin/.local/bin/setup-dotfiles.sh --apply rstudio positron
+```
+
+On Omarchy or Pop!_OS, install Git, GNU Stow, Neovim/LazyVim and the applications
+separately as needed. Keep the OS-owned desktop files. Use the same setup
+command with `positron` only, or without optional IDE arguments. Include
+`rstudio` only when `/usr/bin/r-air` is available (or adapt its external
+formatter setting locally without inadvertently committing the machine-specific
+change). The shared RStudio setting currently targets Arch; a portable formatter
+wrapper is not implemented. On these other systems source the following in
+an existing interactive Bash configuration, after distribution defaults:
+
+```bash
+[[ ! -r "$HOME/.config/bash/personal.sh" ]] || source "$HOME/.config/bash/personal.sh"
+[[ ! -r "$HOME/.config/bash/local.sh" ]] || source "$HOME/.config/bash/local.sh"
+```
+
+Daily synchronization from `~/dotfiles`: `git pull --ff-only` before editing;
+review `git status` and `git diff`, stage the intended files (`git add -p`
+for existing tracked changes), commit and push. On another PC with no conflicting
+local changes, pull the same branch. Existing symlinks follow updated file
+contents; restart applications. Preview and re-run setup for new files; for
+renamed/removed files review stale links and restow only affected packages.
+Never use `stow --adopt` as an automatic conflict fix. A program that replaces
+rather than edits a symlink may require manual link repair.
+
+Keep identity, credentials, `~/.config/bash/local.sh`, private Compose entries,
+SSH keys and research data outside the public repository. Before pulling the
+cleanup on other PCs, migrate legacy private aliases/Compose/Git identity,
+back up SSH archives separately and install Proton Drive independently if needed.
+Removing a tracked file does not purge it from Git history; review that history
+separately before publishing. See [configuration ownership](DOTFILES.md).
+
+## 6. Change the desktop or the package selection
+
+| Task | Location or command |
+| --- | --- |
+| Add/remove personal official app | `profiles/personal/packages/official.txt` |
+| Review existing AUR app | `profiles/personal/packages/aur.txt` and the supported AUR list |
+| Keybindings | `dotfiles/hypr/.config/hypr/personal/keybindings.lua` |
+| Desktop preferences | `profiles/personal/` |
+| Public scientific Compose symbols | `profiles/personal/XCompose` |
+| Private Compose symbols | `~/.XCompose.local`, then `xcompose-refresh` |
+| Text associations | Inspect with `xdg-mime query default text/plain`; select an installed editor using desktop preferences or `xdg-mime default` |
+
+For new official apps, verify the name in Arch's official package database;
+edit the manifest, preview the personal plan and use the normal update command.
+Removing a manifest entry does not uninstall it from an existing PC. If you
+no longer need a package, inspect its installed dependencies and reverse
+requirements (`pacman -Qi NAME`), review `sudo pacman -Rns NAME` carefully and
+cancel if it would remove anything still needed. Check `pacman -Qdt` for
+orphans; do not automatically remove every listed package. Keep R library
+installation independent of ArchCrafted; `setup-r.R` is not provided by this repository.
+
+Capture supported changes from the running desktop, not entire home directories:
+
+```bash
+bash scripts/capture-desktop.sh
+bash scripts/capture-desktop.sh --write
+git diff -- profiles/personal/
+bash tests/test-desktop-profile.sh
+```
+
+Inspect every captured file for private data. Commit only intended changes.
+Preview the tracked profile before applying to an existing PC. Log out to a
+local TTY for the actual apply:
+
+```bash
+bash scripts/apply-desktop.sh
+bash scripts/apply-desktop.sh --apply
+```
+
+For shortcuts alone, review the diff between the tracked and live keybindings,
+back up the live file, copy the intended file and run `hyprctl reload` in the
+graphical session. Do not overwrite unrelated machine-specific settings.
+Keep the text defaults and 160 expanded keybindings covered by their tests.
+
+## 7. Troubleshooting and recovery
+
+Use a local TTY if the graphical desktop fails. Inspect first:
+
+```bash
+systemctl --failed --no-pager
+journalctl -b -p warning --no-pager
+systemctl status greetd --no-pager
+```
+
+From the graphical session also inspect `hyprctl configerrors` and
+`systemctl --user --failed`. Logs may contain identifying data; redact before
+sharing. Private installer records/logs are under
+`${XDG_STATE_HOME:-$HOME/.local/state}/arch-desktop/` (legacy path intentionally
+retained). The install completion marker is not a backup. Do not delete it to
+force another combined install. If a required fresh installation stage fails,
+restore the pre-install snapshot. If a system upgrade fails, complete a
+consistent full upgrade after diagnosing the cause; do not randomly downgrade
+individual libraries. Use a verified Arch recovery ISO if needed.
+
+For a broken profile change, from a local TTY after logout:
+
+```bash
+bash scripts/apply-desktop.sh --list-backups
+bash scripts/apply-desktop.sh --rollback BACKUP_ID
+```
+
+For Compose-only rollback use `python3 scripts/personal-dotfiles.py --list-backups`
+and `--rollback BACKUP_ID` (old mixed editor backups require manual recovery).
+Restore Stow configuration using the dotfiles repository and its independent
+backups; do not overwrite symlinks with desktop backups. Recovery records can
+contain private data and are not necessarily encrypted. Maintain independent
+verified backups.
+
+## 8. Test and publish a new revision
+
+From a clean reviewed checkout, run the same core suite used in CI:
+
+```bash
+bash tests/run.sh
+bash tests/test-desktop-profile.sh
+bash tests/test-desktop-capture.sh
+python3 tests/test-desktop-apply.py
+python3 tests/test-git-setup.py
+python3 tests/test-personal-fonts.py
+python3 tests/test-release-layout.py
+git diff --check
+```
+
+On the test PC run the native acceptance matrix, including clean vanilla and
+personal installations, updates, rollback, actual desktop launching, firewall
+and browser sandbox checks. Separately check portable dotfiles setup. Record
+exact commits and actual results; do not count mocked checks as native passes.
+See [acceptance](ACCEPTANCE.md) and [release gates](RELEASE.md).
+
+Before publishing, review the version, changelog, licensing, private Git
+history and independently trusted release keys. The signing script currently
+permits development and numbered release-candidate tags only. Complete the
+[licensing review](LICENSING.md) before distributing any archive. For a new,
+unpublished prerelease version,
+set VERSION and commit it, then create the matching annotated tag and sign
+with your independently verified 40-hex fingerprint:
+
+```bash
+tag="v$(cat VERSION)"
+git tag -a "$tag" -m 'Development test release'
+bash scripts/sign-release.sh "$tag" YOUR_40_HEX_SIGNING_FINGERPRINT
+```
+
+Replace the fingerprint placeholder with the actual trusted fingerprint.
+Check the archive stays below the bootstrap's 16 MiB download ceiling, verify
+its detached signature against the independently trusted public keyring and
+exercise bootstrap on a fresh test system. Publish the matching archive and
+signature only after verification. Never replace already published assets at
+the same tag. Do not disable the stable-signing guard until the acceptance
+criteria are explicitly resolved. See [signed releases](INSTALLATION.md#signed-development-release-mechanism).
+
+## Maintenance schedule at a glance
+
+| When | Task |
+| --- | --- |
+| Weekly / security alerts | Read Arch news, review AUR changes, update, reboot if needed |
+| When an AUR app fails | Review the current recipe and dependencies; resolve and retry |
+| When greeter changes upstream | Rebase and validate custom recipe; accept official fallback meanwhile |
+| When editing portable settings | Pull, edit, review, commit, push; other PCs pull |
+| Before publishing | Full regression and native acceptance, licensing/trust review |
+
+No unattended rolling updates, separate R installer, additional maintenance
+framework or background monitoring service is necessary.

@@ -2,9 +2,30 @@
 
 Minimal, modular, security-focused Arch Linux + Hyprland + Noctalia, with
 a reproducible personal desktop profile.
-Status: **v0.7.0-dev** (release preparation). A fresh personal installation
+Status: **v0.8.0-rc.1** (release candidate; final clean-install validation pending). A fresh personal installation
 on physical hardware has been reported working. See [release readiness](docs/RELEASE.md)
 for verified results and outstanding stable-release gates.
+
+## Start here
+
+New to Arch or Git? Follow the [beginner guide](docs/START-HERE.md) first.
+It separates installing a fresh test PC from maintaining a working PC.
+
+| I want to… | Read this |
+| --- | --- |
+| Install or learn the desktop | [Start here](docs/START-HERE.md) |
+| Update my PC or troubleshoot | [Maintenance](docs/MAINTENANCE.md) |
+| Maintain packages and the custom Noctalia Greeter on GitHub | [Package maintenance](docs/PACKAGE-MAINTENANCE.md) |
+| Change shortcuts | [Keybindings](docs/KEYBINDINGS.md) |
+| Save and synchronize settings | [Dotfiles](docs/DOTFILES.md) |
+| Recover from a problem | [Installation and recovery](docs/INSTALLATION.md) |
+| Review security trade-offs | [Security](docs/SECURITY.md) |
+| Test and publish a revision | [Release readiness](docs/RELEASE.md) |
+
+**Git pull updates the source checkout, not your installed packages.** On a
+completed ArchCrafted installation, use `bash install.sh --update` from a
+reviewed checkout after reading Arch news and backing up. Do not rerun the full
+installer for maintenance.
 
 ## Target
 
@@ -25,7 +46,9 @@ a working NetworkManager connection and an ordinary sudo-capable user.
 Use a local TTY, not SSH or an existing graphical session. Take a VM snapshot
 or a verified independent backup before installation. In archinstall choose
 Minimal, standard `linux`, NetworkManager and a sudo-capable user; add `git sudo curl`.
-Clone the reviewed branch/tag of this repository before proceeding. From the repository:
+Clone the reviewed branch/tag of this repository before proceeding (see the
+[beginner guide](docs/START-HERE.md#2-first-installation-fresh-test-pc-only)).
+From the repository:
 
 ```bash
 bash install.sh --check
@@ -38,7 +61,16 @@ command with `bash install.sh --install --profile personal` (preview it with
 Starship and portable Git defaults. Git identity and login are configured by
 the user, never stored in the installer.
 
-The combined install performs one full official upgrade for required packages.
+For a dotfiles-first personal setup, keep the checkout at a stable path and
+use the optional, reversible Hyprland Stow migration after testing the normal
+installation. See [configuration ownership and dotfiles](docs/DOTFILES.md).
+The fresh installer does not require Stow links to remain usable.
+
+The combined install retries required downloads up to three times, then performs
+one full official package write transaction. If the custom greeter recipe is
+incompatible or its build dependencies cannot be downloaded, the official greeter
+is retained and personal greeter auto-sync is disabled; the desktop installation
+continues. No package downgrade or signature-policy change is used.
 Optional personal downloads are retried and unavailable builds are reported;
 required failures and failed package writes abort. Exit status `2` indicates
 a completed required workflow with optional personal package failures. See the installation record and
@@ -53,6 +85,8 @@ sudo reboot
 
 After graphical login, run `bash tests/acceptance.sh` to check the installed system.
 See [installation, updates and recovery](docs/INSTALLATION.md) for details.
+For everyday updates, AUR package maintenance, dotfiles and release preparation, see
+[the maintenance guide](docs/MAINTENANCE.md).
 
 ## Repository rename
 
@@ -68,9 +102,9 @@ for updating Git remotes, retained internal identifiers and signed release layou
 | `bash install.sh --plan` | Validate manifests and show planned components. |
 | `bash install.sh --install` | Install the complete desktop and applications with vanilla appearance. |
 | `bash install.sh --install --profile personal` | Install the desktop, attempt personal packages, and restore the personal profile before first login (status 2 if optional packages fail). |
-| `bash install.sh --install-personal-packages` | Install personal official and reviewed AUR applications on an existing Arch system (full upgrade). |
+| `bash install.sh --install-personal-packages` | Install personal official and Yay-managed AUR applications on an existing Arch system (full upgrade). |
 | `bash install.sh --plan --profile personal` | Preview the personalized installation without changes. |
-| `bash install.sh --update` | Upgrade official packages and reviewed AUR recipes on a completed installation (including personal packages for personal profiles). |
+| `bash install.sh --update` | Upgrade official packages and Yay-managed AUR applications on a completed installation (including personal packages for personal profiles). |
 | `bash install.sh --help` | Show all options. |
 | `bash install.sh --version` | Print the installer version. |
 
@@ -93,10 +127,11 @@ commands or blindly retry a partial installation. Restore the clean snapshot
 or backup if installation fails. Mutating commands check effective official
 repository signature policy. If Git/curl/sudo are missing, provision them during
 base installation or use a full upgrade (`pacman -Syu --needed`).
-Strata and LazyVim updates are separate; reviewed pins must be kept current.
+Strata and LazyVim updates are separate. Yay is installed automatically for Brave and the personal AUR apps; current community recipes are trusted without interactive review during the installer. Use normal interactive Yay for manual recipe review.
 
-The personal profile includes scientific Compose shortcuts and LazyVim writing templates.
-See [DOTFILES.md](docs/DOTFILES.md) for existing-system preview, private backup, capture and rollback.
+The personal profile includes scientific Compose shortcuts and the base LazyVim setup.
+Portable editor settings and Quarto shell flags belong to a separate dotfiles repository.
+See [DOTFILES.md](docs/DOTFILES.md) for ownership, Compose preview, private backup and rollback.
 Signed development bootstrap scripts are provided, but release trust setup
 and verification are still pending.
 
@@ -134,8 +169,9 @@ git diff -- profiles/personal/
 ```
 
 Review the diff, commit and push manually. The personal install restores the
-tracked supported preferences; it does not clone user data, credentials,
-wallpapers, custom palettes or hardware-specific settings. On an existing
+tracked supported preferences and bundled wallpaper seeds; it does not copy
+your private data, credentials, personal wallpapers, untracked palettes or
+hardware-specific settings. On an existing
 installation use the standalone apply helper from a local TTY, not the installer.
 
 ## Git configuration
@@ -160,7 +196,8 @@ shared defaults. See [Git configuration and recovery](docs/GIT.md).
 
 `bash tests/run.sh` performs Bash syntax checks, manifest validation tests, CLI
 failure-path tests, OS fixture tests and private log tests. ShellCheck runs if
-installed; GitHub Actions requires it. CI is not an Arch installation test.
+installed; GitHub Actions provisions it and Lua 5.4 to exercise the Lua
+fixtures and syntax checks. CI is not an Arch installation test.
 
 Run the profile and Git fixture suites as well:
 
@@ -171,6 +208,7 @@ python3 tests/test-desktop-apply.py
 python3 tests/test-git-setup.py
 python3 tests/test-personal-fonts.py
 python3 tests/test-release-layout.py
+bash tests/test-r-system-dependencies.sh
 ```
 
 For fresh-VM installation, post-reboot checks, failure recovery and release gates,
@@ -179,5 +217,7 @@ only after graphical login on the disposable test system.
 
 See [roadmap](ROADMAP.md), [sources](docs/SOURCES.md), and [changelog](CHANGELOG.md).
 This repository is public. Review every captured diff for private information.
-Public visibility is not a license grant; no project license has been selected
-in this snapshot. See [release readiness](docs/RELEASE.md) before stable publication.
+ArchCrafted’s original contributions are offered under the [MIT License](LICENSE).
+Third-party materials retain their own terms; see [licensing and asset review](docs/LICENSING.md).
+Do not publish a release archive until redistribution rights and notices are verified.
+See [release readiness](docs/RELEASE.md) for the remaining gates.

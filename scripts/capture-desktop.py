@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Capture a reviewed subset of Noctalia and modular Hyprland settings."""
 import argparse
-import json
 import math
 import os
 from pathlib import Path
@@ -12,7 +11,8 @@ import sys
 import tempfile
 import tomllib
 
-from desktop_preferences import EXTRA, with_defaults
+from desktop_preferences import EXTRA, with_defaults, dump_toml
+from desktop_prompt import atomic_file
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'profiles/personal'
@@ -63,41 +63,8 @@ def table(data, dotted):
     return data
 
 
-def scalar(value):
-    if type(value) is str:
-        # JSON and TOML basic strings share these escapes; DEL needs escaping too.
-        return json.dumps(value, ensure_ascii=False).replace('\x7f', '\\u007f')
-    if type(value) is bool:
-        return str(value).lower()
-    if type(value) is int or (type(value) is float and math.isfinite(value)):
-        return repr(value)
-    if type(value) is list and all(type(x) in (str, bool, int, float, dict) for x in value):
-        return '[' + ', '.join(scalar(x) for x in value) + ']'
-    if type(value) is dict and all(type(x) is str for x in value.values()):
-        # Trusted tracked wallpaper presets; not imported from the live export.
-        return '{ ' + ', '.join(scalar(k) + ' = ' + scalar(v) for k, v in value.items()) + ' }'
-    raise ValueError('Unsupported value in portable TOML; review the source settings.')
-
-
 def dump(data):
-    lines = ['# Portable Noctalia preferences; updated by capture-desktop.sh.']
-
-    def emit(node, keys):
-        values = {k: v for k, v in node.items() if not isinstance(v, dict)}
-        if values:
-            if keys:
-                lines.extend(('', '[' + '.'.join(scalar(k) for k in keys) + ']'))
-            for key, value in values.items():
-                lines.append(f'{scalar(key)} = {scalar(value)}')
-        for key, child in node.items():
-            if isinstance(child, dict):
-                emit(child, (*keys, key))
-
-    emit(data, ())
-    result = '\n'.join(lines) + '\n'
-    if tomllib.loads(result) != data:
-        raise ValueError('TOML round-trip check failed.')
-    return result.encode()
+    return dump_toml(data, portable=True)
 
 
 def capture_noctalia(destination, temporary):
@@ -164,7 +131,7 @@ def capture_hyprland(config, profile, temporary):
         raise ValueError('Live Hyprland entry point is not the modular profile. Use --noctalia-only until it is deployed; migrate other changes manually.')
     integration = directory(live, 'arch-desktop')
     for name in ('integration', 'applications', 'services'):
-        if regular(integration / f'{name}.lua').read_bytes() != regular(ROOT / 'config/hypr' / f'{name}.lua').read_bytes():
+        if regular(integration / f'{name}.lua').read_bytes() != regular(directory(profile, 'arch-desktop') / f'{name}.lua').read_bytes():
             raise ValueError('Live installer integration differs; refusing full capture.')
     source = directory(live, 'personal')
     dest = directory(profile, 'personal')
@@ -187,19 +154,6 @@ def capture_hyprland(config, profile, temporary):
     return changes
 
 
-def replace(path, content):
-    # Stage in the same directory so replacement is atomic per file.
-    with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.capture-', delete=False) as output:
-        tmp = Path(output.name)
-        try:
-            output.write(content)
-            output.close()
-            os.chmod(tmp, path.stat().st_mode & 0o777)
-            os.replace(tmp, path)
-        finally:
-            tmp.unlink(missing_ok=True)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--write', action='store_true', help='update the tracked profile; default is preview')
@@ -214,13 +168,16 @@ def main():
             temporary = Path(temp)
             changes = {}
             if not args.noctalia_only:
-                changes.update(capture_hyprland(config_home(), directory(profile, 'hyprland'), temporary))
+                hypr = ROOT
+                for part in ('dotfiles', 'hypr', '.config', 'hypr'):
+                    hypr = directory(hypr, part)
+                changes.update(capture_hyprland(config_home(), hypr, temporary))
             changes[dest] = capture_noctalia(dest, temporary)
             changes = {p: b for p, b in changes.items() if p.read_bytes() != b}
             for path, content in changes.items():
                 print(f'{"UPDATE" if args.write else "WOULD UPDATE"}: {path.relative_to(ROOT)}')
                 if args.write:
-                    replace(path, content)
+                    atomic_file(path, (content, path.stat().st_mode & 0o777))
             print(f'{len(changes)} profile file(s) {"updated" if args.write else "would change"}.')
             if args.noctalia_only:
                 print('Hyprland skipped by request.')

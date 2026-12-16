@@ -7,8 +7,13 @@ for file in gtk-3.0/settings.ini gtk-4.0/settings.ini qt5ct/qt5ct.conf qt6ct/qt6
     cmp "$ROOT/profiles/personal/$file" "$stage/$file"
 done
 for module in integration applications services; do
-    cmp "$ROOT/config/hypr/$module.lua" "$stage/hypr/arch-desktop/$module.lua"
+    cmp "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/$module.lua" "$stage/hypr/arch-desktop/$module.lua"
 done
+hypr=$ROOT/dotfiles/hypr/.config/hypr
+for file in hyprland.lua personal/{animations,appearance,environment,input,keybindings,layout,monitors,rules}.lua; do
+    cmp "$hypr/$file" "$stage/hypr/$file"
+done
+[[ $(find "$stage/hypr" -type f | wc -l) -eq 12 ]]
 cmp "$ROOT/config/noctalia/arch-desktop.toml" "$stage/noctalia/arch-desktop.toml"
 [[ ! -e $stage/hypr/noctalia.lua && ! -e $stage/hypr/local.lua ]]
 python3 - "$stage" <<'PY'
@@ -35,8 +40,10 @@ env = (p / 'hypr/personal/environment.lua').read_text()
 assert 'hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")' in env
 assert 'hl.env("XCURSOR_SIZE", "24")' in env
 assert 'enable_hyprcursor = false' in env and 'sync_gsettings_theme = true' in env
-assert env.count('exec /usr/bin/protonvpn-app') == 1
+assert env.count('if /usr/bin/protonvpn-app;') == 1
 assert '[ -x /usr/bin/protonvpn-app ]' in env
+assert env.index('dbus-update-activation-environment') < env.index('gdbus call') < env.index('if /usr/bin/protonvpn-app;')
+assert env.count('hl.on("hyprland.start"') == 1
 assert 'hl.on("hyprland.start"' in env
 assert all('protonvpn-app' not in (p / f'hypr/arch-desktop/{module}.lua').read_text() for module in ('integration', 'applications', 'services'))
 for toolkit in ('gtk-3.0', 'gtk-4.0'):
@@ -68,6 +75,7 @@ assert 'widget' not in c['lockscreen_widgets']
 assert not c['lockscreen_widgets']['enabled']
 assert 'eDP-1' not in (p / 'noctalia/config.toml').read_text()
 assert 'epic-mouse-v1' not in (p / 'hypr/personal/input.lua').read_text()
+assert 'ecosystem = { no_update_news = true }' in (p / 'hypr/arch-desktop/integration.lua').read_text()
 # Noctalia owns the desktop background; avoid mascot/splash flashes on hotplug.
 layout = (p / 'hypr/personal/layout.lua').read_text()
 assert 'disable_hyprland_logo   = true' in layout
@@ -155,6 +163,10 @@ essential = {
     'SUPER+SHIFT+ALT+B': 'brave --incognito',
     'SUPER+SHIFT+F': 'xdg-open',
     'SUPER+SHIFT+N': 'kitty nvim',
+    'SUPER+SHIFT+R': 'gtk-launch rstudio',
+    'SUPER+SHIFT+P': 'gtk-launch positron',
+    'SUPER+SHIFT+K': 'gtk-launch zettlr',
+    'SUPER+SHIFT+Z': 'gtk-launch zotero',
     'SUPER+W': 'hl.dsp.window.close()',
     'SUPER+Q': 'hl.dsp.window.close()',
     'SUPER+T': 'function()',

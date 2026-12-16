@@ -69,5 +69,22 @@ class CompatTests(unittest.TestCase):
             app.apply(self.home, changes)
         self.assertFalse((self.home / '.config/brave-flags.conf').exists())
 
+    def test_rollback_continues_when_one_restore_fails(self):
+        changes = app.plan(self.home, self.system)
+        original = app.atomic_file
+        target = self.home / '.local/share/applications/zettlr.desktop'
+
+        def fail(path, entry):
+            if path == target:
+                raise OSError('original write failure' if entry else 'restore failure')
+            return original(path, entry)
+
+        with patch.object(app, 'atomic_file', side_effect=fail):
+            with self.assertRaisesRegex(OSError, 'original write failure'):
+                app.apply(self.home, changes)
+        self.assertFalse((self.home / '.config/brave-flags.conf').exists())
+        backups = self.home / '.local/state/arch-desktop/app-compat'
+        self.assertEqual(len(list(backups.glob('backup-*'))), 1)
+
 if __name__ == '__main__':
     unittest.main()

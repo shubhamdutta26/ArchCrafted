@@ -1,5 +1,9 @@
 """Portable defaults added to older personal profiles and screenshot directory setup."""
+import datetime
+import json
+import math
 import os
+import tomllib
 from pathlib import Path
 
 from desktop_prompt import safe_path
@@ -43,6 +47,47 @@ def with_defaults(data):
         raise ValueError('Expected a TOML table: wallpaper')
     wallpaper['directory'] = WALLPAPER_SETTING
     return data
+
+
+def dump_toml(data, *, portable=False):
+    """Serialize Noctalia settings with the existing apply/capture policies."""
+    def quote(value):
+        return json.dumps(value, ensure_ascii=False).replace('\x7f', '\\u007f')
+
+    def value_string(value):
+        if isinstance(value, str):
+            return quote(value)
+        if isinstance(value, bool):
+            return str(value).lower()
+        if isinstance(value, (int, float)):
+            if not portable or isinstance(value, int) or math.isfinite(value):
+                return repr(value)
+        if not portable and isinstance(value, (datetime.date, datetime.time, datetime.datetime)):
+            return value.isoformat()
+        if isinstance(value, list) and (not portable or all(
+                type(x) in (str, bool, int, float, dict) for x in value)):
+            return '[' + ', '.join(value_string(x) for x in value) + ']'
+        if isinstance(value, dict) and (not portable or all(type(x) is str for x in value.values())):
+            return '{ ' + ', '.join(quote(k) + ' = ' + value_string(v) for k, v in value.items()) + ' }'
+        raise ValueError('Unsupported TOML value; review the source settings.')
+
+    lines = ['# Portable Noctalia preferences; updated by capture-desktop.sh.' if portable
+             else '# Merged by arch-desktop; unrelated local settings retained.']
+
+    def emit(node, keys):
+        fields = [(k, v) for k, v in node.items() if not isinstance(v, dict)]
+        if keys and (fields or not portable):
+            lines.extend(('', '[' + '.'.join(quote(k) for k in keys) + ']'))
+        lines.extend(quote(k) + ' = ' + value_string(v) for k, v in fields)
+        for key, child in node.items():
+            if isinstance(child, dict):
+                emit(child, (*keys, key))
+
+    emit(data, ())
+    result = '\n'.join(lines) + '\n'
+    if tomllib.loads(result) != data:
+        raise ValueError('TOML round-trip check failed; no files changed.')
+    return result.encode()
 
 
 def screenshot_path(home):

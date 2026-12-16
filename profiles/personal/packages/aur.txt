@@ -1,5 +1,6 @@
-# Reviewed AUR applications; each requires a current pinned commit in sources/.
+# Optional AUR applications installed through Yay.
 quarto-cli-bin
 rstudio-desktop-bin
 positron-ide-bin
 localsend-bin
+r-air-bin

@@ -9,7 +9,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from personal_shell import BEGIN, BLOCK, END, LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK, CAT_BLOCK, personal_entry
+from personal_shell import BEGIN, BLOCK, END, LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK, CAT_BLOCK, FORMAT_BLOCK, personal_entry
 from desktop_prompt import verify_bash
 
 
@@ -26,7 +26,7 @@ class PersonalShellTests(unittest.TestCase):
                 personal_entry((raw, 0o600))
 
     def test_upgrade_previous_block(self):
-        for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK, CAT_BLOCK):
+        for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK, CAT_BLOCK, FORMAT_BLOCK):
             old = (b'# before\n' + previous + b'# after\n', 0o644)
             new = personal_entry(old)
             self.assertEqual(new, (b'# before\n' + BLOCK + b'# after\n', 0o644))
@@ -75,39 +75,19 @@ class PersonalShellTests(unittest.TestCase):
             self.assertEqual(result.stdout, '')
 
 
-    def test_nvim_format_flags(self):
+    def test_portable_and_local_hooks(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            executable = home / 'nvim'
-            executable.write_text('#!/bin/bash\nprintf "type=%s\\n" "${QUARTO_TYPE-unset}"\nprintf "arg=<%s>\\n" "$@"\n')
-            executable.chmod(0o700)
+            folder = home / '.config/bash'
+            folder.mkdir(parents=True)
+            (folder / 'personal.sh').write_text('nvim() { echo portable; }\n')
+            (folder / 'local.sh').write_text('export TEST_LOCAL=local\n')
             (home / '.bashrc').write_bytes(BLOCK)
-            env = dict(os.environ, HOME=tmp, PATH=tmp + ':/usr/bin:/bin', TERM='xterm')
-            env.pop('QUARTO_TYPE', None)
-            cmd = '\n'.join([
-                'source "$HOME/.bashrc"', 'source "$HOME/.bashrc"',
-                'nvim test-document.qmd', 'nvim test-document.qmd --typst',
-                'nvim "my slides.qmd" --revealjs', 'nvim --revealjs slides.qmd',
-                'nvim -n note.md', 'nvim -- --typst',
-                'QUARTO_TYPE=revealjs nvim manual.qmd',
-                'printf "parent=%s\\n" "${QUARTO_TYPE-unset}"',
-                'if type qvim >/dev/null 2>&1; then echo unexpected-qvim; fi',
-            ])
+            env = dict(os.environ, HOME=tmp, PATH='/usr/bin:/bin', TERM='xterm')
+            cmd = 'source "$HOME/.bashrc"; nvim; echo "$TEST_LOCAL"'
             result = subprocess.run(['bash', '--noprofile', '--norc', '-ic', cmd], env=env, capture_output=True, text=True, check=True)
-            for expected in (
-                'type=unset\narg=<test-document.qmd>', 'type=typst\narg=<test-document.qmd>',
-                'type=revealjs\narg=<my slides.qmd>', 'type=revealjs\narg=<slides.qmd>',
-                'type=unset\narg=<-n>\narg=<note.md>', 'type=unset\narg=<-->\narg=<--typst>',
-                'type=revealjs\narg=<manual.qmd>', 'parent=unset',
-            ):
-                self.assertIn(expected, result.stdout)
-            self.assertNotIn('unexpected-qvim', result.stdout)
-            result = subprocess.run(['bash', '--noprofile', '--norc', '-ic',
-                'nvim() { echo custom-nvim; }; qvim() { echo custom-qvim; }; source "$HOME/.bashrc"; nvim; qvim'],
-                env=env, capture_output=True, text=True, check=True)
-            self.assertIn('custom-nvim\ncustom-qvim', result.stdout)
-            result = subprocess.run(['bash', '--noprofile', '--norc', '-c',
-                'source "$HOME/.bashrc"; declare -F nvim qvim || true'], env=env, capture_output=True, text=True, check=True)
+            self.assertEqual(result.stdout, 'portable\nlocal\n')
+            result = subprocess.run(['bash', '--noprofile', '--norc', '-c', 'source "$HOME/.bashrc"; declare -F nvim || true'], env=env, capture_output=True, text=True, check=True)
             self.assertEqual(result.stdout, '')
 
 

@@ -14,6 +14,10 @@ expect_failure() {
 }
 for script in install.sh modules/*.sh scripts/*.sh tests/*.sh; do bash -n "$script"; done
 pass 'Bash syntax'
+python3 tests/test-export-dotfiles.py
+pass 'Committed dotfiles export, exact allowlist and destination guards'
+python3 tests/test-hypr-stow.py
+pass 'Opt-in Hyprland Stow ownership, conflict guards and recovery'
 if command -v shellcheck >/dev/null 2>&1; then
     shellcheck -x install.sh modules/*.sh scripts/*.sh tests/*.sh
     pass 'ShellCheck'
@@ -117,7 +121,7 @@ fi
 source "$ROOT/modules/hyprland.sh"
 # shellcheck source=modules/desktop.sh
 source "$ROOT/modules/desktop.sh"
-render_hyprland tests/fixtures/hyprland.lua config/hypr/integration.lua "$TMP/hyprland.lua"
+render_hyprland tests/fixtures/hyprland.lua dotfiles/hypr/.config/hypr/arch-desktop/integration.lua "$TMP/hyprland.lua"
 grep -Fq 'local terminal = "kitty"' "$TMP/hyprland.lua"
 grep -Fq 'noctalia msg panel-toggle session' "$TMP/hyprland.lua"
 grep -Fq 'noctalia msg panel-toggle launcher' "$TMP/hyprland.lua"
@@ -125,7 +129,7 @@ grep -Fq 'hl.exec_cmd("noctalia")' "$TMP/hyprland.lua"
 grep -Fq 'gaps_in = 5' "$TMP/hyprland.lua"
 if grep -Eq 'dolphin|hyprlauncher|hyprshutdown' "$TMP/hyprland.lua"; then fail 'alternate app retained'; fi
 pass 'upstream default config integration'
-expect_failure render_hyprland /dev/null config/hypr/integration.lua "$TMP/invalid.lua"
+expect_failure render_hyprland /dev/null dotfiles/hypr/.config/hypr/arch-desktop/integration.lua "$TMP/invalid.lua"
 pass 'unexpected upstream template rejected'
 grep -Fxq 'polkit_agent = true' config/noctalia/arch-desktop.toml
 grep -Fxq 'setup_wizard_enabled = false' config/noctalia/arch-desktop.toml
@@ -200,12 +204,22 @@ python3 tests/test-lazyvim-theme.py
 python3 tests/test-app-compat.py
 python3 tests/test-personal-dotfiles.py
 bash tests/test-lazyvim-profile.sh
+pass 'personal LazyVim and Strata startup template recovery'
 if command -v nvim >/dev/null 2>&1; then
-    XDG_CONFIG_HOME="$TMP/nvim-test-config" NVIM_APPNAME=nvim nvim --headless -u NONE -i NONE -n -l tests/test-personal-nvim.lua
+    nvim --headless -u NONE -l tests/test-nord-fallback.lua
+    pass 'offline Nord fallback and delayed Noctalia adoption'
+elif command -v lua >/dev/null 2>&1; then
+    lua tests/test-nord-fallback.lua
+    pass 'offline Nord fallback and delayed Noctalia adoption'
+elif command -v texlua >/dev/null 2>&1; then
+    texlua tests/test-nord-fallback.lua
+    pass 'offline Nord fallback and delayed Noctalia adoption'
 else
-    printf 'SKIP: native Neovim template tests (nvim unavailable)\n'
+    printf 'SKIP: Lua interpreter unavailable for Nord fallback test\n'
 fi
-pass 'personal LazyVim startup template recovery'
+python3 tests/test-proton-startup.py
+python3 tests/test-greetd-keyring.py
+pass 'Proton VPN graphical environment and Secret Service readiness'
 python3 tests/test-strata-preferences.py
 pass 'Strata preferences and Noctalia defaults'
 python3 - <<'PYTEST'
@@ -219,8 +233,8 @@ assert policies['BraveP3AEnabled'] is False
 assert not any('Sandbox' in k or 'SafeBrowsing' in k or 'Shields' in k for k in policies)
 PYTEST
 pass 'Brave policy values and security defaults'
-grep -Fq 'hl.bind("SUPER + E",' config/hypr/applications.lua
-grep -Fq 'hl.bind("SUPER + B",' config/hypr/applications.lua
+grep -Fq 'hl.bind("SUPER + E",' dotfiles/hypr/.config/hypr/arch-desktop/applications.lua
+grep -Fq 'hl.bind("SUPER + B",' dotfiles/hypr/.config/hypr/arch-desktop/applications.lua
 pass 'application keybindings'
 # shellcheck source=modules/hardware.sh
 source "$ROOT/modules/hardware.sh"
@@ -260,6 +274,12 @@ source "$ROOT/modules/services.sh"
 grep -Fxq -- '-n systemctl enable NetworkManager.service bluetooth.service' "$TMP/service-calls"
 grep -Fxq -- '--user enable pipewire.socket pipewire-pulse.socket wireplumber.service xdg-user-dirs.service' "$TMP/service-calls"
 if grep -Eq -- '--now|(^| )(start|restart|stop|disable)( |$)' "$TMP/service-calls"; then fail 'live service changed'; fi
+for unit in NetworkManager.service bluetooth.service; do
+    grep -Fxq -- "is-enabled --quiet $unit" "$TMP/service-calls"
+done
+for unit in pipewire.socket pipewire-pulse.socket wireplumber.service xdg-user-dirs.service; do
+    grep -Fxq -- "--user is-enabled --quiet $unit" "$TMP/service-calls"
+done
 pass 'service enablement is deferred until reboot'
 (
     systemctl() {
@@ -270,8 +290,8 @@ pass 'service enablement is deferred until reboot'
 )
 grep -q 'Conflicting service: systemd-networkd.service' "$TMP/failure.out"
 pass 'conflicting network manager rejected'
-grep -Fq 'dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP' config/hypr/services.lua
-if grep -Fq -- '--all' config/hypr/services.lua; then fail 'unrestricted session environment import'; fi
+grep -Fq 'dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP' dotfiles/hypr/.config/hypr/arch-desktop/services.lua
+if grep -Fq -- '--all' dotfiles/hypr/.config/hypr/arch-desktop/services.lua; then fail 'unrestricted session environment import'; fi
 pass 'portal environment integration'
 # shellcheck source=modules/security.sh
 source "$ROOT/modules/security.sh"
@@ -337,6 +357,8 @@ bash tests/test-firewall-live.sh
 pass 'live firewall policy and boot dependency guards'
 expect_failure bash install.sh --install-security --plan
 pass 'security install cannot be combined with plan'
+# shellcheck source=modules/greeter.sh
+source "$ROOT/modules/greeter.sh"
 # shellcheck source=modules/workflow.sh
 source "$ROOT/modules/workflow.sh"
 (
@@ -357,16 +379,77 @@ pass 'combined workflow order and deferred plugin bootstrap'
     integration_install() { printf 'integration:%s\n' "$1"; }
     security_install() { printf 'security:%s:%s\n' "$1" "$2"; }
     sudo() { printf '%s\n' "$*"; }
+    greeter_repository_version() { printf '1.7.3-1\n'; }
+    greeter_version_supported() { [[ $1 == 1.7.3-1 ]]; }
+    # This fixture mocks direct pacman calls; sudo is mocked separately.
+    # shellcheck disable=SC2032
+    pacman() { printf 'noctalia-greeter 1.7.3-1\n'; }
+    greeter_prepare_build_dependencies() { :; }
     greeter_install_custom() { printf 'custom-greeter:%s:%s\n' "$1" "$2"; }
     personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
     workflow_steps personal
 ) > "$TMP/personal-stages"
-printf '%s\n' 'required:personal' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'personal-packages:prepared' 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:personal:prepared' 'custom-greeter:install:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/install-personal-greeter.py" "-n /usr/bin/noctalia-greeter passwordless-sync enable $(id -un)" > "$TMP/expected-personal-stages"
+printf '%s\n' 'required:personal' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'personal-packages:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/setup-greetd-keyring.py" 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:personal:prepared' 'custom-greeter:install:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/install-personal-greeter.py" "-n /usr/bin/noctalia-greeter passwordless-sync enable $(id -un)" > "$TMP/expected-personal-stages"
 cmp -s "$TMP/personal-stages" "$TMP/expected-personal-stages"
 pass 'personal workflow uses prepared packages and preserves configuration ordering'
 (
+    workflow_required_packages() { printf 'required:%s\n' "$1"; }
+    desktop_install() { printf 'desktop:%s\n' "$1"; }
+    apps_install() { printf 'apps:%s\n' "$1"; }
+    integration_install() { printf 'integration:%s\n' "$1"; }
+    security_install() { printf 'security:%s:%s\n' "$1" "$2"; }
+    personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
+    greeter_repository_version() { printf '1.7.4-1\n'; }
+    pacman() { [[ $* == '-Q noctalia-greeter' ]] || return 1; printf 'noctalia-greeter 1.7.4-1\n'; }
+    greeter_prepare_build_dependencies() { fail 'unexpected build dependency preparation for unsupported greeter'; }
+    sudo() { [[ $* == "-n /usr/bin/python3 -B $ROOT/scripts/setup-greetd-keyring.py" ]] || fail 'unexpected privileged greeter customization'; }
+    greeter_install_custom() { fail 'unexpected custom greeter build'; }
+    workflow_steps personal
+    # workflow_steps sets this variable in the same fixture subshell.
+    # shellcheck disable=SC2031
+    [[ $WORKFLOW_GREETER_MODE == official-fallback ]]
+    pacman() { printf 'noctalia-greeter 1.7.3-1\n'; }
+    if (workflow_steps personal) > "$TMP/fallback-error" 2>&1; then fail 'mismatched installed greeter accepted'; fi
+    grep -Fq 'Installed greeter does not match' "$TMP/fallback-error"
+    # Called indirectly by the workflow or dependency helper under test.
+    # shellcheck disable=SC2317,SC2329
+    greeter_repository_version() { return 1; }
+    if (workflow_steps personal) > "$TMP/fallback-error" 2>&1; then fail 'failed greeter query accepted'; fi
+    grep -Fq 'Cannot determine official greeter version' "$TMP/fallback-error"
+    # Called indirectly by the workflow or dependency helper under test.
+    # shellcheck disable=SC2317,SC2329
+    greeter_repository_version() { printf '\n'; }
+    if (workflow_steps personal) > "$TMP/fallback-error" 2>&1; then fail 'empty greeter version accepted'; fi
+    grep -Fq 'Invalid official greeter version' "$TMP/fallback-error"
+    greeter_repository_version() { printf '1.7.3-1\n'; }
+    greeter_prepare_build_dependencies() { return 1; }
+    workflow_steps personal
+    # workflow_steps sets this variable in the same fixture subshell.
+    # shellcheck disable=SC2031
+    [[ $WORKFLOW_GREETER_MODE == official-fallback ]]
+) > "$TMP/fallback-stages"
+grep -Fxq 'security:personal:prepared' "$TMP/fallback-stages"
+grep -Fxq 'personal-packages:prepared' "$TMP/fallback-stages"
+grep -Fq 'skipping personal greeter appearance' "$TMP/fallback-stages"
+pass 'fresh personal workflow falls back only to matching official greeter'
+(
+    # Called indirectly by the workflow or dependency helper under test.
+    # shellcheck disable=SC2317,SC2329
+    personal_official_download() { return 1; }
+    personal_check_database() { :; }
+    # Called indirectly by the workflow or dependency helper under test.
+    # shellcheck disable=SC2317,SC2329
+    personal_pacman() { fail 'unexpected package write after download failure'; }
+    expect_failure greeter_prepare_build_dependencies
+    personal_official_download() { :; }
+    personal_pacman() { return 1; }
+    if (greeter_prepare_build_dependencies) > "$TMP/fallback-error" 2>&1; then fail 'failed build dependency transaction accepted'; fi
+    grep -Fq 'Greeter build dependency transaction failed' "$TMP/fallback-error"
+)
+pass 'greeter build dependency download fallback and fatal write guard'
+(
     python3() { printf 'python:%s\n' "${1##*/}"; }
-    bash() { printf 'bash:%s:%s\n' "${1##*/}" "$2"; }
+    bash() { printf 'bash:%s:%s%s\n' "${1##*/}" "$2" "${3:+:$3}"; }
     LOG_FILE=''
     workflow_user_setup vanilla
 ) > "$TMP/vanilla-user-setup"
@@ -374,19 +457,25 @@ printf '%s\n' 'python:desktop_preferences.py' 'python:desktop_prompt.py' 'bash:s
 cmp -s "$TMP/vanilla-user-setup" "$TMP/expected-user-setup"
 (
     python3() { printf 'python:%s\n' "${1##*/}"; }
-    bash() { printf 'bash:%s:%s\n' "${1##*/}" "$2"; }
+    bash() { printf 'bash:%s:%s%s\n' "${1##*/}" "$2" "${3:+:$3}"; }
     LOG_FILE=''
+    WORKFLOW_GREETER_MODE=custom
     workflow_user_setup personal
 ) > "$TMP/personal-user-setup"
-printf '%s\n' 'python:install-personal-fonts.py' 'python:install-personal-cursor.py' 'Applying personal desktop profile before first login.' 'bash:apply-desktop.sh:--apply' 'python:app-compat.py' 'python:personal-dotfiles.py' >> "$TMP/expected-user-setup"
+printf '%s\n' 'python:install-personal-fonts.py' 'python:install-personal-cursor.py' 'Applying personal desktop profile before first login.' 'bash:apply-desktop.sh:--apply:--require-lazyvim' 'python:app-compat.py' 'python:personal-dotfiles.py' >> "$TMP/expected-user-setup"
 cmp -s "$TMP/personal-user-setup" "$TMP/expected-user-setup"
+(
+    python3() { :; }
+    bash() { printf '%s\n' "$*"; }
+    WORKFLOW_GREETER_MODE=official-fallback
+    workflow_user_setup personal
+) > "$TMP/fallback-user-setup"
+grep -Fq 'apply-desktop.sh --apply --no-greeter-sync --require-lazyvim' "$TMP/fallback-user-setup"
 pass 'combined user setup selects personal profile only when requested'
 python3 tests/test-personal-cursor.py
 pass 'pinned cursor archive extraction and existing theme guards'
 python3 tests/test-personal-greeter.py
 pass 'personal greeter assets and declarative configuration guards'
-# shellcheck source=modules/greeter.sh
-source "$ROOT/modules/greeter.sh"
 bash -n packages/custom/noctalia-greeter/PKGBUILD
 (
     cd packages/custom/noctalia-greeter
@@ -397,16 +486,39 @@ bash -n packages/custom/noctalia-greeter/PKGBUILD
     [[ ${#sums[@]} == 4 ]]
     printf '%s  %s\n' "${sums[1]}" noctalia-greeter-square-corners.patch "${sums[2]}" noctalia-greeter-theme-wallpapers.patch "${sums[3]}" noctalia-greeter-session-theme.patch | sha256sum -c -
 )
-greeter_version_supported 1.7.2-2
-expect_failure greeter_version_supported 1.7.3-1
+greeter_version_supported 1.7.3-1
+expect_failure greeter_version_supported 1.7.4-1
+expect_failure greeter_version_supported 1.7.2-2
+expect_failure greeter_version_supported 1.7.3-2
+expect_failure greeter_version_supported "$GREETER_CUSTOM_VERSION"
 (
     LOG_FILE=''
-    greeter_repository_version() { printf '1.7.3-1\n'; }
+    # Called indirectly by greeter_install_custom.
+    # shellcheck disable=SC2317,SC2329
+    greeter_repository_version() { printf '1.7.4-1\n'; }
     sudo() { fail 'unexpected privileged call for unreviewed greeter'; }
     greeter_install_custom update
     expect_failure greeter_install_custom install
 )
 pass 'custom greeter recipe integrity and upgrade version guard'
+(
+    # Called indirectly by the checked repository lookup.
+    # shellcheck disable=SC2317,SC2329
+    greeter_repository_version() { printf '1.7.4-1\n'; }
+    [[ $(greeter_checked_repository_version) == 1.7.4-1 ]]
+    greeter_repository_version() { printf '1.7.4-1\n1.7.5-1\n'; }
+    if (greeter_checked_repository_version) > "$TMP/greeter-version-error" 2>&1; then fail 'ambiguous greeter version accepted'; fi
+    grep -Fq 'Invalid official greeter version' "$TMP/greeter-version-error"
+    if (greeter_install_custom update) > "$TMP/greeter-version-error" 2>&1; then fail 'ambiguous greeter version accepted during update'; fi
+    grep -Fq 'Invalid official greeter version' "$TMP/greeter-version-error"
+    # Called indirectly by greeter_install_custom.
+    # shellcheck disable=SC2317,SC2329
+    greeter_repository_version() { printf '1.7.4-1\n'; return 1; }
+    if (greeter_install_custom update) > "$TMP/greeter-version-error" 2>&1; then fail 'failed greeter query accepted during update'; fi
+    grep -Fq 'Cannot determine official greeter version' "$TMP/greeter-version-error"
+)
+pass 'shared greeter repository version validation'
+
 if (( EUID != 0 )); then
     python3 tests/test-greeter-theme-handoff.py
     pass 'greeter session theme handoff and restart guards'
@@ -419,23 +531,12 @@ expect_failure bash -c 'set -Eeuo pipefail; ROOT=$PWD; source modules/common.sh;
 if grep -Fq SHOULD_NOT_REACH "$TMP/failure.out"; then fail 'profile failure did not stop combined install'; fi
 pass 'profile restoration failure aborts combined installation'
 
-# shellcheck source=modules/brave.sh
-source "$ROOT/modules/brave.sh"
-# Fixture timeout replaces network calls; no actual AUR query.
-(
-    timeout() { printf '%s\trefs/heads/master\n' 1725f97a011005ba2b778484842cbaf4fc267f28; }
-    brave_pin_current 1725f97a011005ba2b778484842cbaf4fc267f28
-    expect_failure brave_pin_current 0000000000000000000000000000000000000000
-)
-pass 'current Brave revision enforcement'
+bash tests/test-aur.sh
+pass 'Yay bootstrap, allowed targets and transaction failure handling'
 expect_failure bash install.sh --update --plan
 expect_failure bash scripts/bootstrap.sh invalid "v$(cat VERSION)" /nonexistent
 expect_failure bash scripts/sign-release.sh v1.0.0 0123456789012345678901234567890123456789
 pass 'update argument and release signing guards'
-grep -Fq -- '--property=NoNewPrivileges=yes' modules/brave.sh
-grep -Fq -- '--property=ProtectHome=yes' modules/brave.sh
-if grep -Eq 'makepkg .*--syncdeps|makepkg .*--skip' modules/brave.sh; then fail 'unsafe makepkg flags'; fi
-pass 'Brave isolated build configuration (static)'
 acceptance_help=$(bash tests/acceptance.sh --help)
 grep -Fq 'Manual acceptance' <<< "$acceptance_help"
 expect_failure bash tests/acceptance.sh --invalid

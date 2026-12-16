@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-"""Preview, apply, capture or roll back selected personal writing dotfiles."""
+"""Preview, apply or roll back the private local Compose configuration."""
 import argparse
 import base64
-import contextlib
-import fcntl
 import hashlib
 import json
 import os
@@ -13,14 +11,10 @@ import signal
 import sys
 import tempfile
 
-from desktop_prompt import atomic_file, read_file, safe_path
+from desktop_prompt import atomic_file, read_file, safe_path, locked_state, write_changes
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'profiles/personal'
-FILES = {'.XCompose': 'XCompose', **{
-    '.config/nvim/lua/config/' + name: 'nvim/lua/config/' + name
-    for name in ('autocmds.lua', 'keymaps.lua', 'options.lua')}}
-CAPTURE_ONLY = ('.config/nvim/lazy-lock.json', '.config/nvim/lazyvim.json')
 STATE = '.local/state/arch-desktop/personal-dotfiles'
 BUNDLE = '.local/share/arch-desktop/xcompose'
 COMMAND = '.local/bin/xcompose-refresh'
@@ -115,8 +109,6 @@ def environment():
                           ('XCOMPOSEFILE', '.XCompose')]:
         if os.environ.get(var) and Path(os.environ[var]) != home / relative:
             raise ValueError(f'Nonstandard {var}; review the configuration manually.')
-    if os.environ.get('NVIM_APPNAME', 'nvim') != 'nvim':
-        raise ValueError('Only the standard Neovim configuration is supported.')
     return home
 
 
@@ -124,20 +116,8 @@ def current(home, name):
     return read_file(safe_path(home, name))
 
 
-def nvim_entries():
-    entries = {}
-    for name, relative in FILES.items():
-        if name == '.XCompose':
-            continue
-        entry = read_file(PROFILE / relative)
-        if not entry or not entry[0]:
-            raise ValueError(f'Missing profile file: {relative}')
-        entries[name] = (entry[0], 0o600)
-    return entries
-
-
 def desired(home=None):
-    return {**compose_install_entries(home), **nvim_entries()}
+    return compose_install_entries(home)
 
 
 def plan(home, entries):
@@ -162,19 +142,8 @@ def state_dir(home, create=False):
     return state
 
 
-@contextlib.contextmanager
 def lock(home):
-    state = state_dir(home, True)
-    path = safe_path(home, STATE + '/lock')
-    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
-    try:
-        import stat
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise ValueError('Invalid dotfiles lock.')
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield state
-    finally:
-        os.close(fd)
+    return locked_state(home, state_dir(home, True))
 
 
 def encode(entry):
@@ -206,25 +175,7 @@ def transact(home, state, changes):
             for name, (old, new) in changes.items()}
     atomic_file(directory / 'manifest.json', (json.dumps(meta).encode(), 0o600))
     print(f'Backup: {directory}\nRollback ID: {directory.name}', flush=True)
-    attempted = []
-    try:
-        for name, (old, new) in changes.items():
-            if current(home, name) != old:
-                raise ValueError(f'File changed during operation: {name}')
-            attempted.append(name)
-            atomic_file(safe_path(home, name), new)
-    except BaseException:
-        errors = []
-        for name in reversed(attempted):
-            try:
-                atomic_file(safe_path(home, name), changes[name][0])
-            except (OSError, ValueError):
-                errors.append(name)
-        if errors:
-            print(f'Automatic recovery incomplete: {errors}; backup: {directory}', file=sys.stderr)
-        else:
-            print('Automatic file rollback completed.', file=sys.stderr)
-        raise
+    write_changes(home, changes, directory, writer=atomic_file)
     print(f'{len(changes)} file(s) updated.')
 
 
@@ -236,8 +187,8 @@ def rollback_changes(home, ident):
     if not entry or path.parent.stat().st_mode & 0o077:
         raise ValueError('Missing or unsafe backup.')
     meta = json.loads(entry[0])
-    if not isinstance(meta, dict) or not meta or not set(meta) <= (FILES.keys() | SUPPORT | {'.XCompose.local'}):
-        raise ValueError('Invalid backup manifest.')
+    if not isinstance(meta, dict) or not meta or not set(meta) <= (SUPPORT | {'.XCompose', '.XCompose.local'}):
+        raise ValueError('Invalid or legacy mixed backup manifest; recover editor files manually from the private backup.')
     changes = {}
     for name, value in meta.items():
         old = current(home, name)
@@ -245,18 +196,6 @@ def rollback_changes(home, ident):
             raise ValueError(f'File changed since backup: {name}; restore manually to preserve edits.')
         changes[name] = (old, decode(value['before']))
     return changes
-
-
-def capture(home, state):
-    entries = {name: current(home, name) for name in (*FILES, *CAPTURE_ONLY) if name != '.XCompose'}
-    print('SKIP: generated .XCompose (may contain private text); edit the public profile separately.')
-    directory = Path(tempfile.mkdtemp(prefix='capture-', dir=state))
-    for name, entry in entries.items():
-        if entry is not None:
-            atomic_file(directory / name, (entry[0], 0o600))
-            print(f'Captured: {name}')
-    print(f'Private review directory: {directory}')
-    print('No repository files changed. Review identities, local paths and plugin specifications before promoting anything.')
 
 
 def interrupted(signum, frame):
@@ -269,14 +208,10 @@ def main():
     action.add_argument('--apply', action='store_true')
     action.add_argument('--install-compose-refresh', action='store_true', help='install or update only Compose and its refresh command')
     action.add_argument('--refresh-compose', action='store_true', help='regenerate only the private local Compose table')
-    action.add_argument('--capture', action='store_true')
     action.add_argument('--rollback', metavar='BACKUP_ID')
     action.add_argument('--list-backups', action='store_true')
-    parser.add_argument('--nvim-only', action='store_true', help='limit preview or apply to the three managed Neovim Lua files')
     parser.add_argument('--replace', action='store_true', help='allow replacing differing existing files with private backups')
     args = parser.parse_args()
-    if args.nvim_only and (args.install_compose_refresh or args.refresh_compose or args.capture or args.rollback or args.list_backups):
-        parser.error('--nvim-only is for preview or --apply only')
     if args.replace and not (args.apply or args.install_compose_refresh):
         parser.error('--replace requires --apply or --install-compose-refresh')
     os.umask(0o077)
@@ -289,29 +224,22 @@ def main():
             for path in sorted(state.glob('backup-*')):
                 if not path.is_symlink() and (path / 'manifest.json').is_file():
                     print(path.name)
-        elif args.apply or args.rollback or args.capture or args.install_compose_refresh or args.refresh_compose:
+        elif args.apply or args.rollback or args.install_compose_refresh or args.refresh_compose:
             with lock(home) as state:
-                if args.capture:
-                    capture(home, state)
-                elif args.rollback:
+                if args.rollback:
                     transact(home, state, rollback_changes(home, args.rollback))
                 elif args.refresh_compose:
                     transact(home, state, plan(home, {'.XCompose': compose_entry(home)}))
                     print('Restart affected applications to reload Compose.')
                 else:
-                    if args.nvim_only:
-                        entries = nvim_entries()
-                    elif args.install_compose_refresh:
-                        entries = compose_install_entries(home)
-                    else:
-                        entries = desired(home)
+                    entries = desired(home)
                     changes = plan(home, entries)
                     conflicts = [name for name, (old, _) in changes.items() if old is not None]
                     if conflicts and not args.replace:
                         raise ValueError('Existing differing files: ' + ', '.join(conflicts) + '; review, then use --apply --replace.')
                     transact(home, state, changes)
         else:
-            changes = plan(home, nvim_entries() if args.nvim_only else desired(home))
+            changes = plan(home, desired(home))
             for name, (old, _) in changes.items():
                 print(f'WOULD {"REPLACE (requires --replace)" if old else "CREATE"}: {name}')
             print(f'{len(changes)} file(s) would change. No live files changed.')

@@ -19,3 +19,7 @@ __pycache__/
 /packages/custom/noctalia-greeter/pkg/
 /packages/custom/noctalia-greeter/noctalia-greeter/
 /packages/custom/noctalia-greeter/*.pkg.tar.*
+
+# Never commit machine-local or generated Hyprland modules.
+/dotfiles/hypr/.config/hypr/local.lua
+/dotfiles/hypr/.config/hypr/noctalia.lua

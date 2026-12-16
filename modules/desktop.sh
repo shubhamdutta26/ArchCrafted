@@ -72,7 +72,7 @@ desktop_install() (
     [[ -x /usr/bin/noctalia-greeter-session && -x /usr/bin/noctalia-greeter-apply-appearance ]] || die 'Greeter executables missing.'
     [[ -r /usr/share/wayland-sessions/hyprland.desktop ]] || die 'Hyprland session entry missing.'
     getent passwd greeter >/dev/null || die 'Greeter service account missing.'
-    render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/config/hypr/integration.lua" "$work/hyprland.lua" || die 'Upstream Hyprland template changed; review integration before continuing.'
+    render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/integration.lua" "$work/hyprland.lua" || die 'Upstream Hyprland template changed; review integration before continuing.'
     noctalia config validate "$ROOT/config/noctalia/arch-desktop.toml" 2>&1 | tee -a "$LOG_FILE"
     if [[ -e $config/hypr/hyprland.lua ]]; then
         cmp -s "$work/hyprland.lua" "$config/hypr/hyprland.lua" || die 'Existing Hyprland file differs from generated config; refusing to overwrite.'

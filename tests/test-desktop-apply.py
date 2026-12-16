@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Disposable filesystem and mocked native validators; no live desktop writes."""
+import datetime
 import importlib.util
 import os
 from pathlib import Path
@@ -36,6 +37,25 @@ class ApplyTests(unittest.TestCase):
     def read(self, relative):
         return app.current(self.home, relative)
 
+    def test_shared_toml_writer_preserves_state(self):
+        data = {'local': {'date': datetime.date(2026, 1, 1),
+                          'empty': {}, 'nested': [{'values': [1, True]}],
+                          'text': 'Unicode é and DEL \x7f'}}
+        result = app.dump(data).decode()
+        self.assertIn('\\u007f', result)
+        self.assertEqual(tomllib.loads(result), data)
+
+    def test_portable_writer_keeps_strict_types(self):
+        from desktop_preferences import dump_toml
+        data = {'wallpaper': {'favorite': [{'path': '~/Pictures/test.png'}]},
+                'widget': {'workspaces': {'capsule_radius': 'auto'}}}
+        result = dump_toml(data, portable=True).decode()
+        self.assertTrue(result.startswith('# Portable Noctalia preferences;'))
+        self.assertEqual(tomllib.loads(result), data)
+        for value in ([{'number': 1}], [[1]], datetime.date(2026, 1, 1), float('inf')):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                dump_toml({'value': value}, portable=True)
+
     def test_merge_and_restore(self):
         self.put(app.KITTY, b'# previous terminal settings\n')
         self.put(app.XDG_TERMINALS, b'# old preference\nother.desktop\n')
@@ -67,6 +87,55 @@ class ApplyTests(unittest.TestCase):
         app.transact(self.home, self.root, app.load_snapshot(self.root, backups[0].name))
         self.assertEqual({n: self.read(n) for n in app.ALLOWED}, before)
         self.assertEqual(len(list(self.root.glob('backup-*'))), 2)
+
+    def test_nord_fallback_is_deployed_before_login_and_rollback_safe(self):
+        self.assertFalse(set(app.NVIM_THEME) & app.build(self.home).keys())
+        self.put('.config/nvim/lazyvim.json', b'{}')
+        generated = '.config/nvim/colors/noctalia.lua'
+        spec = '.config/nvim/lua/plugins/noctalia.lua'
+        self.put(generated, b'-- generated palette')
+        self.put(spec, b'-- generated spec')
+        changes = app.build(self.home)
+        self.assertTrue(set(app.NVIM_THEME) <= changes.keys())
+        self.assertNotIn(generated, changes)
+        self.assertNotIn(spec, changes)
+        app.transact(self.home, self.root, changes)
+        self.assertEqual(self.read(generated)[0], b'-- generated palette')
+        self.assertEqual(self.read(spec)[0], b'-- generated spec')
+        self.assertEqual(app.build(self.home)[app.NVIM_THEME[0]], self.read(app.NVIM_THEME[0]))
+        snapshot = next(self.root.glob('backup-*'))
+        app.transact(self.home, self.root, app.load_snapshot(self.root, snapshot.name))
+        self.assertTrue(all(self.read(name) is None for name in app.NVIM_THEME))
+        self.assertEqual(self.read(generated)[0], b'-- generated palette')
+        self.put(app.NVIM_THEME[0], b'-- locally edited file')
+        with self.assertRaisesRegex(ValueError, 'Existing personal theme file differs'):
+            app.build(self.home)
+
+    def test_required_fallback_without_starter_metadata(self):
+        self.put('.config/nvim/init.lua', b'-- starter')
+        self.put('.config/nvim/lazy-lock.json', b'{}')
+        generated = '.config/nvim/colors/noctalia.lua'
+        self.put(generated, b'-- generated palette')
+        self.assertIsNone(self.read('.config/nvim/lazyvim.json'))
+        self.assertFalse(set(app.NVIM_THEME) & app.build(self.home).keys())
+        changes = app.build(self.home, require_lazyvim=True)
+        self.assertTrue(set(app.NVIM_THEME) <= changes.keys())
+        self.assertNotIn(generated, changes)
+        app.transact(self.home, self.root, changes)
+        for name in app.NVIM_THEME:
+            self.assertEqual(self.read(name), changes[name])
+        self.assertEqual(self.read(generated)[0], b'-- generated palette')
+        self.put(app.NVIM_THEME[0], b'-- local edit')
+        with self.assertRaisesRegex(ValueError, 'Existing personal theme file differs'):
+            app.build(self.home, require_lazyvim=True)
+
+    def test_required_fallback_rejects_incomplete_bootstrap(self):
+        with self.assertRaisesRegex(ValueError, 'LazyVim bootstrap incomplete'):
+            app.build(self.home, require_lazyvim=True)
+        self.put('.config/nvim/init.lua', b'-- starter')
+        with self.assertRaisesRegex(ValueError, 'lazy-lock.json'):
+            app.build(self.home, require_lazyvim=True)
+        self.assertTrue(all(self.read(name) is None for name in app.NVIM_THEME))
 
     def test_kitty_generated_theme_reapplication(self):
         previous = b'# previous config\ninclude themes/noctalia.conf\n'
@@ -142,6 +211,14 @@ class ApplyTests(unittest.TestCase):
         self.put(app.NOCT + 'arch-desktop.toml', app.LEGACY_INTEGRATION + b'# personal change\n')
         with self.assertRaises(ValueError):
             app.build(self.home)
+
+    def test_official_greeter_fallback_disables_sync_and_prunes_override(self):
+        self.put(app.OVERRIDE, b'[shell.greeter_sync]\nauto_sync = true\n[extra]\nvalue = 1\n')
+        changes = app.build(self.home, greeter_sync=False)
+        merged = tomllib.loads(changes[app.NOCT + 'config.toml'][0].decode())
+        self.assertIs(merged['shell']['greeter_sync']['auto_sync'], False)
+        self.assertEqual(tomllib.loads(changes[app.OVERRIDE][0].decode()), {'extra': {'value': 1}})
+        self.assertTrue(merged['shell']['polkit_agent'])
 
     def test_wallpaper_favorites_preserved(self):
         changes = app.build(self.home)
@@ -240,6 +317,39 @@ class ApplyTests(unittest.TestCase):
                 app.transact(self.home, self.root, changes)
         self.assertEqual({n: self.read(n) for n in changes}, before)
         self.assertEqual(len(list(self.root.glob('backup-*'))), 1)
+
+    def test_concurrent_edit_after_snapshot_preserved(self):
+        first = app.HYPR + 'personal/appearance.lua'
+        second = app.HYPR + 'personal/layout.lua'
+        changes = {first: (b'new first', 0o600), second: (b'new second', 0o600)}
+        original = app.atomic_file
+
+        def write(path, entry):
+            original(path, entry)
+            if path == self.home / first and entry is not None:
+                original(self.home / second, (b'external edit', 0o600))
+
+        with patch.object(app, 'atomic_file', side_effect=write):
+            with self.assertRaisesRegex(ValueError, 'File changed during operation'):
+                app.transact(self.home, self.root, changes)
+        self.assertIsNone(self.read(first))
+        self.assertEqual(self.read(second), (b'external edit', 0o600))
+        self.assertEqual(len(list(self.root.glob('backup-*'))), 1)
+
+    def test_shared_lock_conflict_and_special_file(self):
+        with app.lock(self.home):
+            with self.assertRaises(BlockingIOError):
+                with app.lock(self.home):
+                    self.fail('second lock was acquired')
+        path = self.root / 'lock'
+        path.unlink()
+        os.mkfifo(path, 0o600)
+        with self.assertRaisesRegex(ValueError, 'Invalid configuration lock'):
+            with app.lock(self.home):
+                self.fail('FIFO lock was accepted')
+        path.unlink()
+        with app.lock(self.home):
+            pass
 
     def test_validation_failure(self):
         changes = app.build(self.home)

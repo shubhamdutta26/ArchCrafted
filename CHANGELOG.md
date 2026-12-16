@@ -1,6 +1,45 @@
 # Changelog
 
+## 0.8.0-rc.1
+
+- Prepare the first dotfiles-first release candidate. The installer version, README and release guide now agree.
+- Support numbered release-candidate tags in signed release tooling without enabling stable signing. Test both development and candidate archive layouts and signatures.
+- Add MIT terms for original ArchCrafted contributions and document separate third-party licensing and unresolved wallpaper provenance. Public release remains gated.
+- Includes the refactor, fallback fixes, recovery logging, CI compatibility and beginner maintenance guides listed in the development history below. Final native acceptance and recovery remain pending.
+
 ## 0.7.0-dev
+
+### Dotfiles-first refactor and release preparation
+
+- Consolidate desktop configuration into tracked Hyprland inputs and personal
+  profile seeds; provide commit-based dotfiles export and optional guarded,
+  reversible Hyprland Stow ownership. Keep generated themes writable.
+- Consolidate official package transactions, service integration, greeter
+  version checks and configuration rollback helpers while retaining download
+  retry and failure guards.
+- Require both LazyVim offline Nord fallback files after the base bootstrap,
+  independent of `lazyvim.json`, and verify their deployment before completion.
+- Reuse sudo authorization during Yay bootstrap with a temporary makepkg
+  configuration; fail safely rather than introducing passwordless sudo.
+- Record the original installer log path before installation, require Stow in
+  CI and address older ShellCheck diagnostics without removing tests.
+- Add beginner installation and routine maintenance instructions, a separate
+  custom greeter rebase guide and a repeatable release evidence checklist.
+- Native update/reboot, Polkit, keyring and TTY checks reported successful.
+  Final clean installation with the two fixes, live restoration and stable
+  release gates remain pending. See `docs/RELEASE.md`.
+
+### Earlier development changes
+
+- Replace six application AUR recipe pins and duplicated build code with automatic Yay bootstrap and explicit managed targets. Resolve dependencies through Yay, retain required Brave and optional personal failure handling, preserve official full-upgrade and signature policy, and leave Strata, Bibata and the custom greeter unchanged. Unattended current AUR recipes replace isolated reviewed builds; native acceptance pending.
+
+- Update the custom Noctalia Greeter recipe to official 1.7.3-1 and custom 1.7.3-1.2. All three customization patches apply unchanged to upstream v1.7.3; pin the new source digest, retain signed tag verification and test newer and older version guards. Native package build and login acceptance pending.
+
+- Make fresh personal installs resilient to unreviewed official greeter versions and unavailable custom build dependencies. Keep the signed official greeter, skip custom provisioning and disable ungranted greeter auto-sync. Record the selected mode, update acceptance checks and retry required downloads without replaying failed package writes. Preserve clean-install and security guards; native acceptance pending.
+
+- Consolidate configuration ownership: separate portable Neovim writing files and shell format flags into the dotfiles repository. Keep base LazyVim, desktop integration and Compose generation in ArchCrafted. Migrate known Bash blocks safely; no editor files are overwritten by Compose operations.
+
+- Personal package selection: add GNU Stow, CMake, GCC Fortran, ShellCheck and zram-generator; stop explicitly installing FiraCode Nerd Font. Retain research applications, TeX Live and other fonts. No package removals or swap configuration changes on existing systems. R libraries remain separate.
 
 - Integrate portable scientific XCompose, Right Alt Compose in the personal profile, and the personal LazyVim writing configuration before plugin bootstrap. Add explicit writing-dotfile preview, backup, rollback and private capture; preserve vanilla and existing Bash defaults. Personal plugin lockfile still requires review.
 

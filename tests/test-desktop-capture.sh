@@ -5,11 +5,12 @@ TMP=$(mktemp -d)
 trap 'rm -rf -- "$TMP"' EXIT
 repo=$TMP/repo
 mkdir -p "$repo/scripts" "$TMP/bin" "$TMP/live" "$TMP/state"
-cp -R "$ROOT/profiles" "$ROOT/config" "$repo/"
+cp -R "$ROOT/profiles" "$ROOT/config" "$ROOT/dotfiles" "$repo/"
 cp "$ROOT/scripts/capture-desktop.sh" "$ROOT/scripts/capture-desktop.py" "$ROOT/scripts/desktop_preferences.py" "$ROOT/scripts/desktop_prompt.py" "$repo/scripts/"
 export XDG_CONFIG_HOME="$TMP/live" XDG_STATE_HOME="$TMP/state"
 export PATH="$TMP/bin:$PATH" MOCK_EXPORT="$TMP/export.toml"
 profile=$repo/profiles/personal
+hypr=$repo/dotfiles/hypr/.config/hypr
 # Normalize only the disposable fixture so tests also pass after user capture.
 python3 - "$repo" <<'PYFIXTURE'
 import pathlib, runpy, sys, tomllib
@@ -130,24 +131,22 @@ grep -Fq '0 profile file(s) would change' "$TMP/out"
 grep -qx 'legacy entry' "$XDG_CONFIG_HOME/hypr/hyprland.lua"
 grep -qx 'private state' "$XDG_STATE_HOME/state.toml"
 # Install only into the disposable fixture, never the real live config.
-cp -R "$profile/hyprland/." "$XDG_CONFIG_HOME/hypr/"
-mkdir "$XDG_CONFIG_HOME/hypr/arch-desktop"
-cp "$repo"/config/hypr/*.lua "$XDG_CONFIG_HOME/hypr/arch-desktop/"
+cp -R "$hypr/." "$XDG_CONFIG_HOME/hypr/"
 printf '\n-- personal edit\n' >> "$XDG_CONFIG_HOME/hypr/personal/appearance.lua"
 printf '%s\n' '-- generated' > "$XDG_CONFIG_HOME/hypr/noctalia.lua"
 printf '%s\n' '-- private local settings' > "$XDG_CONFIG_HOME/hypr/local.lua"
 printf '\n-- machine monitor edit\n' >> "$XDG_CONFIG_HOME/hypr/personal/monitors.lua"
 capture > "$TMP/out"
-grep -Fq 'WOULD UPDATE: profiles/personal/hyprland/personal/appearance.lua' "$TMP/out"
-if cmp -s "$profile/hyprland/personal/appearance.lua" "$XDG_CONFIG_HOME/hypr/personal/appearance.lua"; then exit 1; fi
+grep -Fq 'WOULD UPDATE: dotfiles/hypr/.config/hypr/personal/appearance.lua' "$TMP/out"
+if cmp -s "$hypr/personal/appearance.lua" "$XDG_CONFIG_HOME/hypr/personal/appearance.lua"; then exit 1; fi
 capture --write
-cmp "$profile/hyprland/personal/appearance.lua" "$XDG_CONFIG_HOME/hypr/personal/appearance.lua"
-[[ ! -e $profile/hyprland/local.lua && ! -e $profile/hyprland/noctalia.lua ]]
-if cmp -s "$profile/hyprland/personal/monitors.lua" "$XDG_CONFIG_HOME/hypr/personal/monitors.lua"; then exit 1; fi
+cmp "$hypr/personal/appearance.lua" "$XDG_CONFIG_HOME/hypr/personal/appearance.lua"
+[[ ! -e $hypr/local.lua && ! -e $hypr/noctalia.lua ]]
+if cmp -s "$hypr/personal/monitors.lua" "$XDG_CONFIG_HOME/hypr/personal/monitors.lua"; then exit 1; fi
 printf '\nhl.device({ name = "machine" })\n' >> "$XDG_CONFIG_HOME/hypr/personal/input.lua"
 if capture --write > "$TMP/out" 2>&1; then echo 'FAIL: device config accepted'; exit 1; fi
-cp "$profile/hyprland/personal/input.lua" "$XDG_CONFIG_HOME/hypr/personal/input.lua"
+cp "$hypr/personal/input.lua" "$XDG_CONFIG_HOME/hypr/personal/input.lua"
 rm "$XDG_CONFIG_HOME/hypr/personal/input.lua"
-ln -s "$profile/hyprland/personal/input.lua" "$XDG_CONFIG_HOME/hypr/personal/input.lua"
+ln -s "$hypr/personal/input.lua" "$XDG_CONFIG_HOME/hypr/personal/input.lua"
 if capture --write > "$TMP/out" 2>&1; then echo 'FAIL: symlink accepted'; exit 1; fi
 printf 'PASS: capture preview, explicit writes, GUI export filtering, security preservation, modular capture and rejection paths\n'

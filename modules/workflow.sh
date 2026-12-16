@@ -20,10 +20,7 @@ workflow_guard() {
     security_guard_firewall "${1:-vanilla}"
     security_guard_nft_file "${1:-vanilla}"
     security_guard_config /etc/sysctl.d/90-arch-desktop.conf "$ROOT/config/security/90-arch-desktop.conf"
-    local pin
-    pin=$(read_reviewed_commit "$ROOT/sources/brave-bin.commit") || die 'Reviewed Brave pin required.'
     read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit" >/dev/null || die 'Reviewed LazyVim pin required.'
-    brave_pin_current "$pin" || die 'Brave pin is not current or cannot be verified; maintainer review required.'
 }
 workflow_inventory() {
     local directory=$1 label=$2
@@ -44,30 +41,42 @@ workflow_required_packages() (
     files+=("$work/hardware.txt")
     case "$profile" in
         vanilla) ;;
-        personal) files+=("$(personal_package_dir)/desktop-required.txt" "$(personal_package_dir)/greeter-build.txt") ;;
+        personal) files+=("$(personal_package_dir)/desktop-required.txt") ;;
         *) die 'Invalid desktop profile.' ;;
     esac
     log 'Stage 1: full Arch upgrade and required package installation.'
-    required_package_stage standalone "${files[@]}" 2>&1 | tee -a "$LOG_FILE" || die 'Required package stage failed; restore the snapshot.'
+    required_package_stage combined "${files[@]}" 2>&1 | tee -a "$LOG_FILE" || die 'Required package stage failed; restore the snapshot.'
     required_package_stage prepared "${files[@]}"
-    if [[ $profile == personal ]]; then
-        greeter_version_supported "$(greeter_repository_version)" || die 'Official greeter is outside the reviewed personal recipe; review before continuing.'
-    fi
 )
 workflow_steps() {
-    local profile=${1:-vanilla}
+    local profile=${1:-vanilla} repo installed
+    WORKFLOW_GREETER_MODE=official
     workflow_required_packages "$profile"
+    if [[ $profile == personal ]]; then
+        repo=$(greeter_checked_repository_version) || exit 1
+        installed=$(pacman -Q noctalia-greeter) || die 'Official greeter must be installed first.'
+        [[ $installed == "noctalia-greeter $repo" ]] || die 'Installed greeter does not match the official repository version.'
+        if greeter_version_supported "$repo" && greeter_prepare_build_dependencies; then
+            WORKFLOW_GREETER_MODE=custom
+        else
+            WORKFLOW_GREETER_MODE=official-fallback
+            log "WARNING: Official greeter $repo retained (unreviewed version or unavailable build dependencies); skipping personal greeter appearance and sync setup."
+        fi
+    fi
     log 'Stage 2: desktop configuration.'
     desktop_install prepared
     log 'Stage 3: applications and reviewed packages.'
     apps_install defer-lazyvim
     if [[ $profile == personal ]]; then
         personal_packages_install prepared
+        if ! sudo -n /usr/bin/python3 -B "$ROOT/scripts/setup-greetd-keyring.py"; then
+            log 'WARNING: Optional greetd keyring integration skipped; review before enabling automatic unlock.'
+        fi
     fi
     log 'Stage 4: hardware, services and security.'
     integration_install prepared
     security_install "$profile" prepared
-    if [[ $profile == personal ]]; then
+    if [[ $WORKFLOW_GREETER_MODE == custom ]]; then
         greeter_install_custom install prepared
         sudo -n /usr/bin/python3 -B "$ROOT/scripts/install-personal-greeter.py"
         # Official constrained appearance-sync authorization for this login user only.
@@ -88,19 +97,26 @@ workflow_user_setup() {
         python3 "$ROOT/scripts/install-personal-fonts.py"
         python3 "$ROOT/scripts/install-personal-cursor.py"
         printf '%s\n' 'Applying personal desktop profile before first login.'
-        bash "$ROOT/scripts/apply-desktop.sh" --apply
+        if [[ ${WORKFLOW_GREETER_MODE:-custom} == official-fallback ]]; then
+            bash "$ROOT/scripts/apply-desktop.sh" --apply --no-greeter-sync --require-lazyvim
+        else
+            bash "$ROOT/scripts/apply-desktop.sh" --apply --require-lazyvim
+        fi
         python3 "$ROOT/scripts/app-compat.py" --apply
         python3 "$ROOT/scripts/personal-dotfiles.py" --apply
     fi
 }
 workflow_install() (
     local run keeper='' work='' lock lazy_commit profile=$1
+    local WORKFLOW_GREETER_MODE=official
     workflow_guard "$profile"
     lock="$(dirname "$LOG_FILE")/install.lock"
     # Persistent lock on failure: a partial package transaction is not safe to retry blindly.
     mkdir -- "$lock" || die 'Previous or concurrent installation detected; restore clean snapshot before retrying.'
     run=$(mktemp -d -- "$(dirname "$LOG_FILE")/install.XXXXXXXX")
     printf '%s\n' "$run" > "$lock/run"
+    # Keep the diagnostic log discoverable even when installation fails.
+    printf '%s\n' "$LOG_FILE" > "$run/log-path"
     trap 'if [[ -n $keeper ]]; then kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; fi; if [[ -n $work ]]; then rm -rf -- "$work"; fi; sudo -k >/dev/null 2>&1 || true; if [[ ! -f $run/complete ]]; then printf "Incomplete install: %s. Restore the pre-install snapshot.\n" "$run" >&2; fi' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
@@ -128,14 +144,20 @@ workflow_install() (
     verify_manifest_packages
     workflow_user_setup "$profile" 2>&1 | tee -a "$LOG_FILE"
     if [[ $profile == personal ]]; then
-        required_package_stage prepared "$(personal_package_dir)/desktop-required.txt" "$(personal_package_dir)/greeter-build.txt"
+        required_package_stage prepared "$(personal_package_dir)/desktop-required.txt"
+        if [[ $WORKFLOW_GREETER_MODE == custom ]]; then
+            required_package_stage prepared "$(personal_package_dir)/greeter-build.txt"
+        fi
     fi
     workflow_inventory "$run" after
-    printf '%s\n' "$LOG_FILE" > "$run/log-path"
+    printf '%s\n' "$WORKFLOW_GREETER_MODE" > "$run/greeter-mode"
     if [[ $profile == personal ]]; then
         personal_report "$run/personal-package-failures.txt"
     fi
     touch "$run/complete"
+    if [[ $WORKFLOW_GREETER_MODE == official-fallback ]]; then
+        log 'WARNING: Personal greeter customizations skipped; official greeter retained. Review the custom recipe before enabling those features.'
+    fi
     # Keep the lock as a completion marker: this is an installer, not an updater.
     if [[ $profile == personal && ${#PERSONAL_FAILURES[@]} -gt 0 ]]; then
         log "Desktop installation complete; personal packages incomplete. Record: $run. See the failure report and retry separately."
@@ -145,7 +167,7 @@ workflow_install() (
 )
 
 workflow_update() (
-    local keeper='' work='' pin
+    local keeper='' personal=false
     [[ -f $(dirname "$LOG_FILE")/install.lock/run ]] || die 'Full installation record required.'
     local run
     run=$(cat "$(dirname "$LOG_FILE")/install.lock/run")
@@ -154,28 +176,28 @@ workflow_update() (
     pacman -Q brave-bin >/dev/null || die 'Expected Brave package missing.'
     security_package_policy
     if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
+        personal=true
         validate_manifests "$ROOT/packages" "$(personal_package_dir)"
     fi
     sudo -v
     (while sleep 30; do sudo -n -v || exit; done) &
     keeper=$!
-    trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; if [[ -n $work ]]; then rm -rf -- "$work"; fi; sudo -k >/dev/null 2>&1 || true' EXIT
+    trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; sudo -k >/dev/null 2>&1 || true' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
+    if [[ $personal == true ]]; then
         personal_reset_failures
         personal_official_install update
         greeter_install_custom update 2>&1 | tee -a "$LOG_FILE"
-        personal_aur_install
-        personal_report "${LOG_FILE}.optional-failures.txt"
     else
         sudo -n pacman -Syu --noconfirm 2>&1 | tee -a "$LOG_FILE"
     fi
-    pin=$(read_reviewed_commit "$ROOT/sources/brave-bin.commit") || die 'Official updates applied; Brave pin missing. Review and update separately.'
-    brave_pin_current "$pin" || die 'Official updates applied; Brave pin is stale or unavailable. Review and publish a new pin promptly.'
-    work=$(mktemp -d)
-    brave_prepare "$work/brave" "$pin"
-    brave_install "$work/brave" 2>&1 | tee -a "$LOG_FILE"
+    aur_update_helper
+    brave_install
+    if [[ $personal == true ]]; then
+        personal_aur_install
+        personal_report "${LOG_FILE}.optional-failures.txt"
+    fi
     if (( ${#PERSONAL_FAILURES[@]} )); then
         log 'System update completed with personal package failures; see the optional failure report.'
         exit 2

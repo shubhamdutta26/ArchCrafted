@@ -68,21 +68,11 @@ bash install.sh --check
 The archive path assumes you copied it into the guest's home. This transfer
 is for local development, not public release verification.
 
-## 3. Check source freshness, then install
+## 3. Check Arch news, then install
 
-In the guest from the installer directory:
-
-```bash
-pin=$(cat sources/brave-bin.commit)
-remote=$(git ls-remote --exit-code https://aur.archlinux.org/brave-bin.git refs/heads/master)
-printf 'Reviewed: %s\nUpstream: %s\n' "$pin" "$remote"
-```
-
-Proceed only if the upstream hash matches the reviewed hash. If it differs,
-stop, inspect the new recipe and all changed executable/install files on the
-maintainer machine, and regenerate the source archive after review. Never
-blindly replace the pin to bypass the guard. Also inspect Arch news before
-upgrades: https://archlinux.org/news/. Take the clean snapshot if not yet done.
+Read https://archlinux.org/news/ before upgrades. Take the clean snapshot if
+not yet done. Yay uses the current AUR recipes without a commit freshness gate;
+review and accept that trust model before installation.
 
 Run once, from a local TTY as the ordinary user:
 
@@ -128,7 +118,7 @@ sudo nft list table inet arch_desktop
 sudo nft list ruleset
 sudo -l
 sudo stat -c '%U:%G %a %n' /opt/brave-bin/chrome-sandbox
-sudo find /var/lib -maxdepth 1 -name 'adbrave-*' -print
+yay --version
 pacman-conf SigLevel
 pacman-conf --repo-list
 ```
@@ -136,7 +126,7 @@ pacman-conf --repo-list
 Expect active IPv4/IPv6 input and forward drop policies, outbound accept,
 only expected rules, trusted official repository package signatures, normal
 sudo authentication, sandbox file root-owned with mode 4755 as specified in
-the reviewed recipe, and no leftover temporary Brave build state. Inspect
+the current recipe, and a functioning Yay helper. Inspect
 per-repo effective SigLevel (`pacman-conf --repo core SigLevel` and `extra`,
 plus `multilib` if enabled). File mode alone does not prove the sandbox works.
 
@@ -155,6 +145,7 @@ Mark PASS, FAIL, or N/A with a reason; never mark an unperformed test PASS.
 | Kitty | Vanilla Super+Q / personal Super+Return opens default terminal | Pending |
 | Strata | Vanilla Super+E / personal Super+Shift+F opens home; file operations and removable storage work | Pending |
 | Strata theme | Noctalia light/dark updates Strata and chooser; no automatic greeter authentication | Pending |
+| Personal first graphical login | With no cached community themes, Strata and a newly opened LazyVim use the selected Noctalia palette during the first session; Proton VPN GUI launches once if installed. Repeat with delayed Wi-Fi; no second reboot required | Pending |
 | Strata updates | Stable channel, signed in-app update workflow; reveal and chooser still work after update | Pending |
 | Strata chooser | Brave upload, Save As, cancellation and downloaded-file reveal; Hyprland screen sharing remains functional | Pending |
 | RealtimeKit | D-Bus activation and no portal startup warnings | Pending |
@@ -190,13 +181,11 @@ clean-arch. Perform the following on disposable clones/snapshots, not the host.
 - Second install rejection: from a local TTY (after logging out), a repeated
   combined install must fail without replacing application data. Record the
   reason; existing greeter/config guards may fire before the lock guard.
-- Stale Brave pin: on a disposable clean snapshot modify a copy of the pin to
-  40 zeroes; verify combined install refuses before package transactions.
-  Restore clean-arch afterward; do not use a deliberately invalid tree.
-- Update: from an installed snapshot with reviewed current Brave pin and no
-  custom repositories run `bash install.sh --update`; reboot, rerun smoke and
-  browser tests. Repeat with a stale pin on a disposable clone: the official
-  upgrade may succeed but Brave must fail closed; restore the clone afterward.
+- AUR failure: on a disposable clone, test unavailable AUR recipes/network,
+  verify optional failures are recorded and required Brave failures are fatal.
+- Update: from an installed snapshot run `bash install.sh --update`; verify
+  official packages, the Yay helper and managed AUR applications, reboot and
+  rerun smoke/browser tests. Do not treat a failed required update as success.
 - Failure/recovery: on a disposable guest interrupt a running install and
   confirm no completion marker was written; capture the log and restore the
   clean snapshot. Verify base networking/TTY and repeat a clean install.
@@ -248,6 +237,7 @@ second mode on top of the first. In both, verify `~/Pictures/Screenshots`
 exists, `starship --version`, `gh --version`, Git defaults and Bash startup.
 On the personal installation additionally check:
 
+- If the installation record reports `official-fallback`, verify ordinary graphical login and confirm automatic greeter sync is off. Skip the custom-only appearance and handoff checks below until the reviewed recipe and authorization have been restored. Record the official package version and fallback reason.
 - On the actual login screen, select Nord, Gruvbox and Catppuccin. Confirm square corners, 100% scale and immediate mapped wallpaper changes. Log in after each selection and verify the desktop palette and wallpaper match. Test Synced (retain desktop appearance), an unmapped scheme (retain desktop wallpaper), and ordinary login. Restart Noctalia after a manual desktop theme change and verify the login choice is not reapplied. Test an explicit nonzero greeter corner radius and restore zero afterward. Record the custom package version and `sudo pacman -Qkk noctalia-greeter` output.
 - A clean spare physical PC or disposable drive is an acceptable alternative to a clean VM for native installation testing; keep independent backups or a disk image for recovery. Do not run the combined installer over a working desktop.
 

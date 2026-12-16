@@ -27,9 +27,3 @@ lazygit
 tree-sitter-cli
 # LazyVim clipboard integration uses wl-clipboard from desktop.txt.
 # Neovim, udisks2 and xdg-utils are already listed in other manifests.
-# Reviewed Brave recipe dependencies (install before isolated makepkg).
-alsa-lib
-gtk3
-libxss
-nss
-ttf-dejavu

@@ -1,20 +1,43 @@
 #!/usr/bin/env bash
 # Reviewed personal greeter recipe. Never hold back security updates or downgrade.
-GREETER_BASE_VERSION=1.7.2-2
-GREETER_CUSTOM_VERSION=1.7.2-2.2
+GREETER_BASE_VERSION=1.7.3-1
+GREETER_CUSTOM_VERSION=1.7.3-1.2
 
 greeter_repository_version() {
     LC_ALL=C pacman -Si -- noctalia-greeter | awk '$1 == "Version" && $2 == ":" {print $3}'
+}
+
+# Both fresh installs and updates require a single, successful repository result.
+greeter_checked_repository_version() {
+    local repo
+    repo=$(greeter_repository_version) || die 'Cannot determine official greeter version.'
+    [[ -n $repo && $repo != *$'\n'* ]] || die 'Invalid official greeter version.'
+    printf '%s\n' "$repo"
 }
 
 greeter_version_supported() {
     [[ $1 == "$GREETER_BASE_VERSION" ]]
 }
 
+# Build tools are optional for a fresh personal install. Only a failed
+# download/resolution can fall back; a failed package write remains fatal.
+greeter_prepare_build_dependencies() {
+    local entries
+    local -a packages
+    entries=$(package_targets "$ROOT/profiles/personal/packages/greeter-build.txt") || die 'Cannot collect greeter build tools.'
+    [[ -n $entries ]] || die 'Missing greeter build tools.'
+    mapfile -t packages <<< "$entries"
+    if ! personal_official_download -S "${packages[@]}"; then
+        personal_check_database
+        return 1
+    fi
+    personal_pacman -S --needed --noconfirm -- "${packages[@]}" || die 'Greeter build dependency transaction failed; stop and inspect.'
+    required_package_stage prepared "$ROOT/profiles/personal/packages/greeter-build.txt"
+}
+
 greeter_install_custom() (
     local mode=$1 repo installed id state recipe artifact candidate item comparison
-    repo=$(greeter_repository_version) || die 'Cannot determine official greeter version.'
-    [[ -n $repo && $repo != *$'\n'* ]] || die 'Invalid official greeter version.'
+    repo=$(greeter_checked_repository_version) || exit 1
     if ! greeter_version_supported "$repo"; then
         if [[ $mode == update ]]; then
             log "WARNING: Official greeter $repo is outside the reviewed custom recipe; retaining the official upgrade. Custom appearance features may be unavailable. Review and rebase the recipe."
@@ -57,7 +80,7 @@ greeter_install_custom() (
     for item in PKGBUILD noctalia-greeter-square-corners.patch noctalia-greeter-theme-wallpapers.patch noctalia-greeter-session-theme.patch; do
         sudo -n install -o root -g root -m 644 -- "$ROOT/packages/custom/noctalia-greeter/$item" "$recipe/$item"
     done
-    # Same isolation as the reviewed Brave build. No build access to the caller's home or sudo.
+    # Isolated greeter build: no build access to the caller's home or sudo.
     # shellcheck disable=SC2016
     sudo -n systemd-run --unit="$id" --wait --pipe --collect --expand-environment=no \
         --property="User=$id" --property="Group=$id" --property="StateDirectory=$id" \

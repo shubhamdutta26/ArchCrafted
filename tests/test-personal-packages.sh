@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
+# Indirectly invoked mocks in subshells.
+# shellcheck disable=SC2329,SC2031
 set -Eeuo pipefail
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 # shellcheck source=modules/common.sh
 source "$ROOT/modules/common.sh"
 # shellcheck source=modules/manifests.sh
 source "$ROOT/modules/manifests.sh"
-# shellcheck source=modules/sources.sh
-source "$ROOT/modules/sources.sh"
+# shellcheck source=modules/aur.sh
+source "$ROOT/modules/aur.sh"
 # shellcheck source=modules/personal-packages.sh
 source "$ROOT/modules/personal-packages.sh"
 TMP=$(mktemp -d)
@@ -21,11 +23,14 @@ for name in "${official[@]}" "${aur[@]}"; do
     grep -Fxq "  $name" "$TMP/personal"
     if grep -Fxq "  $name" "$TMP/vanilla"; then exit 1; fi
 done
-grep -Fq 'personal reviewed AUR packages' "$TMP/personal"
+grep -Fq 'personal AUR packages via Yay' "$TMP/personal"
 grep -Fxq '  gnome-keyring' "$TMP/personal"
-if grep -Eq '^  (btop|chipass)$' "$TMP/personal"; then exit 1; fi
+if grep -Eq '^  (btop|chipass|ttf-firacode-nerd)$' "$TMP/personal"; then exit 1; fi
+for name in stow cmake gcc-fortran shellcheck zram-generator; do
+    grep -Fxq "  $name" "$TMP/personal"
+done
 grep -Fxq '  localsend-bin' "$TMP/personal"
-grep -Fxq "    reviewed pin: $(read_reviewed_commit "$ROOT/sources/localsend-bin.commit")" "$TMP/personal"
+grep -Fxq '  r-air-bin' "$TMP/personal"
 for name in texlive-xetex texlive-fontsrecommended texlive-latexrecommended texlive-latexextra texlive-plaingeneric texlive-luatex texlive-fontsextra; do
     grep -Fxq "  $name" "$TMP/personal"
 done
@@ -38,38 +43,38 @@ cp "$personal/official.txt" "$TMP/manifests/official.txt"
 printf '%s\n' '--noconfirm' >> "$TMP/manifests/official.txt"
 if (validate_manifests "$ROOT/packages" "$TMP/manifests") > "$TMP/failure" 2>&1; then exit 1; fi
 grep -Fq 'Invalid package' "$TMP/failure"
+cp "$personal/official.txt" "$TMP/manifests/official.txt"
+printf 'unapproved-aur-package\n' >> "$TMP/manifests/aur.txt"
+if (validate_manifests "$ROOT/packages" "$TMP/manifests") > "$TMP/failure" 2>&1; then exit 1; fi
+grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
 (
-    personal_aur_pin_current() { [[ $2 =~ ^[0-9a-f]{40}$ ]]; }
-    personal_aur_build_install() { printf '%s %s\n' "$1" "$2" >> "$TMP/builds"; }
+    aur_ensure_helper() { :; }
+    aur_install_target() { printf '%s\n' "$1" >> "$TMP/builds"; }
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() {
         printf '%s\n' "$*" >> "$TMP/calls"
-        if [[ $3 == -S && $4 == --needed ]]; then printf '%s\n' "$@" > "$TMP/transaction"; fi
+        if [[ $3 == -S && $4 == --needed && ${!#} != git ]]; then printf '%s\n' "$@" > "$TMP/transaction"; fi
     }
     # shellcheck disable=SC2032
     pacman() { return 0; }
-    personal_packages_install
+    personal_packages_install standalone
     personal_report
     [[ ${#PERSONAL_FAILURES[@]} == 0 ]]
-    printf '%s\n' -n pacman -S --needed --noconfirm -- "${official[@]}" base-devel git bash sqlite libxkbcommon \
-        alsa-lib at-spi2-core cairo dbus expat glib2 gtk3 libcups libsecret \
-        libx11 libxcb libxcomposite libxdamage libxext libxfixes libxkbfile \
-        libxrandr mesa nspr nss pango systemd-libs xdg-utils \
-        fuse2 xdg-user-dirs libayatana-appindicator libayatana-indicator > "$TMP/expected"
+    printf '%s\n' -n pacman -S --needed --noconfirm -- "${official[@]}" > "$TMP/expected"
     cmp -s "$TMP/transaction" "$TMP/expected"
     [[ $(sed -n '1p' "$TMP/calls") == '-n pacman -Syu --downloadonly --needed --noconfirm --' ]]
     [[ $(sed -n '2p' "$TMP/calls") == '-n pacman -Su --needed --noconfirm' ]]
     for name in "${aur[@]}"; do
-        grep -Fxq "$name $(read_reviewed_commit "$ROOT/sources/$name.commit")" "$TMP/builds"
+        grep -Fxq "$name" "$TMP/builds"
     done
     [[ $(wc -l < "$TMP/builds") == "${#aur[@]}" ]]
-    personal_aur_pin_current() { [[ $1 != "${aur[0]}" ]]; }
-    personal_aur_build_install() { [[ $1 != "${aur[1]}" ]]; }
+    aur_install_target() { [[ $1 != "${aur[0]}" && $1 != "${aur[1]}" ]]; }
     personal_check_database() { :; }
-    personal_packages_install
+    personal_packages_install standalone
     [[ ${#PERSONAL_FAILURES[@]} == 2 ]]
     personal_report "$TMP/report" > "$TMP/summary"
-    grep -Fq "${aur[0]}: AUR pin stale" "$TMP/report"
-    grep -Fq "${aur[1]}: isolated AUR installation failed" "$TMP/report"
+    grep -Fq "${aur[0]}: Yay installation or update failed" "$TMP/report"
+    grep -Fq "${aur[1]}: Yay installation or update failed" "$TMP/report"
     grep -Fq 'Optional package failures' "$TMP/summary"
     # Missing packages with a recorded reason must not be reported twice.
     # shellcheck disable=SC2032
@@ -82,6 +87,7 @@ grep -Fq 'Invalid package' "$TMP/failure"
 )
 # Prepared mode never refreshes or upgrades again after the combined transaction.
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() { printf '%s\n' "$*" >> "$TMP/prepared"; }
     personal_official_install prepared
     [[ $(wc -l < "$TMP/prepared") == 2 ]]
@@ -91,25 +97,29 @@ grep -Fq 'Invalid package' "$TMP/failure"
 )
 # A failed mutating optional transaction is fatal even when the database is consistent.
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() { [[ $3 != -S || $4 == --downloadonly ]]; }
     personal_check_database() { :; }
     if (personal_official_install prepared) > "$TMP/failure" 2>&1; then exit 1; fi
     grep -Fq 'Optional package transaction failed' "$TMP/failure"
 )
-# A failed AUR package write is fatal, unlike a rejected or unavailable build.
+# A database failure from the shared AUR handler must stop optional installs.
 (
-    personal_aur_pin_current() { return 0; }
-    personal_aur_build_install() { return 70; }
-    personal_check_database() { :; }
+    aur_ensure_helper() { :; }
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
+    aur_yay_install() { return 1; }
+    personal_check_database() { die 'Package database consistency check failed'; }
     if (personal_aur_install) > "$TMP/failure" 2>&1; then exit 1; fi
-    grep -Fq 'AUR package transaction failed' "$TMP/failure"
+    grep -Fq 'Package database consistency check failed' "$TMP/failure"
 )
 # Failed optional batch downloads: retry, isolate a bad package, continue others.
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sleep() { :; }
     declare -A installed=()
     # shellcheck disable=SC2032
     pacman() { [[ $1 == -Dk || ${installed[${3:-none}]+yes} ]]; }
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() {
         local package=${!#}
         case "$3:$4" in
@@ -129,7 +139,9 @@ grep -Fq 'Invalid package' "$TMP/failure"
 )
 # Required upgrade failure remains fatal; no optional installs are attempted.
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sleep() { :; }
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() { printf '%s\n' "$3" >> "$TMP/retries"; return 1; }
     if (personal_official_install) > "$TMP/failure" 2>&1; then exit 1; fi
     grep -Fq 'Required system upgrade downloads failed' "$TMP/failure"
@@ -137,7 +149,9 @@ grep -Fq 'Invalid package' "$TMP/failure"
 )
 # A failed optional download must not hide a locked or inconsistent database.
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sleep() { :; }
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() { [[ $3 != -S ]]; }
     personal_check_database() { die 'Package database consistency check failed'; }
     if (personal_official_install) > "$TMP/failure" 2>&1; then exit 1; fi
@@ -145,24 +159,11 @@ grep -Fq 'Invalid package' "$TMP/failure"
 )
 # A failed optional transaction with an inconsistent database remains fatal.
 (
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() { [[ $3 != -S || $4 == --downloadonly ]]; }
     personal_check_database() { die 'Package database consistency check failed'; }
     if (personal_official_install) > "$TMP/failure" 2>&1; then exit 1; fi
     grep -Fq 'Package database consistency check failed' "$TMP/failure"
 )
-(
-    for name in "${aur[@]}"; do
-        pin=$(read_reviewed_commit "$ROOT/sources/$name.commit")
-        timeout() { printf '%s\trefs/heads/master\n' "$pin"; }
-        personal_aur_pin_current "$name" "$pin"
-        if personal_aur_pin_current "$name" 0000000000000000000000000000000000000000; then exit 1; fi
-        if personal_aur_pin_current unreviewed "$pin"; then exit 1; fi
-        grep -Fxq "    reviewed pin: $pin" "$TMP/personal"
-    done
-)
-grep -Fq -- '--property=ProtectHome=yes' "$ROOT/modules/personal-packages.sh"
-grep -Fq -- '--property=NoNewPrivileges=yes' "$ROOT/modules/personal-packages.sh"
-grep -Fq 'makepkg --verifysource --noconfirm' "$ROOT/modules/personal-packages.sh"
-if grep -Eq 'makepkg .*--syncdeps|makepkg .*--skip' "$ROOT/modules/personal-packages.sh"; then exit 1; fi
 if bash "$ROOT/install.sh" --install-personal-packages --profile personal > "$TMP/failure" 2>&1; then exit 1; fi
 printf '%s\n' 'PASS: personal packages tests'

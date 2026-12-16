@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Never execute a moving AUR recipe or starter branch.
+# Reviewed source checkout for the pinned LazyVim starter.
 read_reviewed_commit() {
     local file=$1 value
     value=$(grep -vE '^(#|[[:space:]]*$)' "$file") || return 1
