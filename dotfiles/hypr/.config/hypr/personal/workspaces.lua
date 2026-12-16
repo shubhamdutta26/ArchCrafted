@@ -69,38 +69,58 @@ end
 
 local observed, applied, pending
 local max_id = 10
+local function topology(outputs)
+    local names = {}
+    for i, m in ipairs(outputs) do names[i] = m.name end
+    return names, table.concat(names, "|")
+end
+
+local function allocation(names)
+    local target, first = {}, {}
+    local id = 1
+    for i, count in ipairs(counts(#names)) do
+        first[names[i]] = id
+        for _ = 1, count do target[id] = names[i]; id = id + 1 end
+    end
+    return target, first, id - 1
+end
+
+local function register_rules(names, target, first, total)
+    max_id = math.max(max_id, total)
+    for n = 1, max_id do
+        -- Overflow remains accessible but no longer persistent.
+        hl.workspace_rule({ workspace = tostring(n),
+            monitor = target[n] or names[1], persistent = target[n] ~= nil,
+            default = first[target[n] or names[1]] == n })
+    end
+end
+
+-- Rules are cleared on every config reload. Restore them during parsing,
+-- before Hyprland reconciles monitors and persistent workspaces. Do not
+-- dispatch any workspace moves from the config parser.
+local initial = monitors()
+if #initial > 0 then
+    local names, signature = topology(initial)
+    local target, first, total = allocation(names)
+    register_rules(names, target, first, total)
+    observed, applied, pending = signature, signature, true
+end
+
 local function sync()
     local outputs = monitors()
     if #outputs == 0 then
         observed, applied, pending = nil, nil, nil
         return
     end
-    local names = {}
-    for i, m in ipairs(outputs) do names[i] = m.name end
-    local signature = table.concat(names, "|")
-    -- Wait for the topology to settle, including the existing lid controller.
+    local names, signature = topology(outputs)
+    -- Wait for topology changes to settle, including the lid controller.
     if signature ~= observed then
         observed = signature
         return
     end
-
-    local target, first = {}, {}
-    local id = 1
-    for i, count in ipairs(counts(#outputs)) do
-        first[names[i]] = id
-        for _ = 1, count do target[id] = names[i]; id = id + 1 end
-    end
-    local total = id - 1
-
+    local target, first, total = allocation(names)
     if signature ~= applied then
-        max_id = math.max(max_id, total)
-        for n = 1, max_id do
-            -- Hyprland replaces the rule for the same workspace selector.
-            -- Overflow remains accessible but no longer persistent.
-            hl.workspace_rule({ workspace = tostring(n),
-                monitor = target[n] or names[1], persistent = target[n] ~= nil,
-                default = first[target[n] or names[1]] == n })
-        end
+        register_rules(names, target, first, total)
         applied, pending = signature, true
         return -- Allow the compositor to refresh rules before moving workspaces.
     end
@@ -114,13 +134,14 @@ local function sync()
             hl.dispatch(hl.dsp.workspace.move({ workspace = tostring(n), monitor = destination }))
         end
     end
-    -- When undocking, switch away from an empty, now nonpersistent workspace.
-    -- Occupied overflow and named/special workspaces are not removed.
-    if #outputs == 1 then
-        local ws = outputs[1].active_workspace
-        if ws and type(ws.id) == "number" and ws.id > total
-            and ws.id <= max_id and ws.is_empty then
-            outputs[1]:set_workspace({ workspace = tostring(first[names[1]]) })
+    -- Repair empty fallback workspaces (including IDs above ten) left by
+    -- earlier monitor transitions. Never switch away from occupied overflow
+    -- or named/special workspaces. Re-query monitors after dispatching moves.
+    for _, m in ipairs(monitors()) do
+        local ws = m.active_workspace
+        if first[m.name] and ws and type(ws.id) == "number" and ws.id > total
+            and ws.is_empty then
+            m:set_workspace({ workspace = tostring(first[m.name]) })
         end
     end
 end

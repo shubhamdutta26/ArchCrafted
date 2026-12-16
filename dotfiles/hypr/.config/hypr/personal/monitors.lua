@@ -65,6 +65,27 @@ local function sync_laptop_panel()
 end
 
 -- Hyprland 0.57.2 can crash while tearing down timers in --verify-config.
+-- Reload clears runtime monitor rules before this module is parsed. Keep a
+-- closed internal panel disabled during that reload, even if it is already
+-- disabled. Otherwise the catch-all rule can briefly enable it and relocate
+-- workspaces/focus before the lid timer has a chance to run.
+if #lid_paths > 0 and os.getenv("ARCH_DESKTOP_VERIFY_CONFIG") ~= "1"
+    and lid_closed() then
+    local panels, external = {}, false
+    for _, m in ipairs(hl.get_monitors({ all = true })) do
+        if m.name:match("^eDP") or m.name:match("^LVDS") or m.name:match("^DSI") then
+            panels[#panels + 1] = m.name
+        elseif m.name ~= "FALLBACK" and m.enabled and not m.is_mirror then
+            external = true
+        end
+    end
+    if external then
+        for _, name in ipairs(panels) do
+            hl.monitor({ output = name, disabled = true })
+        end
+    end
+end
+
 -- Skip runtime registration only in an explicitly marked validation process.
 if #lid_paths > 0 and os.getenv("ARCH_DESKTOP_VERIFY_CONFIG") ~= "1" then
     -- A small in-process timer avoids depending on switch callback delivery.
