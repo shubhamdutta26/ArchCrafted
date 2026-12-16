@@ -247,15 +247,17 @@ Strata release pinning and an Arch snapshot strategy are release blockers.
 
 ## Signed development release mechanism
 
-Maintainer: choose a signing key independently (never store private keys in
-Git). Review the tree and create a committed tag matching VERSION. For example:
+Maintainer: first complete the [licensing review](LICENSING.md) and release
+acceptance appropriate to the candidate. Do not publish unresolved third-party
+assets. Choose a signing key independently (never store private keys in Git).
+Review the tree and create a committed tag matching VERSION. For example:
 
 ```bash
-git tag -a v0.7.0-dev -m 'Development test release'
-bash scripts/sign-release.sh v0.7.0-dev YOUR_40_HEX_SIGNING_FINGERPRINT
+git tag -a v0.8.0-rc.1 -m 'First release candidate'
+bash scripts/sign-release.sh v0.8.0-rc.1 YOUR_40_HEX_SIGNING_FINGERPRINT
 ```
 
-Upload `build/archcrafted-v0.7.0-dev.tar.gz` and its detached `.sig` file to the
+Upload `build/archcrafted-v0.8.0-rc.1.tar.gz` and its detached `.sig` file to the
 matching GitHub Release. Stable signing is deliberately blocked in this script
 until release acceptance. Do not publish development releases as stable.
 For consumers, distribute the public keyring and the bootstrap script through
@@ -263,7 +265,7 @@ an independently trusted channel, and verify their provenance. The keyring
 must contain only trusted release keys. From a local trusted copy:
 
 ```bash
-bash bootstrap.sh OWNER/REPO v0.7.0-dev /absolute/path/to/trusted-release-keyring.gpg
+bash bootstrap.sh OWNER/REPO v0.8.0-rc.1 /absolute/path/to/trusted-release-keyring.gpg
 ```
 
 New releases use the `archcrafted/` archive root. For an older release whose

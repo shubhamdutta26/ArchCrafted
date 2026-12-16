@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0-rc.1
+
+- Prepare the first dotfiles-first release candidate. The installer version, README and release guide now agree.
+- Support numbered release-candidate tags in signed release tooling without enabling stable signing. Test both development and candidate archive layouts and signatures.
+- Add MIT terms for original ArchCrafted contributions and document separate third-party licensing and unresolved wallpaper provenance. Public release remains gated.
+- Includes the refactor, fallback fixes, recovery logging, CI compatibility and beginner maintenance guides listed in the development history below. Final native acceptance and recovery remain pending.
+
 ## 0.7.0-dev
 
 ### Dotfiles-first refactor and release preparation

@@ -304,7 +304,9 @@ See [acceptance](ACCEPTANCE.md) and [release gates](RELEASE.md).
 
 Before publishing, review the version, changelog, licensing, private Git
 history and independently trusted release keys. The signing script currently
-permits development tags only. For a new, unpublished development version,
+permits development and numbered release-candidate tags only. Complete the
+[licensing review](LICENSING.md) before distributing any archive. For a new,
+unpublished prerelease version,
 set VERSION and commit it, then create the matching annotated tag and sign
 with your independently verified 40-hex fingerprint:
 

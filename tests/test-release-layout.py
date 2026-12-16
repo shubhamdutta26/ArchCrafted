@@ -10,12 +10,12 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-TAG = 'v0.0.1-dev'
 
 
 @unittest.skipUnless(all(shutil.which(tool) for tool in ('git', 'gpg', 'gpgv')),
                      'Git and GnuPG required')
 class ReleaseLayout(unittest.TestCase):
+    TAG = 'v0.0.1-dev'
     @classmethod
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory(prefix='archcrafted-release-')
@@ -35,16 +35,17 @@ class ReleaseLayout(unittest.TestCase):
         cls.run_cmd('gpg', '--batch', '--output', str(cls.keyring), '--export', cls.key)
         cls.repo = cls.work / 'repo'
         cls.repo.mkdir()
-        (cls.repo / 'VERSION').write_text(TAG[1:] + '\n')
+        (cls.repo / 'VERSION').write_text(cls.TAG[1:] + '\n')
         (cls.repo / 'install.sh').write_text('#!/bin/bash\n[[ $1 == --install ]] || exit 3\nprintf "fixture installer invoked\\n"\n')
         cls.run_cmd('git', 'init', '-q', cwd=cls.repo)
         cls.run_cmd('git', 'add', '.', cwd=cls.repo)
         cls.run_cmd('git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
                     '-c', 'commit.gpgsign=false', 'commit', '-qm', 'fixture', cwd=cls.repo)
-        cls.run_cmd('git', '-c', 'tag.gpgSign=false', 'tag', TAG, cwd=cls.repo)
-        cls.run_cmd('bash', str(ROOT / 'scripts/sign-release.sh'), TAG, cls.key, cwd=cls.repo)
+        cls.run_cmd('git', '-c', 'tag.gpgSign=false', 'tag', cls.TAG, cwd=cls.repo)
+        cls.run_cmd('bash', str(ROOT / 'scripts/sign-release.sh'), cls.TAG, cls.key, cwd=cls.repo)
         cls.assets = cls.repo / 'build'
         cls.env['FIXTURE_ASSETS'] = str(cls.assets)
+        cls.env['FIXTURE_TAG'] = cls.TAG
         bin_dir = cls.work / 'bin'
         bin_dir.mkdir()
         curl = bin_dir / 'curl'
@@ -53,12 +54,12 @@ set -eu
 # The bootstrap passes the URL followed by -o and a local output path.
 [[ ${@: -2:1} == -o ]]
 url=${@: -3:1}
-[[ $url == https://github.com/Fixture/ArchCrafted/releases/download/v0.0.1-dev/* ]]
+[[ $url == https://github.com/Fixture/ArchCrafted/releases/download/"$FIXTURE_TAG"/* ]]
 cp -- "$FIXTURE_ASSETS/${url##*/}" "${@: -1}"
 ''')
         curl.chmod(0o700)
         cls.env['PATH'] = str(bin_dir) + ':' + cls.env['PATH']
-        cls.make_archive('arch-desktop', 'arch-desktop', TAG[1:])
+        cls.make_archive('arch-desktop', 'arch-desktop', cls.TAG[1:])
 
     @classmethod
     def run_cmd(cls, *args, cwd=None, check=True):
@@ -67,7 +68,7 @@ cp -- "$FIXTURE_ASSETS/${url##*/}" "${@: -1}"
 
     @classmethod
     def make_archive(cls, filename_prefix, root, version):
-        path = cls.assets / f'{filename_prefix}-{TAG}.tar.gz'
+        path = cls.assets / f'{filename_prefix}-{cls.TAG}.tar.gz'
         with tarfile.open(path, 'w:gz') as tar:
             for name, data in (('VERSION', version + '\n'),
                                ('install.sh', (cls.repo / 'install.sh').read_text())):
@@ -82,10 +83,22 @@ cp -- "$FIXTURE_ASSETS/${url##*/}" "${@: -1}"
         if os.geteuid() == 0:
             self.skipTest('bootstrap correctly requires normal user')
         return self.run_cmd('bash', str(ROOT / 'scripts/bootstrap.sh'),
-                            'Fixture/ArchCrafted', TAG, str(self.keyring), *extra, check=check)
+                            'Fixture/ArchCrafted', self.TAG, str(self.keyring), *extra, check=check)
+
+    def test_stable_and_invalid_candidate_signing_rejected(self):
+        for tag, message in (('v0.0.1', 'Stable signing is disabled'),
+                             ('v0.0.1-rc.0', 'Invalid tag'),
+                             ('v0.0.1-rc.01', 'Invalid tag'),
+                             ('v0.0.1-rc.foo', 'Invalid tag')):
+            with self.subTest(tag=tag):
+                result = self.run_cmd('bash', str(ROOT / 'scripts/sign-release.sh'),
+                                      tag, self.key, cwd=self.repo, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertFalse((self.assets / f'archcrafted-{tag}.tar.gz').exists())
 
     def test_signer_uses_new_names_and_root(self):
-        path = self.assets / f'archcrafted-{TAG}.tar.gz'
+        path = self.assets / f'archcrafted-{self.TAG}.tar.gz'
         self.assertTrue(Path(str(path) + '.sig').is_file())
         with tarfile.open(path) as tar:
             self.assertIn('archcrafted/install.sh', tar.getnames())
@@ -100,7 +113,7 @@ cp -- "$FIXTURE_ASSETS/${url##*/}" "${@: -1}"
                 self.assertIn('fixture installer invoked', result.stdout)
 
     def test_no_fallback_if_new_asset_missing(self):
-        path = self.assets / f'archcrafted-{TAG}.tar.gz'
+        path = self.assets / f'archcrafted-{self.TAG}.tar.gz'
         hidden = path.with_suffix('.hidden')
         path.rename(hidden)
         try:
@@ -111,7 +124,7 @@ cp -- "$FIXTURE_ASSETS/${url##*/}" "${@: -1}"
             hidden.rename(path)
 
     def test_tampered_signature_rejected(self):
-        path = self.assets / f'archcrafted-{TAG}.tar.gz.sig'
+        path = self.assets / f'archcrafted-{self.TAG}.tar.gz.sig'
         original = path.read_bytes()
         try:
             path.write_bytes(b'not a signature')
@@ -122,11 +135,11 @@ cp -- "$FIXTURE_ASSETS/${url##*/}" "${@: -1}"
             path.write_bytes(original)
 
     def test_signed_wrong_version_and_layout_rejected(self):
-        path = self.assets / f'archcrafted-{TAG}.tar.gz'
+        path = self.assets / f'archcrafted-{self.TAG}.tar.gz'
         sig = Path(str(path) + '.sig')
         original, signature = path.read_bytes(), sig.read_bytes()
         try:
-            for root, version in (('archcrafted', '9.9.9-dev'), ('arch-desktop', TAG[1:])):
+            for root, version in (('archcrafted', '9.9.9-dev'), ('arch-desktop', self.TAG[1:])):
                 with self.subTest(root=root, version=version):
                     sig.unlink()
                     self.make_archive('archcrafted', root, version)
@@ -136,6 +149,10 @@ cp -- "$FIXTURE_ASSETS/${url##*/}" "${@: -1}"
         finally:
             path.write_bytes(original)
             sig.write_bytes(signature)
+
+
+class CandidateReleaseLayout(ReleaseLayout):
+    TAG = 'v0.0.1-rc.1'
 
 
 if __name__ == '__main__':

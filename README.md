@@ -2,7 +2,7 @@
 
 Minimal, modular, security-focused Arch Linux + Hyprland + Noctalia, with
 a reproducible personal desktop profile.
-Status: **v0.7.0-dev** (release preparation). A fresh personal installation
+Status: **v0.8.0-rc.1** (release candidate; final clean-install validation pending). A fresh personal installation
 on physical hardware has been reported working. See [release readiness](docs/RELEASE.md)
 for verified results and outstanding stable-release gates.
 
@@ -217,5 +217,7 @@ only after graphical login on the disposable test system.
 
 See [roadmap](ROADMAP.md), [sources](docs/SOURCES.md), and [changelog](CHANGELOG.md).
 This repository is public. Review every captured diff for private information.
-Public visibility is not a license grant; no project license has been selected
-in this snapshot. See [release readiness](docs/RELEASE.md) before stable publication.
+ArchCrafted’s original contributions are offered under the [MIT License](LICENSE).
+Third-party materials retain their own terms; see [licensing and asset review](docs/LICENSING.md).
+Do not publish a release archive until redistribution rights and notices are verified.
+See [release readiness](docs/RELEASE.md) for the remaining gates.
