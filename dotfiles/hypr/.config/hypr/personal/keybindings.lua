@@ -51,6 +51,12 @@ hl.bind("SUPER + SHIFT + ALT + B", hl.dsp.exec_cmd("brave --incognito"))
 hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd("xdg-open \"$HOME\""))
 hl.bind("SUPER + SHIFT + N", hl.dsp.exec_cmd("kitty nvim"))
 
+-- Personal research applications: use desktop entries to retain launcher overrides.
+hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd("gtk-launch rstudio"))
+hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("gtk-launch positron"))
+hl.bind("SUPER + SHIFT + K", hl.dsp.exec_cmd("gtk-launch zettlr"))
+hl.bind("SUPER + SHIFT + Z", hl.dsp.exec_cmd("gtk-launch zotero"))
+
 -- Phase 2.8: native calculator and activity monitor; no optional app dependencies.
 hl.bind("SUPER + SHIFT + Q", hl.dsp.exec_cmd("noctalia msg panel-toggle launcher /calc"))
 hl.bind("XF86Calculator", hl.dsp.exec_cmd("noctalia msg panel-toggle launcher /calc"))

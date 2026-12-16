@@ -32,6 +32,10 @@ only their default bindings. The vanilla profile retains its original keymap.
 | Super+Shift+Alt+B | Brave private window |
 | Super+Shift+F | Default file manager (Strata) |
 | Super+Shift+N | Neovim / LazyVim in Kitty |
+| Super+Shift+R | RStudio |
+| Super+Shift+P | Positron |
+| Super+Shift+K | Zettlr |
+| Super+Shift+Z | Zotero |
 | Super+W / Super+Q | Close active window |
 | Super+T | Toggle floating (centered, 70% of monitor width and height) |
 
