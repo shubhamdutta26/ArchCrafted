@@ -25,5 +25,8 @@ fd
 fzf
 lazygit
 tree-sitter-cli
+# PDF viewer
+zathura
+zathura-pdf-poppler
 # LazyVim clipboard integration uses wl-clipboard from desktop.txt.
 # Neovim, udisks2 and xdg-utils are already listed in other manifests.
