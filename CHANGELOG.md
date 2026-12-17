@@ -2,6 +2,8 @@
 
 ## 0.8.0-rc.1
 
+- Optimize routine updates: retain the required full official upgrade and download retries, skip optional official transactions for matching installed/repository versions, and use one read-only AUR metadata request to avoid unnecessary Yay invocations. Missing or uncertain versions retain the existing install and failure paths.
+
 - Skip unchanged custom greeter rebuilds using a root-owned fingerprint of reviewed inputs, dependency versions and installed executables. Preserve isolated signed builds and upstream fallback; first migration update establishes the record. Native acceptance pending.
 
 - Prepare the first dotfiles-first release candidate. The installer version, README and release guide now agree.

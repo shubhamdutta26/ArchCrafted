@@ -51,6 +51,14 @@ bash tests/run.sh
 git diff --check
 ```
 
+Routine personal updates retain the full official upgrade, then compare
+installed optional package versions with the synchronized repositories. Matching
+versions avoid a separate optional download/install transaction. A single
+read-only AUR RPC v5 lookup checks managed AUR targets; only exact installed
+version matches skip Yay, and failed or incomplete metadata uses normal Yay
+checks. Fresh installs and standalone personal package installation keep their
+existing transaction paths.
+
 On a completed personal test installation, the normal updater installs new
 personal official targets. Changes to core manifests are not automatically
 reconciled by the updater: test those on a clean install and plan a separate

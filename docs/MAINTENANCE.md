@@ -33,6 +33,15 @@ recipe reviews and a step-by-step custom greeter maintenance workflow.
    and Brave, then the personal AUR applications when applicable. It uses noninteractive Pacman transactions
    after sudo authorization; do not run it until you have reviewed the update.
    Strata, LazyVim plugins and R libraries are not upgraded by this command.
+   On personal updates the full official download preparation and upgrade still
+   run. Afterward, only missing or version-mismatched optional official targets
+   need a separate transaction; if inventory comparison fails, all optional
+   targets are checked normally. One HTTPS request to the official AUR RPC
+   checks the managed targets (including the installed Yay helper). Matching
+   installed versions skip redundant Yay invocations; missing, mismatched or
+   unavailable metadata falls back to the existing per-package Yay workflow.
+   The helper usability check and Brave policy verification still run. This
+   is a version optimization, not a recipe trust or AUR integrity check.
    Newly listed personal official/AUR packages are included; the updater does
    not reconcile every changed core manifest or deploy all changed dotfiles.
 

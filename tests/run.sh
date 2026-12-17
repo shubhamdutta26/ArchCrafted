@@ -597,4 +597,6 @@ if ! bash tests/test-personal-packages.sh > "$TMP/personal-packages.out" 2>&1; t
     fail 'personal packages tests'
 fi
 pass 'personal packages manifest, plan, transaction and failure guards'
+bash tests/test-smart-package-updater.sh
+pass 'smart package updates, version filtering and AUR metadata fallback'
 printf '\n%d checks passed.\n' "$passed"

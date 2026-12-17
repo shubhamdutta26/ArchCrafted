@@ -167,7 +167,7 @@ workflow_install() (
 )
 
 workflow_update() (
-    local keeper='' personal=false
+    local keeper='' personal=false profile=vanilla
     [[ -f $(dirname "$LOG_FILE")/install.lock/run ]] || die 'Full installation record required.'
     local run
     run=$(cat "$(dirname "$LOG_FILE")/install.lock/run")
@@ -177,6 +177,7 @@ workflow_update() (
     security_package_policy
     if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
         personal=true
+        profile=personal
         validate_manifests "$ROOT/packages" "$(personal_package_dir)"
     fi
     sudo -v
@@ -191,6 +192,9 @@ workflow_update() (
         greeter_install_custom update 2>&1 | tee -a "$LOG_FILE"
     else
         sudo -n pacman -Syu --noconfirm 2>&1 | tee -a "$LOG_FILE"
+    fi
+    if ! aur_prepare_update_snapshot "$profile"; then
+        log 'AUR metadata unavailable; checking managed targets individually with Yay.'
     fi
     aur_update_helper
     brave_install

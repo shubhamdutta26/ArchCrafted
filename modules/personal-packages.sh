@@ -84,8 +84,33 @@ personal_optional_one() {
 personal_official_targets() {
     package_targets "$(personal_package_dir)/official.txt"
 }
+# After a successful full upgrade, only skip targets whose installed version
+# exactly matches the first enabled repository entry. Missing or ambiguous
+# packages still use the existing download/transaction/failure handling.
+personal_pending_official() {
+    local installed synced name version repo rest package
+    local -A local_versions=() repo_versions=()
+    installed=$(LC_ALL=C pacman -Q) || return 1
+    synced=$(LC_ALL=C pacman -Sl) || return 1
+    [[ -n $installed && -n $synced ]] || return 1
+    while read -r name version rest; do
+        [[ -n $name && -n $version && -z $rest ]] || return 1
+        local_versions[$name]=$version
+    done <<< "$installed"
+    while read -r repo name version rest; do
+        [[ -n $repo && -n $name && -n $version ]] || return 1
+        # pacman -Sl enumerates repos in configuration order.
+        if [[ ! ${repo_versions[$name]+present} ]]; then repo_versions[$name]=$version; fi
+    done <<< "$synced"
+    for package in "$@"; do
+        if [[ -z ${local_versions[$package]:-} || ${local_versions[$package]} != "${repo_versions[$package]:-}" ]]; then
+            printf '%s\n' "$package"
+        fi
+    done
+    return 0
+}
 personal_official_install() {
-    local mode=${1:-standalone} entries package
+    local mode=${1:-standalone} entries package pending
     local -a unique=()
     entries=$(personal_official_targets) || die 'Cannot collect optional package targets.'
     if [[ -n $entries ]]; then mapfile -t unique <<< "$entries"; fi
@@ -97,6 +122,19 @@ personal_official_install() {
         *) die 'Invalid personal package mode.' ;;
     esac
     (( ${#unique[@]} )) || return 0
+    if [[ $mode == update ]]; then
+        if pending=$(personal_pending_official "${unique[@]}"); then
+            unique=()
+            if [[ -n $pending ]]; then mapfile -t unique <<< "$pending"; fi
+            if (( ${#unique[@]} == 0 )); then
+                log 'Personal official packages are current; skipping optional package transactions.'
+                return 0
+            fi
+            log "Personal official packages needing attention: ${#unique[@]}."
+        else
+            log 'Cannot compare official package inventories; checking all personal targets normally.'
+        fi
+    fi
     if personal_official_download -S "${unique[@]}"; then
         if ! personal_pacman -S --needed --noconfirm -- "${unique[@]}"; then
             personal_check_database
