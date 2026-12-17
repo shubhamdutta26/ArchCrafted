@@ -10,9 +10,14 @@ import tomllib
 from desktop_preferences import dump_toml
 from desktop_prompt import safe_path, read_file, atomic_file
 from updater_widget_defaults import PLUGIN, SETTINGS
+from cheatsheet_categories import CATEGORY_FILE, category_index
 
 WORLD = 'noctalia/world_clock'
 CHEATSHEET = 'kenn/keybind-cheatsheet'
+CHEATSHEET_SETTINGS = {
+    'hyprland_parser': 'lua',
+    'hyprland_lua_config': '~/' + CATEGORY_FILE,
+}
 TAILSCALE = 'davemhammer/tailscale'
 HASS = 'pozzoo/hassio'
 TIMER = 'archcrafted-repository-check.timer'
@@ -73,7 +78,18 @@ def seed(home, profile, validate):
     }
     # Native declarative plugin configuration; no credentials, custom source,
     # background upgrade command, or Polkit policy is added.
-    data['plugin_settings'] = {PLUGIN: {**SETTINGS, 'ignore_packages': []}}
+    data['plugin_settings'] = {
+        PLUGIN: {**SETTINGS, 'ignore_packages': []},
+        CHEATSHEET: CHEATSHEET_SETTINGS.copy(),
+    }
+    # The plugin gets keys and descriptions from hyprctl; only its optional
+    # category scan needs a file. Avoid recursively scanning all Hyprland Lua
+    # modules in one CPU-budget-limited Noctalia callback (upstream #1263).
+    categories = safe_path(home, CATEGORY_FILE)
+    old_categories = read_file(categories)
+    category_entry = (category_index(profile), 0o600)
+    if old_categories is not None and old_categories != category_entry:
+        raise ValueError('Existing cheatsheet category file; review manually.')
     # The shell format works with both older and newer World Clock revisions.
     # Keep the independent bar clock widget settings unchanged.
     data.setdefault('shell', {})['time_format'] = '{:%I:%M %p}'
@@ -85,6 +101,10 @@ def seed(home, profile, validate):
     if read_file(config) != old:
         raise ValueError('Noctalia configuration changed during setup.')
     try:
+        if read_file(categories) != old_categories:
+            raise ValueError('Cheatsheet categories changed during setup.')
+        if old_categories is None:
+            atomic_file(categories, category_entry)
         atomic_file(config, entry)
         validate()
         if seed_zones:
@@ -95,6 +115,8 @@ def seed(home, profile, validate):
     except BaseException:
         if read_file(config) == entry:
             atomic_file(config, old)
+        if old_categories is None and read_file(categories) == category_entry:
+            atomic_file(categories, None)
         raise
 
 

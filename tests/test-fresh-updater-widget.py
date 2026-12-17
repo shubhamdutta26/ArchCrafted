@@ -31,6 +31,15 @@ class FreshWidgetTests(unittest.TestCase):
     def data(self):
         return tomllib.loads(self.config.read_text())
 
+    def assert_categories(self, profile, data):
+        categories = self.home / p.CATEGORY_FILE
+        self.assertEqual(data['plugin_settings'][p.CHEATSHEET], {
+            'hyprland_parser': 'lua',
+            'hyprland_lua_config': '~/' + p.CATEGORY_FILE,
+        })
+        self.assertEqual(categories.read_bytes(), p.category_index(profile))
+        self.assertEqual(categories.stat().st_mode & 0o777, 0o600)
+
     def test_personal_layout(self):
         self.personal()
         before = self.data()
@@ -45,7 +54,9 @@ class FreshWidgetTests(unittest.TestCase):
         self.assertEqual(after['plugins']['auto_update'], 'none')
         self.assertEqual(after['plugin_settings'], {
             p.PLUGIN: {**p.SETTINGS, 'ignore_packages': []},
+            p.CHEATSHEET: p.CHEATSHEET_SETTINGS,
         })
+        self.assert_categories('personal', after)
         self.assertEqual(after['shell']['time_format'], '{:%I:%M %p}')
         self.assertEqual(after['widget'].get('clock'), before['widget'].get('clock'))
         zones = self.home / p.WORLD_ZONES
@@ -75,6 +86,7 @@ class FreshWidgetTests(unittest.TestCase):
         self.assertTrue(after['widget']['weather']['peek'])
         self.assertEqual(after['shell']['time_format'], '{:%I:%M %p}')
         self.assertNotIn(p.WORLD, after['plugin_settings'])
+        self.assert_categories('vanilla', after)
         self.assertFalse((self.home / p.WORLD_ZONES).exists())
 
     def test_other_shell_settings_and_bar_clock_preserved(self):
@@ -114,6 +126,7 @@ class FreshWidgetTests(unittest.TestCase):
                 p.seed(self.home, 'personal', self.validate)
         self.assertEqual(self.config.read_bytes(), old)
         self.assertFalse(zones.exists())
+        self.assertFalse((self.home / p.CATEGORY_FILE).exists())
 
     def test_existing_settings_not_overwritten(self):
         self.personal()
@@ -137,9 +150,19 @@ class FreshWidgetTests(unittest.TestCase):
             p.seed(self.home, 'personal', self.validate)
         self.assertEqual(self.config.read_bytes(), old)
         self.assertFalse((self.home / p.WORLD_ZONES).exists())
+        self.assertFalse((self.home / p.CATEGORY_FILE).exists())
         self.config.unlink()
         with self.assertRaises(subprocess.CalledProcessError):
             p.seed(self.home, 'vanilla', self.validate)
+        self.assertFalse(self.config.exists())
+        self.assertFalse((self.home / p.CATEGORY_FILE).exists())
+
+    def test_existing_category_file_not_overwritten(self):
+        categories = self.home / p.CATEGORY_FILE
+        categories.write_text('user metadata')
+        with self.assertRaises(ValueError):
+            p.seed(self.home, 'vanilla', self.validate)
+        self.assertEqual(categories.read_text(), 'user metadata')
         self.assertFalse(self.config.exists())
 
     def test_symlink_rejected(self):

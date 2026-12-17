@@ -611,6 +611,7 @@ python3 tests/test-repository-updates.py
 pass 'GitHub metadata, repository history and deduplicated notifications'
 python3 tests/test-updater-widget.py
 pass 'Noctalia updater settings, explicit opt-in and recovery'
+python3 tests/test-cheatsheet-categories.py
 python3 tests/test-fresh-updater-widget.py
 pass 'fresh Noctalia plugin defaults, profile separation and notification timer'
 printf '\n%d checks passed.\n' "$passed"

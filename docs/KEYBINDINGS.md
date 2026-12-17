@@ -28,8 +28,28 @@ with `noctalia msg plugins enable kenn/keybind-cheatsheet`.
 The personal keymap and shared bindings use native Hyprland `description`
 metadata and numbered category headings. Inherited vanilla shortcuts and local
 overrides may still lack descriptions. Super+Shift+K still opens Zettlr.
-When adding a shortcut, include a description in its options table, preserving
-any existing flags. After changes, reload Hyprland and refresh the plugin cache:
+The installer points the plugin's Lua category scanner at the generated
+`~/.config/noctalia/archcrafted-keybind-categories.lua` file rather than
+recursively scanning Hyprland's configuration (upstream CPU-budget issue
+[#1263](https://github.com/noctalia-dev/community-plugins/issues/1263)). The
+actual shortcuts and descriptions still come from the live compositor. No
+extra process is started. Local descriptions without a matching category
+remain visible under Other.
+
+For existing installations, generate the file from the matching repo profile:
+
+```bash
+python3 scripts/cheatsheet_categories.py personal  # or vanilla
+```
+
+In Noctalia Settings → Plugins → Keybind Cheatsheet, set Hyprland Lua config
+to the generated path and Hyprland parser to Lua. This preserves GUI overrides
+and all other settings.
+
+When adding a shortcut in the repo, include a description in its options table,
+preserving any existing flags. Regenerate the category index with the command
+above after editing tracked shortcuts, then reload Hyprland and refresh the
+plugin cache:
 
 ```bash
 hyprctl reload
