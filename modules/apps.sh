@@ -76,11 +76,7 @@ apps_install() (
         strata_configure_portal
         lazyvim_install "$work/lazyvim"
     fi
-    xdg-mime default io.github.lgse.Strata.desktop inode/directory
-    # xdg-settings can invoke desktop-specific helpers; direct MIME registration works from TTY.
-    xdg-mime default brave-browser.desktop x-scheme-handler/http x-scheme-handler/https text/html
-    [[ $(xdg-mime query default inode/directory) == io.github.lgse.Strata.desktop ]] || die 'Strata MIME registration failed.'
-    [[ $(xdg-mime query default x-scheme-handler/https) == brave-browser.desktop ]] || die 'Brave MIME registration failed.'
+    python3 "$ROOT/scripts/setup-default-apps.py" --fresh || die 'Default application registration failed.'
     cat "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/applications.lua" >> "$work/hyprland.lua"
     install -m 600 "$work/hyprland.lua" "$hypr"
     log 'Applications installed. See docs/APPLICATIONS.md for post-reboot checks.'

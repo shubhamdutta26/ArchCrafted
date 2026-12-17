@@ -1,0 +1,9 @@
+# ArchCrafted defaults. Edit these associations before a fresh installation.
+[Default Applications]
+inode/directory=io.github.lgse.Strata.desktop;
+x-scheme-handler/http=brave-browser.desktop;
+x-scheme-handler/https=brave-browser.desktop;
+text/html=brave-browser.desktop;
+application/pdf=org.pwmt.zathura-pdf-poppler.desktop;
+text/plain=archcrafted-lazyvim.desktop;
+text/markdown=archcrafted-lazyvim.desktop;

@@ -15,6 +15,7 @@ libpulse
 libxkbcommon
 pango
 poppler-glib
+chromium
 vulkan-icd-loader
 wayland
 desktop-file-utils

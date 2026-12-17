@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=LazyVim
+Comment=Edit text files in Neovim using Kitty
+Exec=kitty nvim -- %F
+TryExec=kitty
+Icon=nvim
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;
