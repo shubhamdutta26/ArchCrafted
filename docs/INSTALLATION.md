@@ -170,6 +170,9 @@ local console access. Do not blindly downgrade Arch packages.
 
 ## Updates
 
+See [Smart updater](SMART-UPDATER.md) for native launcher setup, the optional
+Noctalia widget, GitHub notifications and installed-system acceptance tests.
+
 From a trusted, reviewed installer checkout on a system successfully installed
 with `--install`:
 

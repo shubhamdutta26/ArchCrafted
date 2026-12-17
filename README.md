@@ -15,6 +15,7 @@ It separates installing a fresh test PC from maintaining a working PC.
 | --- | --- |
 | Install or learn the desktop | [Start here](docs/START-HERE.md) |
 | Update my PC or troubleshoot | [Maintenance](docs/MAINTENANCE.md) |
+| Set up update notifications and Noctalia widget | [Smart updater](docs/SMART-UPDATER.md) |
 | Maintain packages and the custom Noctalia Greeter on GitHub | [Package maintenance](docs/PACKAGE-MAINTENANCE.md) |
 | Change shortcuts | [Keybindings](docs/KEYBINDINGS.md) |
 | Save and synchronize settings | [Dotfiles](docs/DOTFILES.md) |
@@ -23,8 +24,10 @@ It separates installing a fresh test PC from maintaining a working PC.
 | Test and publish a revision | [Release readiness](docs/RELEASE.md) |
 
 **Git pull updates the source checkout, not your installed packages.** On a
-completed ArchCrafted installation, use `bash install.sh --update` from a
-reviewed checkout after reading Arch news and backing up. Do not rerun the full
+completed ArchCrafted installation, use `archcrafted-update` (or
+`bash install.sh --update` from a reviewed checkout) after reading Arch news
+and backing up. See [smart updater setup](docs/SMART-UPDATER.md) for existing
+installations, read-only checks and optional desktop notifications. Do not rerun the full
 installer for maintenance.
 
 ## Target

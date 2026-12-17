@@ -23,6 +23,24 @@ or a new clean install. Record actual results for each future revision.
 | Recovery | Private user and root-owned system backups present; TTY login verified. Fixture rollback passed; live restoration and interrupted-install recovery pending. |
 | Firewall and GUI | Maintainer reported live firewall rules, LocalSend and desktop appearance working on earlier revision; repeat final checks. |
 
+## Smart updater acceptance evidence
+
+Maintainer-reported results on December 16, 2026, from the staged updater
+branch (not certification of the final revision):
+
+| Area | Result |
+| --- | --- |
+| Phase 1 | 67 source checks passed; fingerprint mode 0600/root; unchanged update skipped build in 8.76 s. |
+| Phase 2 | 68 checks passed; optional official and managed AUR transactions skipped when current. |
+| Phase 3 | 69 checks passed; launcher and read-only checker worked from home; initial pacman-contrib migration rebuilt greeter (22 upstream tests passed); next unchanged update 4.18 s with sudo cached. |
+| Phase 4 | 70 checks passed including ShellCheck; live GitHub status and user service succeeded. Timer schedule and live notification delivery not evidenced. |
+| Phase 5 | Native plugin IPC/configuration and update-button validation not yet evidenced. |
+
+The earlier 5m40s update included a greeter rebuild and a Brave download;
+these are not equivalent benchmark workloads. Re-run tests on the final
+revision; use the [smart updater acceptance checklist](SMART-UPDATER.md#final-acceptance-checklist-test-pc).
+The plugin is optional and should not be enabled automatically on new installs.
+
 ## Beginner release workflow
 
 1. Keep the working main PC unchanged; perform experiments on a backed-up test

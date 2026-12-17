@@ -604,4 +604,6 @@ python3 tests/test-updater-launchers.py
 pass 'native updater CLI, read-only checks and launcher ownership'
 python3 tests/test-repository-updates.py
 pass 'GitHub metadata, repository history and deduplicated notifications'
+python3 tests/test-updater-widget.py
+pass 'Noctalia updater settings, explicit opt-in and recovery'
 printf '\n%d checks passed.\n' "$passed"

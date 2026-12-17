@@ -48,16 +48,20 @@ local function load_module(lid, initial, verifying)
     }
     dofile(source)
 end
-local function expect(n, name, disabled)
+local function expect(n, name, disabled, parse_rule)
     assert(#calls == n, "unexpected monitor update count: " .. #calls)
     if n > 0 then
         assert(calls[n].output == name and calls[n].disabled == disabled)
-        assert(calls[n].scale == 1 and calls[n].position == "auto")
+        if parse_rule then
+            assert(calls[n].scale == nil and calls[n].position == nil)
+        else
+            assert(calls[n].scale == 1 and calls[n].position == "auto")
+        end
     end
 end
 load_module("closed", {panel("eDP-1", true), panel("DP-3", true), panel("HDMI-A-1", true)})
-tick(); expect(1, "eDP-1", true) -- already closed at startup
-tick(); expect(1, "eDP-1", true) -- no churn
+expect(1, "eDP-1", true, true) -- closed at startup: parse-time rule
+tick(); expect(1, "eDP-1", true, true) -- no churn
 state = "open"; tick(); expect(2, "eDP-1", false)
 state = "closed"; tick(); expect(3, "eDP-1", true)
 table.remove(monitors, 3); tick(); expect(3, "eDP-1", true)
@@ -74,6 +78,13 @@ load_module("open", {panel("eDP-1", true), panel("HDMI-A-1", true)}); tick(); ex
 load_module("closed", {panel("eDP-1", true), panel("DP-3", true)}, true)
 assert(not tick and not unload); expect(0) -- verifier must not register timer or cleanup
 load_module("closed", {panel("eDP-1", true), panel("DP-3", true)})
-assert(tick and unload); tick(); expect(1, "eDP-1", true) -- ordinary runtime unchanged
+assert(tick and unload); expect(1, "eDP-1", true, true)
+tick(); expect(1, "eDP-1", true, true) -- ordinary runtime unchanged
+-- Reload must preserve the disabled panel even if already disabled.
+load_module("closed", {panel("eDP-1", false), panel("DP-3", true)})
+expect(1, "eDP-1", true, true); tick(); expect(1, "eDP-1", true, true)
+-- A virtual display or a mirror is not a safe physical dock replacement.
+load_module("closed", {panel("eDP-1", true), panel("HEADLESS-1", true, false, "headless"), panel("DP-4", true, true)})
+expect(0); tick(); expect(0)
 io.open, io.popen, os.getenv = old_open, old_popen, old_getenv
 print("PASS: laptop lid startup, close/open, dock hotplug, safety fallback, no churn, opt-out and verification guard")

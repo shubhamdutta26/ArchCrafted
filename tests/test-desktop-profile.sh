@@ -10,10 +10,10 @@ for module in integration applications services; do
     cmp "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/$module.lua" "$stage/hypr/arch-desktop/$module.lua"
 done
 hypr=$ROOT/dotfiles/hypr/.config/hypr
-for file in hyprland.lua personal/{animations,appearance,environment,input,keybindings,layout,monitors,rules}.lua; do
+for file in hyprland.lua personal/{animations,appearance,environment,input,keybindings,layout,monitors,rules,wallpaper_sync,workspaces}.lua; do
     cmp "$hypr/$file" "$stage/hypr/$file"
 done
-[[ $(find "$stage/hypr" -type f | wc -l) -eq 12 ]]
+[[ $(find "$stage/hypr" -type f | wc -l) -eq 14 ]]
 cmp "$ROOT/config/noctalia/arch-desktop.toml" "$stage/noctalia/arch-desktop.toml"
 [[ ! -e $stage/hypr/noctalia.lua && ! -e $stage/hypr/local.lua ]]
 python3 - "$stage" <<'PY'

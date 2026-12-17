@@ -9,6 +9,9 @@ recipe reviews and a step-by-step custom greeter maintenance workflow.
 
 ## Native updater commands
 
+For a consolidated setup, widget configuration, troubleshooting and final
+acceptance checklist, see [Smart updater](SMART-UPDATER.md).
+
 Fresh full installations link the launchers into `~/.local/bin`. On an existing
 installation, from the trusted checkout run `bash install.sh --install-updater`.
 The symlinks point to that checkout; keep it in place and review changes before
@@ -34,6 +37,70 @@ missing official optional packages, greeter fingerprint changes, unmanaged AUR
 packages or GitHub releases; those are separate from this package check. No
 background service is enabled automatically and no unattended updates are installed. Continue reviewing Arch
 news, local repository changes and backups before updating.
+
+## Noctalia Arch Updater widget (opt-in)
+
+Use Noctalia v5 with the community plugin `yuuto/arch-updater` enabled and
+its widget already added to the bar. The tested interface is documented by
+[Arch Updater](https://github.com/noctalia-dev/community-plugins/tree/main/arch-updater)
+and [Noctalia IPC](https://docs.noctalia.dev/noctalia/ipc/shell/).
+The integration does not install a plugin, fork it or rewrite configuration files.
+
+From your trusted checkout in a graphical terminal:
+
+```bash
+bash install.sh --install-updater
+python3 scripts/configure-updater-widget.py # preview only
+bash install.sh --configure-updater-widget # read existing settings, confirm, apply
+```
+
+Use Noctalia 5.7 or newer for the IPC helper (quoted plugin paths); if IPC is
+unsupported, configure the plugin's settings UI manually. Enable advanced
+settings if needed. Before applying, clear all widget-only ignored packages
+(including the panel-managed list), and close other settings/update windows.
+The helper refuses a nonempty configured ignore list and does not clear it.
+It displays previous effective values, verifies each write and attempts to
+restore previous effective values on failure. Restoring values may leave GUI
+settings overrides. Other bar, theme, wallpaper and plugin settings are untouched.
+
+| Setting | Value |
+| --- | --- |
+| AUR helper | Custom |
+| Custom AUR check command | `"$HOME/.local/bin/archcrafted-checkupdates" --aur` |
+| Update command (advanced) | `"$HOME/.local/bin/archcrafted-update"` |
+| Update mode | In a terminal window |
+| Include Flatpak | Off |
+| Ignore packages after rollback | Off |
+| Auto-check interval | 4 hours |
+| Notify when updates are found | On |
+
+The plugin continues to run its own `checkupdates` for official packages, and
+retains its news, reboot, history and config-review UI. The AUR command emits
+only managed AUR rows in the plugin's expected format; failure diagnostics go
+to stderr. Use the Check button (or right-click the widget) for a fresh check.
+Click Update when updates exist, and confirm the normal terminal prompts.
+If no updates exist, use `archcrafted-update` directly to test maintenance.
+The existing native updater refuses root or non-terminal invocation.
+
+**Scope and limitations:** the plugin's custom update command replaces its
+normal command builder completely. Widget-only ignores are not passed to
+ArchCrafted; do not use the ignore controls or widget rollback actions with
+this integration. The normal Pacman configuration still applies to official
+upgrades; ArchCrafted's explicit managed AUR targets follow its own policy.
+Flatpak and unmanaged AUR packages are separate maintenance tasks. Do not use
+background update IPC/actions or the plugin's optional Polkit rule. Existing
+ArchCrafted AUR recipe handling is unchanged. The widget may not count missing
+official packages or greeter fingerprint changes, so a zero count is not a
+complete ArchCrafted maintenance status. Upstream plugin history tracks package
+changes, not the custom greeter fingerprint or Git commits.
+
+Repository/release notifications remain the separate opt-in user timer below;
+no synthetic GitHub package is added to the AUR list. Check repository status
+with `archcrafted-checkrepo` or `--json`. No Git pull or release install is
+performed by the widget. To disconnect, restore the prior plugin settings in
+its UI (especially clear the update command and custom AUR command, then select
+your previous AUR helper). Neither uninstalling a plugin nor changing widget
+settings disables the separate repository timer.
 
 ## Repository updates and optional desktop notifications
 

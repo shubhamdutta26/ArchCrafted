@@ -73,10 +73,13 @@ if #lid_paths > 0 and os.getenv("ARCH_DESKTOP_VERIFY_CONFIG") ~= "1"
     and lid_closed() then
     local panels, external = {}, false
     for _, m in ipairs(hl.get_monitors({ all = true })) do
-        if m.name:match("^eDP") or m.name:match("^LVDS") or m.name:match("^DSI") then
-            panels[#panels + 1] = m.name
-        elseif m.name ~= "FALLBACK" and m.enabled and not m.is_mirror then
-            external = true
+        local name, hardware = m.name, m.hardware_details
+        if name and hardware and hardware.backend == "drm" then
+            if name:match("^eDP%-") or name:match("^LVDS%-") or name:match("^DSI%-") then
+                panels[#panels + 1] = name
+            elseif name ~= "FALLBACK" and m.enabled and not m.is_mirror then
+                external = true
+            end
         end
     end
     if external then

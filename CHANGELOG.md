@@ -2,13 +2,17 @@
 
 ## 0.8.0-rc.1
 
+- Consolidate smart updater setup, scope, recovery and native acceptance documentation; record staged test evidence separately from final widget and release gates.
+
+- Add opt-in Noctalia v5 Arch Updater integration through its native custom commands and configuration IPC. Keep interactive updates and separate repository notifications; preserve unrelated widget and shell preferences.
+
 - Add read-only GitHub main and published release checks, structured status output and opt-in deduplicated desktop notifications through a user systemd timer. No automatic Git or package changes.
 
 - Add native updater launchers, read-only official and managed AUR update checks, explicit full recheck and reviewed greeter rebuild options. Install pacman-contrib in the next full upgrade on existing installations.
 
 - Optimize routine updates: retain the required full official upgrade and download retries, skip optional official transactions for matching installed/repository versions, and use one read-only AUR metadata request to avoid unnecessary Yay invocations. Missing or uncertain versions retain the existing install and failure paths.
 
-- Skip unchanged custom greeter rebuilds using a root-owned fingerprint of reviewed inputs, dependency versions and installed executables. Preserve isolated signed builds and upstream fallback; first migration update establishes the record. Native acceptance pending.
+- Skip unchanged custom greeter rebuilds using a root-owned fingerprint of reviewed inputs, dependency versions and installed executables. Preserve isolated signed builds and upstream fallback; first migration update establishes the record. Native unchanged-update path reported working; final acceptance pending.
 
 - Prepare the first dotfiles-first release candidate. The installer version, README and release guide now agree.
 - Support numbered release-candidate tags in signed release tooling without enabling stable signing. Test both development and candidate archive layouts and signatures.

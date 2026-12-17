@@ -5,6 +5,9 @@ source tests is not equivalent to passing a native installation. Record the
 Git commit, date, hypervisor, GPU, kernel and result of each test. Keep personal
 logs local and redact identifying data before sharing. No result is assumed.
 
+For the installed updater CLI, GitHub notifications and optional widget, also
+complete the [smart updater acceptance checklist](SMART-UPDATER.md#final-acceptance-checklist-test-pc).
+
 ## 1. Prepare a clean VM
 
 Suggested QEMU/KVM VM: 4 virtual CPUs, 8 GiB RAM, 50 GiB virtual disk, UEFI,
