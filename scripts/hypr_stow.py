@@ -6,7 +6,8 @@ from desktop_prompt import read_file, safe_path
 
 HYPR = '.config/hypr/'
 LUA = ('hyprland.lua', *('personal/' + name + '.lua' for name in
-       ('monitors', 'environment', 'appearance', 'animations', 'layout', 'input', 'keybindings', 'rules')),
+       ('monitors', 'environment', 'appearance', 'animations', 'layout', 'input', 'keybindings', 'rules',
+        'workspaces', 'wallpaper_sync')),
        *('arch-desktop/' + name + '.lua' for name in ('integration', 'applications', 'services')))
 FILES = tuple(HYPR + name for name in LUA)
 

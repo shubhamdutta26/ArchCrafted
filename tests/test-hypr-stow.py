@@ -53,7 +53,7 @@ class StowTests(unittest.TestCase):
         self.assertEqual(self.generated.read_bytes(), b'-- generated')
 
     def test_preview_and_conflict(self):
-        self.assertEqual(len(migration.plan(self.home, self.root)), 12)
+        self.assertEqual(len(migration.plan(self.home, self.root)), len(FILES))
         self.assert_copies()
         self.assertFalse(list(self.backups.glob('backup-*')))
         (self.home / FILES[0]).write_bytes(b'local edit')
@@ -66,7 +66,7 @@ class StowTests(unittest.TestCase):
         self.assertTrue(owned(self.home, self.root))
         self.assertIsNone(migration.plan(self.home, self.root))
         saved = next(self.backups.glob('backup-*'))
-        self.assertEqual(len(app.load_snapshot(self.backups, saved.name)), 12)
+        self.assertEqual(len(app.load_snapshot(self.backups, saved.name)), len(FILES))
         self.mock_migrate()  # idempotence, no second backup
         self.assertEqual(len(list(self.backups.glob('backup-*'))), 1)
         migration.restore_copies(self.home, self.root)
