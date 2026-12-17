@@ -40,7 +40,7 @@ class FreshWidgetTests(unittest.TestCase):
         self.assertEqual(after['bar']['default']['start'], ['workspaces'])
         self.assertEqual(after['theme'], before['theme'])
         self.assertEqual(after['wallpaper'], before['wallpaper'])
-        self.assertEqual(after['plugins']['enabled'], [p.PLUGIN, p.WORLD, p.TAILSCALE, p.HASS])
+        self.assertEqual(after['plugins']['enabled'], [p.PLUGIN, p.WORLD, p.CHEATSHEET, p.TAILSCALE, p.HASS])
         self.assertEqual(after['plugins']['auto_update'], 'none')
         self.assertEqual(after['plugin_settings'], {p.PLUGIN: {**p.SETTINGS, 'ignore_packages': []}})
         self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
@@ -60,7 +60,7 @@ class FreshWidgetTests(unittest.TestCase):
     def test_vanilla_layout(self):
         p.seed(self.home, 'vanilla', self.validate)
         after = self.data()
-        self.assertEqual(after['plugins']['enabled'], [p.PLUGIN, p.WORLD])
+        self.assertEqual(after['plugins']['enabled'], [p.PLUGIN, p.WORLD, p.CHEATSHEET])
         self.assertEqual(after['bar']['default']['center'], ['clock', 'weather', p.WORLD + ':bar', p.PLUGIN + ':widget'])
         self.assertNotIn('end', after['bar']['default'])
         self.assertTrue(after['widget']['weather']['peek'])

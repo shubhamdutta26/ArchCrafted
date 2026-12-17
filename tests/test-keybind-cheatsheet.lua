@@ -1,0 +1,70 @@
+-- Run the actual Lua registration code against a mock compositor. No commands run.
+local root = assert(arg[1], 'Hyprland configuration directory required')
+local dump = arg[2] == '--dump'
+local bindings = {}
+local function canonical(key)
+    local parts = {}
+    for part in key:gmatch('[^+]+') do
+        parts[#parts + 1] = part:match('^%s*(.-)%s*$'):upper()
+    end
+    local last = table.remove(parts)
+    table.sort(parts)
+    parts[#parts + 1] = last
+    return table.concat(parts, '+')
+end
+local function repr(value)
+    if type(value) == 'function' then return 'function' end
+    if type(value) ~= 'table' then return tostring(value) end
+    local parts = {}
+    for k, v in pairs(value) do parts[#parts + 1] = k .. '=' .. repr(v) end
+    table.sort(parts)
+    return '{' .. table.concat(parts, ',') .. '}'
+end
+local function dispatcher(name)
+    return setmetatable({}, {
+        __index = function(_, key) return dispatcher(name .. '.' .. key) end,
+        __call = function(_, ...) return { action = name, args = {...} } end,
+    })
+end
+local function noop() end
+hl = {
+    bind = function(key, action, opts)
+        local k = canonical(key)
+        assert(not bindings[k], 'duplicate chord: ' .. k)
+        bindings[k] = { action = action, opts = opts or {} }
+    end,
+    unbind = function(key) bindings[canonical(key)] = nil end,
+    dsp = dispatcher('dsp'),
+    config = noop, env = noop, on = noop, layer_rule = noop, window_rule = noop,
+}
+local function check_all()
+    for key, binding in pairs(bindings) do
+        assert(type(binding.opts.description) == 'string' and binding.opts.description ~= '',
+            'missing description: ' .. key)
+    end
+    local help = assert(bindings['SUPER+K'], 'missing help binding')
+    assert(help.action.action == 'dsp.exec_cmd')
+    assert(help.action.args[1] == 'noctalia msg panel-toggle kenn/keybind-cheatsheet:cheatsheet')
+end
+for _, module in ipairs({'integration', 'applications', 'services'}) do
+    dofile(root .. '/arch-desktop/' .. module .. '.lua')
+end
+if not dump then check_all() end
+dofile(root .. '/personal/keybindings.lua')
+if dump then
+    -- Used for comparing registration snapshots, independent of descriptions.
+    for key, binding in pairs(bindings) do
+        local desc = binding.opts.description or ''
+        binding.opts.description = nil
+        print(key .. '\t' .. repr(binding.action) .. '\t' .. repr(binding.opts) .. '\t' .. desc)
+    end
+else
+    check_all()
+    assert(bindings['SHIFT+SUPER+K'].action.args[1] == 'gtk-launch zettlr')
+    assert(bindings['SUPER+0'].opts.description == 'Focus workspace 10')
+    assert(bindings['XF86AUDIORAISEVOLUME'].opts.repeating and bindings['XF86AUDIORAISEVOLUME'].opts.locked)
+    assert(bindings['SUPER+MOUSE:272'].opts.mouse)
+    local n = 0
+    for _ in pairs(bindings) do n = n + 1 end
+    print('PASS: ' .. n .. ' personal shortcuts have native descriptions; shared help and flags verified')
+end

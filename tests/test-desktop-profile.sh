@@ -85,10 +85,15 @@ assert 'force_default_wallpaper = -1' not in layout
 # Regression: screenshot shortcut must not also trigger the scratchpad move.
 import re
 binds = (p / 'hypr/personal/keybindings.lua').read_text()
+# Existing action/flag assertions compare the pre-description syntax. Strip
+# only metadata, not any action or behavioral flag. The runtime keymap test
+# separately checks actual descriptions on all registered bindings.
+binds = re.sub(r', \{ description = "[^"]*"(?: \.\. i)? \}', '', binds)
+binds = re.sub(r'\{ description = "[^"]*", ', '{ ', binds)
 keys = re.findall(r'^\s*hl\.bind\(\s*(mainMod\s*\.\.\s*)?"([^"]+)"', binds, re.M)
 normalized = [('SUPER' if mod else '') + key for mod, key in keys]
 normalized = [re.sub(r'\s+', '', key).upper() for key in normalized]
-# Shared modules load before personal overrides; every shared bind is retired.
+# Shared modules load before personal overrides; keep the shared help shortcut.
 entry = (p / 'hypr/hyprland.lua').read_text()
 for module in ('integration', 'applications'):
     assert entry.index(f'require("arch-desktop.{module}")') < entry.index('require("personal.keybindings")')
@@ -96,7 +101,8 @@ shared = []
 for module in ('integration', 'applications', 'services'):
     shared.extend(re.findall(r'hl\.bind\(\s*"([^"]+)"', (p / f'hypr/arch-desktop/{module}.lua').read_text()))
 removed = re.findall(r'hl\.unbind\(\s*"([^"]+)"', binds)
-assert sorted(shared) == sorted(removed), 'shared shortcuts must be explicitly retired'
+assert sorted(key for key in shared if key != 'SUPER + K') == sorted(removed), 'shared shortcuts except help must be explicitly retired'
+assert shared.count('SUPER + K') == 1
 assert binds.rindex('hl.unbind(') < binds.index('hl.bind(')
 assert len(normalized) == len(set(normalized)), 'duplicate personal shortcuts'
 # Audit all registered chords, including the 30 generated numeric workspace
@@ -128,11 +134,12 @@ assert not collisions, f'duplicate expanded personal shortcuts: {collisions}'
 for digit in range(10):
     for modifiers in ('SUPER', 'SUPER+SHIFT', 'SUPER+SHIFT+ALT'):
         assert canonical_chord(f'{modifiers}+{digit}') in expanded
-# Shared bindings are registered first and explicitly removed; audit the final
+# Shared bindings except help are explicitly removed; audit the final
 # effective set as well, using the same modifier normalization.
 shared_keys = [canonical_chord(key) for key in shared]
 assert len(shared_keys) == len(set(shared_keys)), 'duplicate shared shortcuts'
-assert set(shared_keys) == {canonical_chord(key) for key in removed}
+assert set(shared_keys) - {canonical_chord('SUPER+K')} == {canonical_chord(key) for key in removed}
+assert canonical_chord('SUPER+K') not in expanded, 'duplicate shared help shortcut'
 for key in ('SUPER+L', 'SUPER+ALT+L',
             'SUPER+CTRL+COMMA', 'SUPER+SHIFT+ALT+COMMA'):
     assert canonical_chord(key) not in expanded, f'deferred binding active: {key}'
@@ -364,11 +371,13 @@ if command -v lua >/dev/null 2>&1; then
     lua "$ROOT/tests/test-screen-controls.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/monitors.lua"
     lua "$ROOT/tests/test-window-animations.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/animations.lua"
     lua "$ROOT/tests/test-terminal-clipboard.lua" "$stage/hypr/personal/keybindings.lua"
+    lua "$ROOT/tests/test-keybind-cheatsheet.lua" "$stage/hypr"
 elif command -v texlua >/dev/null 2>&1; then
     texlua "$ROOT/tests/test-laptop-lid.lua" "$stage/hypr/personal/monitors.lua"
     texlua "$ROOT/tests/test-screen-controls.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/monitors.lua"
     texlua "$ROOT/tests/test-window-animations.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/animations.lua"
     texlua "$ROOT/tests/test-terminal-clipboard.lua" "$stage/hypr/personal/keybindings.lua"
+    texlua "$ROOT/tests/test-keybind-cheatsheet.lua" "$stage/hypr"
 else
     printf 'SKIP: Lua interpreter not installed (mocked laptop lid test)\n'
 fi

@@ -11,6 +11,7 @@ from desktop_prompt import safe_path, read_file, atomic_file
 from updater_widget_defaults import PLUGIN, SETTINGS
 
 WORLD = 'noctalia/world_clock'
+CHEATSHEET = 'kenn/keybind-cheatsheet'
 TAILSCALE = 'davemhammer/tailscale'
 HASS = 'pozzoo/hassio'
 TIMER = 'archcrafted-repository-check.timer'
@@ -64,7 +65,7 @@ def seed(home, profile, validate):
         bar['center'] = ['clock', 'weather', WORLD + ':bar', PLUGIN + ':widget']
     widgets.setdefault('weather', {}).setdefault('peek', True)
     data['plugins'] = {
-        'enabled': [PLUGIN, WORLD] + ([TAILSCALE, HASS] if profile == 'personal' else []),
+        'enabled': [PLUGIN, WORLD, CHEATSHEET] + ([TAILSCALE, HASS] if profile == 'personal' else []),
         'auto_update': 'none',  # Explicit plugin updates after reviewing upstream changes.
     }
     # Native declarative plugin configuration; no credentials, custom source,

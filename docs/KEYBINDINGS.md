@@ -2,8 +2,8 @@
 
 Reference for the personal profile (Hyprland 0.57.2 / Noctalia 5.7.0).
 Source of truth: [keybindings.lua](../dotfiles/hypr/.config/hypr/personal/keybindings.lua).
-The vanilla profile is unchanged. No extra runtime packages were introduced by
-this keymap migration. The installer deploys this keymap when invoked with
+Both profiles share the searchable Super+K cheatsheet. The installer deploys
+the personal keymap when invoked with
 `bash install.sh --install --profile personal`.
 
 | Modifier | Purpose |
@@ -17,14 +17,39 @@ this keymap migration. The installer deploys this keymap when invoked with
 `Super` means the Windows/logo key. A slash between shortcuts lists alternatives;
 all listed bindings use the same physical keys as the Lua configuration.
 
+## Searchable keybind cheatsheet (both profiles)
+
+Press **Super+K** to toggle the [Noctalia Keybind Cheatsheet](https://noctalia.dev/plugins/community/keybind-cheatsheet).
+Fresh full installations enable `kenn/keybind-cheatsheet` alongside the other
+starter plugins; Noctalia fetches it on the first connected login. No bar widget
+or additional runtime package is required. Existing installations can enable it
+with `noctalia msg plugins enable kenn/keybind-cheatsheet`.
+
+The personal keymap and shared bindings use native Hyprland `description`
+metadata and numbered category headings. Inherited vanilla shortcuts and local
+overrides may still lack descriptions. Super+Shift+K still opens Zettlr.
+When adding a shortcut, include a description in its options table, preserving
+any existing flags. After changes, reload Hyprland and refresh the plugin cache:
+
+```bash
+hyprctl reload
+noctalia msg plugin kenn/keybind-cheatsheet:data all refresh
+```
+
+Inspect the actual descriptions with `hyprctl binds -j`. Plugin updates remain
+manual. Run `bash tests/test-keybind-cheatsheet-live.sh --personal` for live
+personal-profile checks (omit `--personal` for vanilla).
+
 ## Essential shortcuts and applications
 
 The personal profile loads the shared installer integrations first, then replaces
-only their default bindings. The vanilla profile retains its original keymap.
+only their default bindings, except for the shared cheatsheet. The vanilla
+profile otherwise retains its original keymap.
 
 | Shortcut | Action |
 |---|---|
 | Super+Space | Noctalia launcher |
+| Super+K | Toggle searchable keybind cheatsheet |
 | Super+Escape | Noctalia session menu |
 | Super+Ctrl+L | Lock session |
 | Super+Return | Kitty |
@@ -256,7 +281,7 @@ activity panel uses the already enabled Noctalia system monitoring service.
 No new packages or plugins are installed. These are native alternatives to
 Omacalc and btop, not exact replacements. The calculator shortcut assumes
 Noctalia's default provider prefix; custom prefixes require updating the bind.
-Optional apps, keybind overlay, terminal working-directory detection, advanced
+Optional apps, terminal working-directory detection, advanced
 layout cycling, reminders and OCR remain deferred.
 
 ## Deferred and disabled shortcuts
@@ -267,7 +292,7 @@ saved window widths, fullscreen scratchpad, monitor-local workspace numbering,
 keyboard backlight and touchpad controls, audio-output cycling, notification
 default-action invocation (Super+Ctrl+comma), single-toast dismissal, OCR,
 video downloading, reminders, optional apps, terminal working-directory
-launching and the Super+K keybinding overlay. The old duplicate notification
+launching. The old duplicate notification
 history shortcut (Super+Shift+Alt+comma) is retired.
 
 ## Verification and deployment
