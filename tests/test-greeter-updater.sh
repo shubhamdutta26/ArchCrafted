@@ -140,10 +140,14 @@ for scenario in missing changed binary damaged; do
 done
 [[ $(wc -l < "$TMP/build-calls") == 4 ]]
 : > "$TMP/build-calls"
-REPO_VERSION=1.7.4-1 greeter_install_custom update > "$TMP/result"
+if (greeter_install_custom update force) > "$TMP/result" 2>&1; then exit 1; fi
+grep -Fq 'fixture reached build dependency transaction' "$TMP/result"
+[[ $(wc -l < "$TMP/build-calls") == 1 ]]
+: > "$TMP/build-calls"
+REPO_VERSION=1.7.4-1 greeter_install_custom update force > "$TMP/result"
 grep -Fq 'retaining the official upgrade' "$TMP/result"
 [[ ! -s $TMP/build-calls ]]
-if (COMPARISON=-1; greeter_install_custom update) > "$TMP/result" 2>&1; then exit 1; fi
+if (COMPARISON=-1; greeter_install_custom update force) > "$TMP/result" 2>&1; then exit 1; fi
 grep -Fq 'Refusing greeter downgrade' "$TMP/result"
 [[ ! -s $TMP/build-calls ]]
 printf '%s\n' 'PASS: unchanged skip, rebuild triggers, unsupported upstream and downgrade guard'

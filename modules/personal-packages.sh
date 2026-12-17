@@ -111,14 +111,20 @@ personal_pending_official() {
 }
 personal_official_install() {
     local mode=${1:-standalone} entries package pending
+    if (( $# )); then shift; fi
+    local -a upgrade_targets=("$@")
     local -a unique=()
     entries=$(personal_official_targets) || die 'Cannot collect optional package targets.'
     if [[ -n $entries ]]; then mapfile -t unique <<< "$entries"; fi
     case "$mode" in
         prepared) ;; # Full combined transaction has already succeeded.
-        standalone|update)
-            personal_official_download -Syu || die 'Required system upgrade downloads failed; cannot safely continue.'
-            personal_pacman -Su --needed --noconfirm || die 'Required system upgrade failed; cannot safely continue.' ;;
+        standalone|update|full)
+            personal_official_download -Syu "${upgrade_targets[@]}" || die 'Required system upgrade downloads failed; cannot safely continue.'
+            if (( ${#upgrade_targets[@]} )); then
+                personal_pacman -Su --needed --noconfirm -- "${upgrade_targets[@]}" || die 'Required system upgrade failed; cannot safely continue.'
+            else
+                personal_pacman -Su --needed --noconfirm || die 'Required system upgrade failed; cannot safely continue.'
+            fi ;;
         *) die 'Invalid personal package mode.' ;;
     esac
     (( ${#unique[@]} )) || return 0

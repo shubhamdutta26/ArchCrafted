@@ -58,11 +58,11 @@ aur_yay_install() (
 # Per-run metadata only; installations and uncertain results use Yay as before.
 # No downloaded recipe is executed by this read-only optimization.
 declare -A AUR_UPDATE_VERSIONS=()
-aur_prepare_update_snapshot() {
-    local package helper entries response parsed name version
-    local -a targets=(brave-bin) args=()
-    AUR_UPDATE_VERSIONS=()
-    if helper=$(aur_helper_package); then targets+=("$helper"); fi
+aur_managed_targets() {
+    local package helper entries
+    local -a targets=(brave-bin)
+    helper=$(aur_helper_package) || helper=yay-bin
+    targets+=("$helper")
     if [[ ${1:-vanilla} == personal ]]; then
         entries=$(package_targets "$(personal_package_dir)/aur.txt") || return 1
         if [[ -n $entries ]]; then
@@ -71,6 +71,16 @@ aur_prepare_update_snapshot() {
     fi
     for package in "${targets[@]}"; do
         case "$package" in yay|yay-bin) ;; *) aur_app_supported "$package" || return 1 ;; esac
+        printf '%s\n' "$package"
+    done
+}
+aur_prepare_update_snapshot() {
+    local package entries response parsed name version
+    local -a targets=() args=()
+    AUR_UPDATE_VERSIONS=()
+    entries=$(aur_managed_targets "${1:-vanilla}") || return 1
+    mapfile -t targets <<< "$entries"
+    for package in "${targets[@]}"; do
         args+=(--data-urlencode "arg[]=$package")
     done
     response=$(curl -q --fail --silent --show-error --connect-timeout 5 --max-time 12 \

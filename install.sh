@@ -47,7 +47,7 @@ source "$ROOT/modules/workflow.sh"
 usage() {
     printf 'ArchCrafted Installer (%s)\n' "$(cat "$ROOT/VERSION")"
     cat <<'HELP'
-Usage: bash install.sh [--check | --plan | --install | --update | --install-desktop | --install-apps | --install-personal-packages | --install-integration | --install-security | --help | --version]
+Usage: bash install.sh [--check | --plan | --install | --update | --install-desktop | --install-apps | --install-personal-packages | --install-integration | --install-security | --install-updater | --help | --version]
   --check    Validate manifests and local Arch prerequisites (default).
              Writes only a private user-state log; no sudo or network calls.
   --plan     Display planned components and validate manifests; no log.
@@ -58,6 +58,8 @@ Usage: bash install.sh [--check | --plan | --install | --update | --install-desk
   --install-integration  Configure hardware and services after applications, before reboot.
   --install-security  Configure security after hardware and services, before reboot.
   --update   Full Arch upgrade, managed AUR apps and reviewed custom greeter; installed systems only.
+             Add --full to recheck all managed targets, or --rebuild-greeter to force a reviewed personal rebuild.
+  --install-updater  Link the native updater commands to this trusted checkout (no sudo).
   --help     Show this help.
   --version  Show installer version.
   --install  Run all components on a fresh Arch system from a local TTY.
@@ -81,12 +83,16 @@ prepare_action() {
 }
 
 main() {
-    local action=${1:---check} profile=vanilla
+    local action=${1:---check} profile=vanilla update_mode=routine
     if (( $# > 1 )); then
-        if (( $# != 3 )) || [[ $action != --install && $action != --plan ]] || [[ $2 != --profile || $3 != personal ]]; then
-            die 'Use --profile personal only after --install or --plan.'
+        if [[ $action == --update && $# == 2 && ( $2 == --full || $2 == --rebuild-greeter ) ]]; then
+            update_mode=${2#--}
+        else
+            if (( $# != 3 )) || [[ $action != --install && $action != --plan ]] || [[ $2 != --profile || $3 != personal ]]; then
+                die 'Invalid argument combination; see --help.'
+            fi
+            profile=personal
         fi
-        profile=personal
     fi
     case "$action" in
         --help|-h) usage ;;
@@ -155,7 +161,11 @@ main() {
             ;;
         --update)
             prepare_action
-            workflow_update
+            workflow_update "$update_mode"
+            ;;
+        --install-updater)
+            (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
+            python3 "$ROOT/scripts/install-updater.py"
             ;;
         --install)
             prepare_action

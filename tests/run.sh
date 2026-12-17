@@ -453,7 +453,7 @@ pass 'greeter build dependency download fallback and fatal write guard'
     LOG_FILE=''
     workflow_user_setup vanilla
 ) > "$TMP/vanilla-user-setup"
-printf '%s\n' 'python:desktop_preferences.py' 'python:desktop_prompt.py' 'bash:setup-git.sh:--apply' > "$TMP/expected-user-setup"
+printf '%s\n' 'python:desktop_preferences.py' 'python:desktop_prompt.py' 'bash:setup-git.sh:--apply' 'python:install-updater.py' > "$TMP/expected-user-setup"
 cmp -s "$TMP/vanilla-user-setup" "$TMP/expected-user-setup"
 (
     python3() { printf 'python:%s\n' "${1##*/}"; }
@@ -599,4 +599,7 @@ fi
 pass 'personal packages manifest, plan, transaction and failure guards'
 bash tests/test-smart-package-updater.sh
 pass 'smart package updates, version filtering and AUR metadata fallback'
+bash tests/test-updater-cli.sh
+python3 tests/test-updater-launchers.py
+pass 'native updater CLI, read-only checks and launcher ownership'
 printf '\n%d checks passed.\n' "$passed"

@@ -9,3 +9,4 @@ curl
 ca-certificates
 xdg-utils
 xdg-user-dirs
+pacman-contrib

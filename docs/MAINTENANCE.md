@@ -7,6 +7,34 @@ follow [Start here](START-HERE.md); maintainers should use the
 [PC and GitHub package guide](PACKAGE-MAINTENANCE.md) for file locations,
 recipe reviews and a step-by-step custom greeter maintenance workflow.
 
+## Native updater commands
+
+Fresh full installations link the launchers into `~/.local/bin`. On an existing
+installation, from the trusted checkout run `bash install.sh --install-updater`.
+The symlinks point to that checkout; keep it in place and review changes before
+pulling or executing them. Existing unrelated launchers are never overwritten.
+If the shell cannot find the commands, log in again or invoke the absolute path.
+If moving the checkout, inspect/remove only the two old symlinks and rerun setup.
+
+| Command | Behavior |
+| --- | --- |
+| `archcrafted-update` | Existing full official upgrade and optimized managed package maintenance. |
+| `archcrafted-update --full` | Full official upgrade and recheck every managed optional/AUR package, retaining greeter fingerprint checks. |
+| `archcrafted-update --rebuild-greeter` | Full upgrade, then force a reviewed personal greeter rebuild; version and downgrade guards still apply. Vanilla profile is rejected; an unreviewed upstream version retains the official fallback. |
+| `archcrafted-checkupdates` | Official updates and managed AUR version differences, including missing managed AUR packages. |
+| `archcrafted-checkupdates --official` | Official installed package updates only. |
+| `archcrafted-checkupdates --aur` | Managed AUR version differences only. |
+
+Run `archcrafted-update` once after installing the launchers to install
+`pacman-contrib` if needed, as part of the complete official upgrade. The checker
+uses a disposable database and does not run sudo or install packages. Its stdout
+is package rows (`name old -> new`); empty stdout with exit 0 means no results,
+exit 1 means a failed/incomplete check (stderr diagnostic). It does not detect
+missing official optional packages, greeter fingerprint changes, unmanaged AUR
+packages or GitHub releases; those are separate from this package check. No
+background service or unattended updates are installed. Continue reviewing Arch
+news, local repository changes and backups before updating.
+
 ## 1. Routine system updates (weekly, or sooner for security fixes)
 
 1. Read [Arch news](https://archlinux.org/news/) for manual interventions.

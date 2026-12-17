@@ -93,6 +93,7 @@ workflow_user_setup() {
     python3 "$ROOT/scripts/desktop_preferences.py"
     python3 "$ROOT/scripts/desktop_prompt.py"
     bash "$ROOT/scripts/setup-git.sh" --apply
+    python3 "$ROOT/scripts/install-updater.py"
     if [[ $profile == personal ]]; then
         python3 "$ROOT/scripts/install-personal-fonts.py"
         python3 "$ROOT/scripts/install-personal-cursor.py"
@@ -166,20 +167,36 @@ workflow_install() (
     log "Installation finished. Record: $run. Reboot manually and run acceptance tests."
 )
 
+# Read the completed local installation record without creating a log or using sudo.
+workflow_installed_profile() {
+    local state=$1 run profile=vanilla
+    [[ -f $state/install.lock/run ]] || die 'Full installation record required.'
+    run=$(cat "$state/install.lock/run") || return 1
+    [[ $run == "$state/install."* && -f $run/complete ]] || die 'Complete installation record required.'
+    if [[ -f $run/desktop-profile ]]; then
+        profile=$(cat "$run/desktop-profile") || return 1
+    fi
+    case $profile in personal|vanilla) printf '%s\n' "$profile" ;; *) die 'Invalid installed profile.' ;; esac
+}
 workflow_update() (
-    local keeper='' personal=false profile=vanilla
-    [[ -f $(dirname "$LOG_FILE")/install.lock/run ]] || die 'Full installation record required.'
-    local run
-    run=$(cat "$(dirname "$LOG_FILE")/install.lock/run")
-    [[ $run == "$(dirname "$LOG_FILE")/install."* && -f $run/complete ]] || die 'Complete installation record required.'
+    local keeper='' personal=false profile mode=${1:-routine} package_mode=update greeter_mode=''
+    local -a upgrade_targets=()
+    profile=$(workflow_installed_profile "$(dirname "$LOG_FILE")") || exit 1
     [[ -t 0 ]] || die 'Run updates in an interactive terminal.'
+    case $mode in
+        routine) ;;
+        full) package_mode=full ;;
+        rebuild-greeter) [[ $profile == personal ]] || die 'Custom greeter rebuild requires the personal profile.'; greeter_mode=force ;;
+        *) die 'Invalid update mode.' ;;
+    esac
     pacman -Q brave-bin >/dev/null || die 'Expected Brave package missing.'
     security_package_policy
-    if [[ -f $run/desktop-profile && $(cat "$run/desktop-profile") == personal ]]; then
+    if [[ $profile == personal ]]; then
         personal=true
-        profile=personal
         validate_manifests "$ROOT/packages" "$(personal_package_dir)"
     fi
+    # Migrate existing installs during the full transaction, never with a partial upgrade.
+    if ! pacman -Q -- pacman-contrib >/dev/null 2>&1; then upgrade_targets+=(pacman-contrib); fi
     sudo -v
     (while sleep 30; do sudo -n -v || exit; done) &
     keeper=$!
@@ -188,12 +205,16 @@ workflow_update() (
     trap 'exit 143' TERM
     if [[ $personal == true ]]; then
         personal_reset_failures
-        personal_official_install update
-        greeter_install_custom update 2>&1 | tee -a "$LOG_FILE"
+        personal_official_install "$package_mode" "${upgrade_targets[@]}"
+        greeter_install_custom update "$greeter_mode" 2>&1 | tee -a "$LOG_FILE"
     else
-        sudo -n pacman -Syu --noconfirm 2>&1 | tee -a "$LOG_FILE"
+        sudo -n pacman -Syu --needed --noconfirm -- "${upgrade_targets[@]}" 2>&1 | tee -a "$LOG_FILE"
     fi
-    if ! aur_prepare_update_snapshot "$profile"; then
+    if [[ $mode == full ]]; then
+        # Read by aur_target_current in modules/aur.sh; full mode bypasses the snapshot.
+        # shellcheck disable=SC2034
+        AUR_UPDATE_VERSIONS=()
+    elif ! aur_prepare_update_snapshot "$profile"; then
         log 'AUR metadata unavailable; checking managed targets individually with Yay.'
     fi
     aur_update_helper

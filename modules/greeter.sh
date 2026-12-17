@@ -146,7 +146,7 @@ greeter_install_custom() (
     installed=$(pacman -Q noctalia-greeter) || die 'Official greeter must be installed first.'
     comparison=$(vercmp "$GREETER_CUSTOM_VERSION" "${installed#* }") || die 'Cannot compare greeter versions.'
     [[ $comparison == 0 || $comparison == 1 ]] || die 'Refusing greeter downgrade.'
-    if [[ $mode == update && $installed == "noctalia-greeter $GREETER_CUSTOM_VERSION" ]]; then
+    if [[ $mode == update && ${2:-} != force && $installed == "noctalia-greeter $GREETER_CUSTOM_VERSION" ]]; then
         if fingerprint=$(greeter_build_fingerprint "${build_packages[@]}") &&
             stamp=$(greeter_installed_stamp "$fingerprint") &&
             greeter_fingerprint_matches "$stamp" && greeter_package_intact; then
