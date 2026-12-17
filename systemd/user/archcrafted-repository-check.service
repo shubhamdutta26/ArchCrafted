@@ -1,0 +1,8 @@
+[Unit]
+Description=Check ArchCrafted upstream repository and published releases
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/archcrafted-checkrepo --notify
+TimeoutStartSec=90
+UMask=0077

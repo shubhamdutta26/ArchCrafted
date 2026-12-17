@@ -3,9 +3,10 @@
 import os
 from pathlib import Path
 
-from desktop_prompt import safe_path
+from desktop_prompt import safe_path, read_file, atomic_file
 
-NAMES = ('archcrafted-update', 'archcrafted-checkupdates')
+NAMES = ('archcrafted-update', 'archcrafted-checkupdates', 'archcrafted-checkrepo')
+UNITS = ('archcrafted-repository-check.service', 'archcrafted-repository-check.timer')
 
 
 def setup(home, root):
@@ -18,15 +19,35 @@ def setup(home, root):
             continue
         if link.exists() or link.is_symlink():
             raise ValueError(f'Existing unmanaged launcher: {link}; review manually.')
+    # Install inactive, opt-in user units; never overwrite unmanaged units.
+    unit_entries = []
+    for name in UNITS:
+        path = safe_path(home, Path('.config/systemd/user') / name)
+        source = root / 'systemd/user' / name
+        content = source.read_bytes()
+        old = read_file(path)
+        if old is not None and old[0] != content:
+            raise ValueError(f'Existing unmanaged or modified unit: {path}; review manually.')
+        unit_entries.append((path, content, old))
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     created = []
+    created_units = []
     try:
         for link, source in links:
             if link.is_symlink() and os.readlink(link) == str(source):
                 continue
             link.symlink_to(source)
             created.append((link, source))
+        for path, content, old in unit_entries:
+            if old is None:
+                if read_file(path) is not None:
+                    raise ValueError(f'Unit appeared during setup: {path}')
+                created_units.append((path, content))
+                atomic_file(path, (content, 0o644))
     except BaseException:
+        for path, content in reversed(created_units):
+            if read_file(path) == (content, 0o644):
+                path.unlink()
         for link, source in reversed(created):
             if link.is_symlink() and os.readlink(link) == str(source):
                 link.unlink()
@@ -41,3 +62,4 @@ if __name__ == '__main__':
     except (OSError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc
     print('ArchCrafted updater commands installed in ~/.local/bin.')
+    print('Repository notification units installed; enable the timer explicitly if desired.')

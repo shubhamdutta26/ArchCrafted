@@ -602,4 +602,6 @@ pass 'smart package updates, version filtering and AUR metadata fallback'
 bash tests/test-updater-cli.sh
 python3 tests/test-updater-launchers.py
 pass 'native updater CLI, read-only checks and launcher ownership'
+python3 tests/test-repository-updates.py
+pass 'GitHub metadata, repository history and deduplicated notifications'
 printf '\n%d checks passed.\n' "$passed"

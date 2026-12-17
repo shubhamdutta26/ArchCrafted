@@ -14,7 +14,7 @@ installation, from the trusted checkout run `bash install.sh --install-updater`.
 The symlinks point to that checkout; keep it in place and review changes before
 pulling or executing them. Existing unrelated launchers are never overwritten.
 If the shell cannot find the commands, log in again or invoke the absolute path.
-If moving the checkout, inspect/remove only the two old symlinks and rerun setup.
+If moving the checkout, inspect/remove only the old updater symlinks and rerun setup.
 
 | Command | Behavior |
 | --- | --- |
@@ -32,8 +32,57 @@ is package rows (`name old -> new`); empty stdout with exit 0 means no results,
 exit 1 means a failed/incomplete check (stderr diagnostic). It does not detect
 missing official optional packages, greeter fingerprint changes, unmanaged AUR
 packages or GitHub releases; those are separate from this package check. No
-background service or unattended updates are installed. Continue reviewing Arch
+background service is enabled automatically and no unattended updates are installed. Continue reviewing Arch
 news, local repository changes and backups before updating.
+
+## Repository updates and optional desktop notifications
+
+Run `bash install.sh --install-updater` from the reviewed checkout after adding
+this feature. It installs the third launcher and two inactive user systemd
+units. No root privileges or extra credentials are required.
+
+- `archcrafted-checkrepo`: compare the checkout with the official GitHub
+  `shubhamdutta26/ArchCrafted` **main** branch, report local modifications,
+  and compare the local VERSION to the highest recognized published release
+  among the latest 100 release records (including development and RC releases).
+- `archcrafted-checkrepo --json`: the same status as structured JSON for future
+  widget integration; independent of the package checker output.
+- `archcrafted-checkrepo --notify`: report status and notify once for each new
+  remote commit/release requiring review. Failed delivery is not recorded.
+
+The checker uses HTTPS public GitHub API metadata, local Git history and, if
+needed, sends local and remote commit IDs to GitHub's compare endpoint. It
+never fetches Git objects, pulls, switches branches, downloads release assets,
+installs or executes remote code. It does not authenticate or establish release
+signature trust: review and verify updates separately. A feature branch ahead
+of main is not an available upstream commit; divergence and unknown history
+are reported as requiring review, not as permission to merge. Unpublished
+commits can produce unknown history. A failed network/API check exits nonzero
+without recording a notice. An absent release is not an error.
+
+Enable desktop notices only if wanted:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now archcrafted-repository-check.timer
+systemctl --user start archcrafted-repository-check.service
+systemctl --user list-timers archcrafted-repository-check.timer
+journalctl --user -u archcrafted-repository-check.service -n 30 --no-pager
+```
+
+The timer checks on user-manager startup and every four hours with a small
+random delay. Desktop notification delivery uses the session D-Bus service
+(via `gdbus`), and requires a running notification daemon. No notification is
+expected when no new upstream change is detected. The private deduplication
+state is `~/.local/state/arch-desktop/repository-notifications/notified.json`
+(or under an absolute XDG_STATE_HOME within your home). Disable with:
+
+```bash
+systemctl --user disable --now archcrafted-repository-check.timer
+```
+
+The timer does not install packages or alter your checkout. Existing modified
+or unmanaged launcher/unit files are rejected rather than overwritten.
 
 ## 1. Routine system updates (weekly, or sooner for security fixes)
 

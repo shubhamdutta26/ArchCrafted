@@ -2,6 +2,8 @@
 
 ## 0.8.0-rc.1
 
+- Add read-only GitHub main and published release checks, structured status output and opt-in deduplicated desktop notifications through a user systemd timer. No automatic Git or package changes.
+
 - Add native updater launchers, read-only official and managed AUR update checks, explicit full recheck and reviewed greeter rebuild options. Install pacman-contrib in the next full upgrade on existing installations.
 
 - Optimize routine updates: retain the required full official upgrade and download retries, skip optional official transactions for matching installed/repository versions, and use one read-only AUR metadata request to avoid unnecessary Yay invocations. Missing or uncertain versions retain the existing install and failure paths.

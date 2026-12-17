@@ -59,7 +59,7 @@ Usage: bash install.sh [--check | --plan | --install | --update | --install-desk
   --install-security  Configure security after hardware and services, before reboot.
   --update   Full Arch upgrade, managed AUR apps and reviewed custom greeter; installed systems only.
              Add --full to recheck all managed targets, or --rebuild-greeter to force a reviewed personal rebuild.
-  --install-updater  Link the native updater commands to this trusted checkout (no sudo).
+  --install-updater  Link updater commands and install inactive repository notification units (no sudo).
   --help     Show this help.
   --version  Show installer version.
   --install  Run all components on a fresh Arch system from a local TTY.
