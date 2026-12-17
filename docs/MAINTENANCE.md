@@ -34,17 +34,20 @@ uses a disposable database and does not run sudo or install packages. Its stdout
 is package rows (`name old -> new`); empty stdout with exit 0 means no results,
 exit 1 means a failed/incomplete check (stderr diagnostic). It does not detect
 missing official optional packages, greeter fingerprint changes, unmanaged AUR
-packages or GitHub releases; those are separate from this package check. No
-background service is enabled automatically and no unattended updates are installed. Continue reviewing Arch
+packages or GitHub releases; those are separate from this package check. Fresh full
+installations enable read-only repository notifications; no unattended upgrades are installed. Continue reviewing Arch
 news, local repository changes and backups before updating.
 
-## Noctalia Arch Updater widget (opt-in)
+## Noctalia Arch Updater widget
 
 Use Noctalia v5 with the community plugin `yuuto/arch-updater` enabled and
 its widget already added to the bar. The tested interface is documented by
 [Arch Updater](https://github.com/noctalia-dev/community-plugins/tree/main/arch-updater)
 and [Noctalia IPC](https://docs.noctalia.dev/noctalia/ipc/shell/).
-The integration does not install a plugin, fork it or rewrite configuration files.
+Fresh full installations seed the plugin and bar layout, with first-login downloads
+handled by Noctalia. See [Smart updater](SMART-UPDATER.md) for profile differences.
+For existing installations, the following opt-in helper does not install a plugin,
+fork it or rewrite configuration files.
 
 From your trusted checkout in a graphical terminal:
 
@@ -94,7 +97,7 @@ official packages or greeter fingerprint changes, so a zero count is not a
 complete ArchCrafted maintenance status. Upstream plugin history tracks package
 changes, not the custom greeter fingerprint or Git commits.
 
-Repository/release notifications remain the separate opt-in user timer below;
+Repository/release notifications remain a separate user timer (enabled on fresh installs);
 no synthetic GitHub package is added to the AUR list. Check repository status
 with `archcrafted-checkrepo` or `--json`. No Git pull or release install is
 performed by the widget. To disconnect, restore the prior plugin settings in
@@ -105,8 +108,8 @@ settings disables the separate repository timer.
 ## Repository updates and optional desktop notifications
 
 Run `bash install.sh --install-updater` from the reviewed checkout after adding
-this feature. It installs the third launcher and two inactive user systemd
-units. No root privileges or extra credentials are required.
+this feature on an existing installation. It installs the third launcher and two
+user systemd units without enabling the timer. Fresh full installations enable it. No root privileges or extra credentials are required.
 
 - `archcrafted-checkrepo`: compare the checkout with the official GitHub
   `shubhamdutta26/ArchCrafted` **main** branch, report local modifications,
@@ -127,7 +130,7 @@ are reported as requiring review, not as permission to merge. Unpublished
 commits can produce unknown history. A failed network/API check exits nonzero
 without recording a notice. An absent release is not an error.
 
-Enable desktop notices only if wanted:
+On existing installations, enable desktop notices only if wanted:
 
 ```bash
 systemctl --user daemon-reload

@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Seed the Noctalia plugin layout during a fresh full installation only."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import tomllib
+
+from desktop_preferences import dump_toml
+from desktop_prompt import safe_path, read_file, atomic_file
+from updater_widget_defaults import PLUGIN, SETTINGS
+
+WORLD = 'noctalia/world_clock'
+TAILSCALE = 'davemhammer/tailscale'
+HASS = 'pozzoo/hassio'
+TIMER = 'archcrafted-repository-check.timer'
+CONFIG = '.config/noctalia/config.toml'
+STATE = '.local/state/noctalia/settings.toml'
+CENTER = ['caffeine', 'nightlight', 'notifications', 'clock_gap', 'clock',
+          'clock_gap', 'weather', WORLD + ':bar', PLUGIN + ':widget']
+END = ['tray', TAILSCALE + ':status', HASS + ':status', 'network', 'bluetooth',
+       'volume', 'brightness', 'battery', 'session']
+
+
+def seed(home, profile, validate):
+    if profile not in ('personal', 'vanilla'):
+        raise ValueError('Unknown desktop profile.')
+    config = safe_path(home, CONFIG)
+    # The combined installer runs before first graphical login. Never overwrite
+    # GUI settings, existing plugin state, or a live user's plugin choices.
+    if read_file(safe_path(home, STATE)) is not None:
+        raise ValueError('Existing Noctalia GUI settings; use manual widget setup instead.')
+    old = read_file(config)
+    data = tomllib.loads(old[0].decode()) if old else {}
+    if any(key in data for key in ('include', 'plugins', 'plugin_settings')):
+        raise ValueError('Existing Noctalia plugin/include configuration; review manually.')
+    if profile == 'vanilla' and old is not None:
+        raise ValueError('Existing vanilla Noctalia configuration; review manually.')
+    widgets = data.setdefault('widget', {})
+    bar = data.setdefault('bar', {}).setdefault('default', {})
+    if profile == 'personal':
+        # The personal profile has already been applied. Respect captured
+        # starter layouts, but place the requested group immediately after clock.
+        center = bar.get('center', CENTER[:5])
+        end = bar.get('end', [END[0], *END[3:]])
+        if any(not isinstance(lane, list) or not all(isinstance(x, str) for x in lane)
+               for lane in (center, end)):
+            raise ValueError('Unsupported personal bar layout; review manually.')
+        additions = CENTER[6:]
+        center = [item for item in center if item not in additions]
+        if 'clock' not in center:
+            center.append('clock')
+        at = center.index('clock') + 1
+        if at == len(center) or center[at] != 'clock_gap':
+            center.insert(at, 'clock_gap')
+        widgets.setdefault('clock_gap', {'type': 'spacer', 'length': 12, 'expand': False})
+        center[at + 1:at + 1] = additions
+        side = END[1:3]
+        end = [item for item in end if item not in side]
+        at = end.index('tray') + 1 if 'tray' in end else 0
+        end[at:at] = side
+        bar['center'], bar['end'] = center, end
+    else:
+        bar['center'] = ['clock', 'weather', WORLD + ':bar', PLUGIN + ':widget']
+    widgets.setdefault('weather', {}).setdefault('peek', True)
+    data['plugins'] = {
+        'enabled': [PLUGIN, WORLD] + ([TAILSCALE, HASS] if profile == 'personal' else []),
+        'auto_update': 'none',  # Explicit plugin updates after reviewing upstream changes.
+    }
+    # Native declarative plugin configuration; no credentials, custom source,
+    # background upgrade command, or Polkit policy is added.
+    data['plugin_settings'] = {PLUGIN: {**SETTINGS, 'ignore_packages': []}}
+    entry = (dump_toml(data), 0o600)
+    if read_file(config) != old:
+        raise ValueError('Noctalia configuration changed during setup.')
+    try:
+        atomic_file(config, entry)
+        validate()
+    except BaseException:
+        if read_file(config) == entry:
+            atomic_file(config, old)
+        raise
+
+
+def native_validate():
+    subprocess.run(['noctalia', 'config', 'validate'], check=True, timeout=30)
+
+
+def enable_timer(run=subprocess.run):
+    run(['systemctl', '--user', 'daemon-reload'], check=True, timeout=30)
+    run(['systemctl', '--user', 'enable', '--now', TIMER], check=True, timeout=30)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('profile', choices=('personal', 'vanilla'))
+    args = parser.parse_args()
+    home = Path.home()
+    if (os.getuid() == 0 or not home.is_dir() or home.is_symlink()
+            or any(os.environ.get(v) for v in ('WAYLAND_DISPLAY', 'DISPLAY', 'SSH_CONNECTION',
+                    'HYPRLAND_INSTANCE_SIGNATURE', 'NOCTALIA_CONFIG_HOME', 'NOCTALIA_STATE_HOME'))
+            or os.environ.get('XDG_SESSION_TYPE', 'tty') != 'tty'
+            or any(os.environ.get(v) and Path(os.environ[v]) != home / path for v, path in
+                   (('XDG_CONFIG_HOME', '.config'), ('XDG_STATE_HOME', '.local/state')))):
+        raise SystemExit('Fresh normal-user TTY installation only.')
+    try:
+        seed(home, args.profile, native_validate)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise SystemExit(f'Fresh widget configuration failed: {exc}') from exc
+    print('Noctalia plugin defaults staged; the shell materializes enabled plugins on first connected login.')
+    try:
+        enable_timer()
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f'WARNING: Repository timer setup incomplete: {exc}; enable it manually after login.')
+
+
+if __name__ == '__main__':
+    main()

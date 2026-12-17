@@ -54,7 +54,30 @@ executables or failed integrity checks can trigger rebuilding. Without
 upstream greeter versions retain the official fallback; do not downgrade or
 bypass the guard to keep appearance features. See [package maintenance](PACKAGE-MAINTENANCE.md).
 
-## Optional Noctalia widget
+## Noctalia widget on fresh installations
+
+A full fresh install stages Noctalia's native plugin configuration before first
+login. Both profiles enable Arch Updater and World Clock and place Weather,
+World Clock and Arch Updater immediately to the right of the clock. The personal
+profile also adds Tailscale and Home Assistant directly after Tray, before Network,
+and keeps the clock spacer and the existing left-side widgets. The vanilla
+profile retains its upstream start/end lanes and does not add personal services.
+The shell fetches the selected plugins from its built-in official and community
+sources on first connected login; no local plugin fork or copied credentials.
+Plugin updates are manual (`plugins.auto_update = "none"`) so new third-party
+revisions can be reviewed; initial downloads are not pinned by ArchCrafted.
+If a plugin cannot be materialized (offline or incompatible API), review the
+Noctalia plugin list and retry from Settings when connected. Weather location,
+World Clock timezones, Home Assistant URL/token, and Tailscale login are local
+user choices. The existing personal package list supplies the Tailscale client
+and jq; configure the daemon/login separately, without new privilege rules.
+The repository notification timer is enabled during full setup; package checks
+are every four hours, but installation is always initiated by the user.
+Subsequent updates do not reapply the starter widget preferences. Personal
+profile reapplication preserves bar lanes once the updater has been configured. To opt out,
+remove the widgets/disable plugins in Noctalia settings and disable the timer.
+
+## Existing installations: optional widget migration
 
 Enable the community plugin `yuuto/arch-updater` and add its widget to the
 bar in Noctalia v5. The automatic helper uses the v5.7+ quoted-path IPC
@@ -89,7 +112,7 @@ Flatpak and unmanaged AUR maintenance are separate. Do not infer full system
 health from a zero widget counter. If check errors are not surfaced by your
 plugin revision, use the native checker and inspect its exit status.
 
-## Optional repository notifications
+## Repository notifications
 
 The repository checker uses public GitHub metadata and local Git history. It
 can send local and remote commit IDs to the public compare API. It does not
@@ -108,7 +131,8 @@ systemctl --user list-timers --all archcrafted-repository-check.timer
 journalctl --user -u archcrafted-repository-check.service -n 30 --no-pager
 ```
 
-The timer is opt-in, checks on user-manager startup and every four hours with
+The timer is enabled on new full installations and remains opt-in for existing
+installations migrated with `--install-updater`. It checks on user-manager startup and every four hours with
 random delay, and requires a working graphical notification daemon for desktop
 notices. No notice is expected when there is nothing new. Check ordinary
 notification delivery with `notify-send "ArchCrafted" "Notification test"`

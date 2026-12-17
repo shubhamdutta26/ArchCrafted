@@ -9,19 +9,9 @@ import subprocess
 import sys
 import tomllib
 
-PLUGIN = 'yuuto/arch-updater'
+from updater_widget_defaults import PLUGIN, SETTINGS
+
 PREFIX = f'plugin_settings."{PLUGIN}".'
-# Set terminal first; the custom update command never receives plugin ignore flags.
-SETTINGS = {
-    'update_mode': 'terminal',
-    'flatpak_enabled': False,
-    'rollback_auto_ignore': False,
-    'aur_check_cmd': '"$HOME/.local/bin/archcrafted-checkupdates" --aur',
-    'update_cmd': '"$HOME/.local/bin/archcrafted-update"',
-    'aur_helper': 'custom',
-    'auto_check_hours': 4,
-    'notify_on_updates': True,
-}
 # Defaults from the reviewed Arch Updater 2.1.1 manifest. IPC can omit
 # settings that have not yet been explicitly set in the GUI.
 DEFAULTS = {

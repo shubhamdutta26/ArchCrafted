@@ -42,8 +42,11 @@ fi
 [[ ! -e $XDG_STATE_HOME ]]
 pass 'plan is non-mutating and honors exclusions'
 grep -Fxq 'Desktop profile: vanilla' "$TMP/plan.out"
+grep -Fq 'Fresh updater setup: Weather, World Clock and Arch Updater' "$TMP/plan.out"
+if grep -Fq 'Personal widgets:' "$TMP/plan.out"; then fail 'vanilla plan includes personal widgets'; fi
 bash install.sh --plan --profile personal > "$TMP/personal-plan.out"
 grep -Fxq 'Desktop profile: personal' "$TMP/personal-plan.out"
+grep -Fq 'Personal widgets: Tailscale and Home Assistant' "$TMP/personal-plan.out"
 grep -Fq 'Personal greeter:' "$TMP/personal-plan.out"
 if grep -Fq 'Personal greeter:' "$TMP/plan.out"; then fail 'vanilla plan includes personal greeter'; fi
 grep -Fxq 'Personal GTK theming: adw-gtk-theme, gtk4, gsettings-desktop-schemas.' "$TMP/personal-plan.out"
@@ -454,7 +457,9 @@ pass 'greeter build dependency download fallback and fatal write guard'
     workflow_user_setup vanilla
 ) > "$TMP/vanilla-user-setup"
 printf '%s\n' 'python:desktop_preferences.py' 'python:desktop_prompt.py' 'bash:setup-git.sh:--apply' 'python:install-updater.py' > "$TMP/expected-user-setup"
-cmp -s "$TMP/vanilla-user-setup" "$TMP/expected-user-setup"
+cp "$TMP/expected-user-setup" "$TMP/expected-vanilla-user-setup"
+printf '%s\n' 'python:provision-updater-widget.py' >> "$TMP/expected-vanilla-user-setup"
+cmp -s "$TMP/vanilla-user-setup" "$TMP/expected-vanilla-user-setup"
 (
     python3() { printf 'python:%s\n' "${1##*/}"; }
     bash() { printf 'bash:%s:%s%s\n' "${1##*/}" "$2" "${3:+:$3}"; }
@@ -462,7 +467,7 @@ cmp -s "$TMP/vanilla-user-setup" "$TMP/expected-user-setup"
     WORKFLOW_GREETER_MODE=custom
     workflow_user_setup personal
 ) > "$TMP/personal-user-setup"
-printf '%s\n' 'python:install-personal-fonts.py' 'python:install-personal-cursor.py' 'Applying personal desktop profile before first login.' 'bash:apply-desktop.sh:--apply:--require-lazyvim' 'python:app-compat.py' 'python:personal-dotfiles.py' >> "$TMP/expected-user-setup"
+printf '%s\n' 'python:install-personal-fonts.py' 'python:install-personal-cursor.py' 'Applying personal desktop profile before first login.' 'bash:apply-desktop.sh:--apply:--require-lazyvim' 'python:app-compat.py' 'python:personal-dotfiles.py' 'python:provision-updater-widget.py' >> "$TMP/expected-user-setup"
 cmp -s "$TMP/personal-user-setup" "$TMP/expected-user-setup"
 (
     python3() { :; }
@@ -606,4 +611,6 @@ python3 tests/test-repository-updates.py
 pass 'GitHub metadata, repository history and deduplicated notifications'
 python3 tests/test-updater-widget.py
 pass 'Noctalia updater settings, explicit opt-in and recovery'
+python3 tests/test-fresh-updater-widget.py
+pass 'fresh Noctalia plugin defaults, profile separation and notification timer'
 printf '\n%d checks passed.\n' "$passed"

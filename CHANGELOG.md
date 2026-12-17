@@ -2,6 +2,8 @@
 
 ## 0.8.0-rc.1
 
+- Seed the Noctalia Arch Updater, Weather and World Clock on fresh installs; the personal profile adds Tailscale and Home Assistant in the right lane. Enable the repository-check timer, keep upgrades interactive and preserve user plugin choices on later profile application.
+
 - Consolidate smart updater setup, scope, recovery and native acceptance documentation; record staged test evidence separately from final widget and release gates.
 
 - Add opt-in Noctalia v5 Arch Updater integration through its native custom commands and configuration IPC. Keep interactive updates and separate repository notifications; preserve unrelated widget and shell preferences.

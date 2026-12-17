@@ -27,7 +27,8 @@ It separates installing a fresh test PC from maintaining a working PC.
 completed ArchCrafted installation, use `archcrafted-update` (or
 `bash install.sh --update` from a reviewed checkout) after reading Arch news
 and backing up. See [smart updater setup](docs/SMART-UPDATER.md) for existing
-installations, read-only checks and optional desktop notifications. Do not rerun the full
+installations, read-only checks and desktop notifications. Fresh installations
+preconfigure the Noctalia update widgets and enable repository notifications. Do not rerun the full
 installer for maintenance.
 
 ## Target

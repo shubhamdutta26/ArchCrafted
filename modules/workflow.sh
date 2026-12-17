@@ -106,6 +106,7 @@ workflow_user_setup() {
         python3 "$ROOT/scripts/app-compat.py" --apply
         python3 "$ROOT/scripts/personal-dotfiles.py" --apply
     fi
+    python3 "$ROOT/scripts/provision-updater-widget.py" "$profile"
 }
 workflow_install() (
     local run keeper='' work='' lock lazy_commit profile=$1

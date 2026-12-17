@@ -56,6 +56,18 @@ class ApplyTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 dump_toml({'value': value}, portable=True)
 
+    def test_provisioned_widget_lanes_and_plugin_preferences_preserved(self):
+        self.put(app.NOCT + 'config.toml', b'[bar.default]\ncenter = ["clock", "yuuto/arch-updater:widget"]\nend = ["tray"]\n[plugins]\nenabled = ["yuuto/arch-updater"]\n[plugin_settings."yuuto/arch-updater"]\nauto_check_hours = 8\n')
+        self.put(app.OVERRIDE, b'[bar.default]\ncenter = ["clock", "weather"]\n[plugins]\nenabled = []\n')
+        changes = app.build(self.home)
+        data = tomllib.loads(changes[app.NOCT + 'config.toml'][0].decode())
+        self.assertEqual(data['bar']['default']['center'], ['clock', 'yuuto/arch-updater:widget'])
+        self.assertEqual(data['bar']['default']['end'], ['tray'])
+        self.assertEqual(data['plugin_settings']['yuuto/arch-updater']['auto_check_hours'], 8)
+        # No write to app-owned overrides if they contain no profile-owned keys.
+        override = changes.get(app.OVERRIDE, self.read(app.OVERRIDE))
+        self.assertEqual(tomllib.loads(override[0].decode()), {'bar': {'default': {'center': ['clock', 'weather']}}, 'plugins': {'enabled': []}})
+
     def test_merge_and_restore(self):
         self.put(app.KITTY, b'# previous terminal settings\n')
         self.put(app.XDG_TERMINALS, b'# old preference\nother.desktop\n')

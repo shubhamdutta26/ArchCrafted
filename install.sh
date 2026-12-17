@@ -109,7 +109,9 @@ main() {
             printf '\nInstallation workflow: one required full upgrade, then configuration and optional packages; inventory and recovery record.\n'
             printf 'Desktop profile: %s\n' "$profile"
             printf 'User setup: Screenshots folder, Starship Bash prompt and Git defaults.\n'
+            printf 'Fresh updater setup: Weather, World Clock and Arch Updater after the clock; repository notification timer enabled.\n'
             if [[ $profile == personal ]]; then
+                printf 'Personal widgets: Tailscale and Home Assistant after Tray (local credentials/setup required).\n'
                 printf 'Personal fonts: noto-fonts, noto-fonts-emoji, noto-fonts-cjk; pinned Maple Mono NF.\n'
                 printf 'Personal toolkit font settings: qt5ct, qt6ct; GTK 3/4.\n'
                 printf 'Personal cursor: pinned Bibata Modern Classic v2.0.7 archive.\n'

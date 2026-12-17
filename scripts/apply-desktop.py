@@ -213,6 +213,13 @@ def build(home, *, greeter_sync=True, require_lazyvim=False):
     managed = overlay(managed, defaults)
     if not greeter_sync:
         managed.setdefault('shell', {}).setdefault('greeter_sync', {})['auto_sync'] = False
+    # A provisioned updater layout is user-owned after first login; applying
+    # the personal profile must not remove those widgets or GUI lane edits.
+    if any('yuuto/arch-updater' in data.get('plugin_settings', {})
+           or 'yuuto/arch-updater' in data.get('plugins', {}).get('enabled', [])
+           for data in (old_data, state_data)):
+        for lane in ('center', 'end', 'start'):
+            managed.get('bar', {}).get('default', {}).pop(lane, None)
     # Preserve unrelated machine-local settings, but explicitly apply profile
     # and integration values. GUI overrides for these keys must not win.
     # A declared initial wallpaper is a fallback, not a reset of a user's choice.

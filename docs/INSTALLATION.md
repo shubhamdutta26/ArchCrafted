@@ -170,8 +170,10 @@ local console access. Do not blindly downgrade Arch packages.
 
 ## Updates
 
-See [Smart updater](SMART-UPDATER.md) for native launcher setup, the optional
-Noctalia widget, GitHub notifications and installed-system acceptance tests.
+See [Smart updater](SMART-UPDATER.md) for native launcher setup, fresh-install
+Noctalia plugin defaults, GitHub notifications and installed-system acceptance tests.
+The fresh personal bar also includes Tailscale and Home Assistant; credentials
+and service authentication remain local and are never copied into the profile.
 
 From a trusted, reviewed installer checkout on a system successfully installed
 with `--install`:
