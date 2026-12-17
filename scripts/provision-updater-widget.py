@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Seed the Noctalia plugin layout during a fresh full installation only."""
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -17,6 +18,8 @@ HASS = 'pozzoo/hassio'
 TIMER = 'archcrafted-repository-check.timer'
 CONFIG = '.config/noctalia/config.toml'
 STATE = '.local/state/noctalia/settings.toml'
+WORLD_ZONES = '.local/state/noctalia/plugins/data/noctalia/world_clock/zones.json'
+PERSONAL_ZONES = [{'id': 'Asia/Kolkata', 'label': '', 'on_bar': True}]
 CENTER = ['caffeine', 'nightlight', 'notifications', 'clock_gap', 'clock',
           'clock_gap', 'weather', WORLD + ':bar', PLUGIN + ':widget']
 END = ['tray', TAILSCALE + ':status', HASS + ':status', 'network', 'bluetooth',
@@ -71,12 +74,24 @@ def seed(home, profile, validate):
     # Native declarative plugin configuration; no credentials, custom source,
     # background upgrade command, or Polkit policy is added.
     data['plugin_settings'] = {PLUGIN: {**SETTINGS, 'ignore_packages': []}}
+    # The shell format works with both older and newer World Clock revisions.
+    # Keep the independent bar clock widget settings unchanged.
+    data.setdefault('shell', {})['time_format'] = '{:%I:%M %p}'
+    # Seed the personal timezone list only before first use.
+    zones = safe_path(home, WORLD_ZONES) if profile == 'personal' else None
+    seed_zones = zones is not None and read_file(zones) is None
+    zones_entry = ((json.dumps(PERSONAL_ZONES) + '\n').encode(), 0o600)
     entry = (dump_toml(data), 0o600)
     if read_file(config) != old:
         raise ValueError('Noctalia configuration changed during setup.')
     try:
         atomic_file(config, entry)
         validate()
+        if seed_zones:
+            zones.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            if read_file(zones) is not None:
+                raise ValueError('World Clock data changed during setup.')
+            atomic_file(zones, zones_entry)
     except BaseException:
         if read_file(config) == entry:
             atomic_file(config, old)

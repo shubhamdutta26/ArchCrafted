@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import tomllib
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -42,7 +43,15 @@ class FreshWidgetTests(unittest.TestCase):
         self.assertEqual(after['wallpaper'], before['wallpaper'])
         self.assertEqual(after['plugins']['enabled'], [p.PLUGIN, p.WORLD, p.CHEATSHEET, p.TAILSCALE, p.HASS])
         self.assertEqual(after['plugins']['auto_update'], 'none')
-        self.assertEqual(after['plugin_settings'], {p.PLUGIN: {**p.SETTINGS, 'ignore_packages': []}})
+        self.assertEqual(after['plugin_settings'], {
+            p.PLUGIN: {**p.SETTINGS, 'ignore_packages': []},
+        })
+        self.assertEqual(after['shell']['time_format'], '{:%I:%M %p}')
+        self.assertEqual(after['widget'].get('clock'), before['widget'].get('clock'))
+        zones = self.home / p.WORLD_ZONES
+        self.assertEqual(json.loads(zones.read_text()), [
+            {'id': 'Asia/Kolkata', 'label': '', 'on_bar': True}])
+        self.assertEqual(zones.stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
         self.validate.assert_called_once()
 
@@ -64,6 +73,47 @@ class FreshWidgetTests(unittest.TestCase):
         self.assertEqual(after['bar']['default']['center'], ['clock', 'weather', p.WORLD + ':bar', p.PLUGIN + ':widget'])
         self.assertNotIn('end', after['bar']['default'])
         self.assertTrue(after['widget']['weather']['peek'])
+        self.assertEqual(after['shell']['time_format'], '{:%I:%M %p}')
+        self.assertNotIn(p.WORLD, after['plugin_settings'])
+        self.assertFalse((self.home / p.WORLD_ZONES).exists())
+
+    def test_other_shell_settings_and_bar_clock_preserved(self):
+        self.personal()
+        data = self.data()
+        data.setdefault('shell', {}).update({'time_format': '{:%H:%M}', 'language': 'en'})
+        data['widget']['clock'] = {'format': '{:%H:%M}'}
+        self.config.write_bytes(p.dump_toml(data))
+        p.seed(self.home, 'personal', self.validate)
+        after = self.data()
+        self.assertEqual(after['shell']['time_format'], '{:%I:%M %p}')
+        self.assertEqual(after['shell']['language'], 'en')
+        self.assertEqual(after['widget']['clock'], data['widget']['clock'])
+
+    def test_saved_world_clock_zones_not_overwritten(self):
+        self.personal()
+        zones = self.home / p.WORLD_ZONES
+        zones.parent.mkdir(parents=True)
+        saved = b'[{"id":"Europe/London","label":"London","on_bar":false}]\n'
+        zones.write_bytes(saved)
+        p.seed(self.home, 'personal', self.validate)
+        self.assertEqual(zones.read_bytes(), saved)
+
+    def test_world_clock_write_failure_restores_config(self):
+        self.personal()
+        old = self.config.read_bytes()
+        zones = self.home / p.WORLD_ZONES
+        atomic_file = p.atomic_file
+
+        def fail_zones(path, entry):
+            if path == zones:
+                raise OSError('simulated zone write failure')
+            return atomic_file(path, entry)
+
+        with patch.object(p, 'atomic_file', side_effect=fail_zones):
+            with self.assertRaises(OSError):
+                p.seed(self.home, 'personal', self.validate)
+        self.assertEqual(self.config.read_bytes(), old)
+        self.assertFalse(zones.exists())
 
     def test_existing_settings_not_overwritten(self):
         self.personal()
@@ -73,7 +123,7 @@ class FreshWidgetTests(unittest.TestCase):
             p.seed(self.home, 'personal', self.validate)
         self.assertEqual(self.config.read_bytes(), old)
         state = self.home / p.STATE
-        state.parent.mkdir(parents=True)
+        state.parent.mkdir(parents=True, exist_ok=True)
         state.write_text('[plugins]\nenabled = []\n')
         with self.assertRaises(ValueError):
             p.seed(self.home, 'personal', self.validate)
@@ -86,6 +136,7 @@ class FreshWidgetTests(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             p.seed(self.home, 'personal', self.validate)
         self.assertEqual(self.config.read_bytes(), old)
+        self.assertFalse((self.home / p.WORLD_ZONES).exists())
         self.config.unlink()
         with self.assertRaises(subprocess.CalledProcessError):
             p.seed(self.home, 'vanilla', self.validate)
