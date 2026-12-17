@@ -91,6 +91,8 @@ sudo() {
 }
 if greeter_fingerprint_matches "$base"; then exit 1; fi
 greeter_record_fingerprint "$base"
+# The real function was sourced above; only the later decision fixture replaces it.
+# shellcheck disable=SC2218
 greeter_fingerprint_matches "$base"
 chmod 644 "$GREETER_FINGERPRINT_FILE"
 if greeter_fingerprint_matches "$base"; then exit 1; fi
@@ -102,6 +104,8 @@ mv "$GREETER_FINGERPRINT_FILE" "$TMP/real"
 ln -s "$TMP/real" "$GREETER_FINGERPRINT_FILE"
 if greeter_fingerprint_matches "$base" || greeter_record_fingerprint "$base"; then exit 1; fi
 rm "$GREETER_FINGERPRINT_FILE"
+# Exercise the sourced implementation before the later mock is installed.
+# shellcheck disable=SC2218
 greeter_package_intact >/dev/null
 ALTERED=1
 if greeter_package_intact >/dev/null; then exit 1; fi
