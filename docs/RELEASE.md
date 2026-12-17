@@ -39,7 +39,11 @@ branch (not certification of the final revision):
 The earlier 5m40s update included a greeter rebuild and a Brave download;
 these are not equivalent benchmark workloads. Re-run tests on the final
 revision; use the [smart updater acceptance checklist](SMART-UPDATER.md#final-acceptance-checklist-test-pc).
-The plugin is optional and should not be enabled automatically on new installs.
+The historical Phase 5 evidence predates fresh-install defaults. Current fresh
+installs seed Arch Updater, World Clock and Keybind Cheatsheet and enable the
+repository timer; existing installs retain manual opt-in. Repeat acceptance of
+these defaults on the exact release candidate. See [daily-driver operations](DAILY-DRIVER.md)
+and the [source audit](AUDIT.md).
 
 ## Beginner release workflow
 

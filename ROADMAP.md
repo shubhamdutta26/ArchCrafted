@@ -2,15 +2,32 @@
 
 The combined vanilla installer and optional personal profile are implemented.
 A fresh personal installation has been reported working on physical hardware.
-The current version is v0.7.0-dev. Personal appearance development is in
-progress; release verification remains required.
+The current version is v0.8.0-rc.1. Prioritize daily-driver stability,
+safe updates and recovery over new features.
 
 ## Release checks
 
 See [release readiness](docs/RELEASE.md) for evidence and remaining gates and
 [native acceptance](docs/ACCEPTANCE.md) for the full test matrix.
 
-## Personal desktop appearance
+## Daily-driver stabilization (next)
+
+See [source audit](docs/AUDIT.md) for the evidence and findings. Use the
+[daily-driver release gate](docs/DAILY-DRIVER.md) to record native acceptance.
+
+- [ ] Correct signed archive updater lifecycle (AC-01).
+- [ ] Establish practical AUR recipe review and reviewed LazyVim lock (AC-02/03).
+- [ ] Add cross-stage update lock, result tracking and failure/restore tests (AC-04).
+- [ ] Test meaningful package/greeter upgrades, policy drift and firewall/VPN (AC-05/06/07/11).
+- [ ] Fix lid opt-out; exercise monitor/workspace/wallpaper regressions (AC-08/09).
+- [ ] Review community plugin revisions and optional dependencies (AC-10/13).
+- [ ] Add read-only diagnostics and measure baseline before trimming packages (AC-12).
+- [ ] Close documentation, licensing, native acceptance and release gates (AC-14).
+
+No new persistent daemon, new shell or package GUI is planned in this
+stabilization cycle. Preserve existing personal workflow and appearance.
+
+## Personal desktop appearance (historical development checklist)
 
 - [x] Phase 1 — Strata integration
 - [x] Phase 2 — Personalized keymap
