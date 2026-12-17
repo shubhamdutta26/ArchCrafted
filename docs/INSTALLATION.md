@@ -211,8 +211,17 @@ user profile is applied with `--no-greeter-sync`; use that flag if manually
 reapplying the profile until greeter provisioning and authorization are completed.
 On `--update`, normal Arch
 upgrades take priority: if the official version is still reviewed, the custom
-package is rebuilt against current libraries, using the synchronized databases
-for any missing build tools (no second refresh); otherwise the official upgrade
+package is rebuilt when the recipe, dependency versions, installed executables
+or package integrity change, or when no trusted build fingerprint exists. A
+successful verified build records a root-owned fingerprint at
+`/var/lib/archcrafted-greeter.fingerprint`. The first update of an existing
+installation without that record builds once; unchanged subsequent updates skip
+compilation. If `pactree` (from `pacman-contrib`) is already installed, the updater
+tracks the installed greeter and build-tool dependency trees; otherwise it
+conservatively tracks all installed package versions, so unrelated upgrades can
+also trigger a rebuild. A failed fingerprint check never authorizes a skip.
+Builds still use synchronized databases for missing tools (no second refresh).
+Otherwise, when the official version is unreviewed, the official upgrade
 is retained and a warning reports that custom appearance features may be
 unavailable. Do not use IgnorePkg or downgrade to preserve visual effects.
 Review and rebase the recipe promptly using the

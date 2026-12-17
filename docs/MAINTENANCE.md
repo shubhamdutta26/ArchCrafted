@@ -119,6 +119,14 @@ personal installation also retains the official package, skips custom greeter
 provisioning, disables automatic greeter sync and records the fallback. Do not freeze or
 blindly downgrade the greeter. Do not restart greetd from an active session.
 
+Routine updates skip rebuilding a current custom greeter only if its root-owned
+build fingerprint and package integrity match. A missing fingerprint triggers
+one verified rebuild. See [installation maintenance](INSTALLATION.md#personal-greeter-package-maintenance)
+for dependency tracking and its conservative fallback. To force a verified
+rebuild for troubleshooting, remove only the fingerprint with
+`sudo rm -f -- /var/lib/archcrafted-greeter.fingerprint` and run the normal
+updater. Never remove the installed greeter to force a rebuild.
+
 ### When to retire the custom greeter
 
 Prefer the official package once it meets the full personal-profile acceptance

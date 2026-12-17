@@ -2,6 +2,8 @@
 
 ## 0.8.0-rc.1
 
+- Skip unchanged custom greeter rebuilds using a root-owned fingerprint of reviewed inputs, dependency versions and installed executables. Preserve isolated signed builds and upstream fallback; first migration update establishes the record. Native acceptance pending.
+
 - Prepare the first dotfiles-first release candidate. The installer version, README and release guide now agree.
 - Support numbered release-candidate tags in signed release tooling without enabling stable signing. Test both development and candidate archive layouts and signatures.
 - Add MIT terms for original ArchCrafted contributions and document separate third-party licensing and unresolved wallpaper provenance. Public release remains gated.

@@ -518,6 +518,8 @@ pass 'custom greeter recipe integrity and upgrade version guard'
     grep -Fq 'Cannot determine official greeter version' "$TMP/greeter-version-error"
 )
 pass 'shared greeter repository version validation'
+bash tests/test-greeter-updater.sh
+pass 'smart greeter build fingerprints and rebuild decisions'
 
 if (( EUID != 0 )); then
     python3 tests/test-greeter-theme-handoff.py

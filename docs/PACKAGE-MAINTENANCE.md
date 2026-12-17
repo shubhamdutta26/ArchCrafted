@@ -100,7 +100,7 @@ not promises about the latest release.
 
 | Situation | What to do |
 | --- | --- |
-| Official version matches reviewed base | Run normal updater; custom greeter is rebuilt against current libraries, even at the same version. |
+| Official version matches reviewed base | Run normal updater; custom greeter is rebuilt when its verified build fingerprint or integrity changes; unchanged builds are skipped. |
 | Official version differs | Allow official upgrade/fallback; review recipe before trying to restore custom appearance. |
 | New version has equivalent upstream features | Test equivalence and plan removal of redundant patches. |
 | Build or source verification fails | Stop and investigate; do not bypass signatures/checksums or force a downgrade. |

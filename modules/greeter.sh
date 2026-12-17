@@ -2,6 +2,7 @@
 # Reviewed personal greeter recipe. Never hold back security updates or downgrade.
 GREETER_BASE_VERSION=1.7.3-1
 GREETER_CUSTOM_VERSION=1.7.3-1.2
+GREETER_FINGERPRINT_FILE=/var/lib/archcrafted-greeter.fingerprint
 
 greeter_repository_version() {
     LC_ALL=C pacman -Si -- noctalia-greeter | awk '$1 == "Version" && $2 == ":" {print $3}'
@@ -35,8 +36,98 @@ greeter_prepare_build_dependencies() {
     required_package_stage prepared "$ROOT/profiles/personal/packages/greeter-build.txt"
 }
 
+# Use the installed dependency tree when pacman-contrib is available. Otherwise
+# track every installed package (including foreign packages), conservatively.
+# A failed or incomplete tree must never be mistaken for an unchanged ABI.
+greeter_dependency_inventory() {
+    local target tree names='' inventory
+    local -a roots=(noctalia-greeter base-devel git "$@") dependencies=()
+    if command -v pactree >/dev/null 2>&1; then
+        for target in "${roots[@]}"; do
+            if ! tree=$(pactree -lu -- "$target") || [[ -z $tree ]]; then
+                names=''
+                break
+            fi
+            names+="$tree"$'\n'
+        done
+        if [[ -n ${names:-} ]]; then
+            mapfile -t dependencies < <(printf '%s' "$names" | LC_ALL=C sort -u)
+            if inventory=$(pacman -Q -- "${dependencies[@]}") && [[ -n $inventory ]]; then
+                printf 'dependency-tree\n'
+                printf '%s\n' "$inventory" | LC_ALL=C sort -u | awk '$1 != "noctalia-greeter"'
+                return
+            fi
+        fi
+    fi
+    inventory=$(pacman -Q) || return 1
+    [[ -n $inventory ]] || return 1
+    printf 'all-packages\n'
+    printf '%s\n' "$inventory" | LC_ALL=C sort -u | awk '$1 != "noctalia-greeter"'
+}
+
+# Version alone cannot distinguish two builds of the same custom package.
+# Include recipe contents, reviewed versions, and the installed dependency versions.
+greeter_build_fingerprint() (
+    local recipe inventory digest
+    recipe=$(cd -- "$ROOT" && sha256sum -- \
+        packages/custom/noctalia-greeter/PKGBUILD \
+        packages/custom/noctalia-greeter/noctalia-greeter-square-corners.patch \
+        packages/custom/noctalia-greeter/noctalia-greeter-theme-wallpapers.patch \
+        packages/custom/noctalia-greeter/noctalia-greeter-session-theme.patch \
+        profiles/personal/packages/greeter-build.txt modules/greeter.sh) || return 1
+    inventory=$(greeter_dependency_inventory "$@") || return 1
+    digest=$(printf '%s\n' 'archcrafted-greeter-fingerprint-v1' \
+        "$GREETER_BASE_VERSION" "$GREETER_CUSTOM_VERSION" "$recipe" "$inventory" | sha256sum) || return 1
+    printf '%s\n' "${digest%% *}"
+)
+
+# Bind the recorded inputs to the actual installed executables, not merely the
+# package version; another same-version build must not inherit the skip decision.
+greeter_installed_stamp() {
+    local inputs=$1 binaries digest
+    binaries=$(sha256sum -- /usr/bin/noctalia-greeter \
+        /usr/bin/noctalia-greeter-compositor /usr/bin/noctalia-greeter-apply-appearance \
+        /usr/bin/arch-desktop-greeter-apply-theme) || return 1
+    digest=$(printf '%s\n' "$inputs" "$binaries" | sha256sum) || return 1
+    printf '%s\n' "${digest%% *}"
+}
+
+greeter_fingerprint_matches() {
+    local expected=$1 metadata stored
+    [[ $expected =~ ^[a-f0-9]{64}$ ]] || return 1
+    sudo -n test -f "$GREETER_FINGERPRINT_FILE" && sudo -n test ! -L "$GREETER_FINGERPRINT_FILE" || return 1
+    metadata=$(sudo -n stat -c '%u:%g:%a' -- "$GREETER_FINGERPRINT_FILE") || return 1
+    [[ $metadata == 0:0:600 ]] || return 1
+    stored=$(sudo -n cat -- "$GREETER_FINGERPRINT_FILE") || return 1
+    [[ $stored == "$expected" ]]
+}
+
+# Only a completed, verified package build may publish a new root-owned stamp.
+# Atomic replacement means an interrupted write cannot authorize a future skip.
+greeter_record_fingerprint() (
+    local fingerprint=$1 temporary
+    [[ $fingerprint =~ ^[a-f0-9]{64}$ ]] || return 1
+    if sudo -n test -L "$GREETER_FINGERPRINT_FILE"; then return 1; fi
+    temporary=$(sudo -n mktemp -- /var/lib/.archcrafted-greeter.XXXXXXXX) || return 1
+    trap 'sudo -n rm -f -- "$temporary"' EXIT
+    printf '%s\n' "$fingerprint" | sudo -n tee "$temporary" >/dev/null || return 1
+    sudo -n chown root:root -- "$temporary" || return 1
+    sudo -n chmod 600 -- "$temporary" || return 1
+    sudo -n mv -T -- "$temporary" "$GREETER_FINGERPRINT_FILE" || return 1
+)
+
+greeter_package_intact() {
+    local output
+    output=$(sudo -n env LC_ALL=C pacman -Qkk -- noctalia-greeter 2>&1) || {
+        printf '%s\n' "$output" >&2
+        return 1
+    }
+    printf '%s\n' "$output"
+    grep -Eq '^noctalia-greeter: [1-9][0-9]* total files, 0 altered files$' <<< "$output"
+}
+
 greeter_install_custom() (
-    local mode=$1 repo installed id state recipe artifact candidate item comparison
+    local mode=$1 repo installed id state recipe artifact candidate item comparison fingerprint='' after='' stamp=''
     repo=$(greeter_checked_repository_version) || exit 1
     if ! greeter_version_supported "$repo"; then
         if [[ $mode == update ]]; then
@@ -52,6 +143,18 @@ greeter_install_custom() (
     entries=$(package_targets "$ROOT/profiles/personal/packages/greeter-build.txt") || die 'Cannot collect greeter build tools.'
     [[ -n $entries ]] || die 'Missing greeter build tools.'
     mapfile -t build_packages <<< "$entries"
+    installed=$(pacman -Q noctalia-greeter) || die 'Official greeter must be installed first.'
+    comparison=$(vercmp "$GREETER_CUSTOM_VERSION" "${installed#* }") || die 'Cannot compare greeter versions.'
+    [[ $comparison == 0 || $comparison == 1 ]] || die 'Refusing greeter downgrade.'
+    if [[ $mode == update && $installed == "noctalia-greeter $GREETER_CUSTOM_VERSION" ]]; then
+        if fingerprint=$(greeter_build_fingerprint "${build_packages[@]}") &&
+            stamp=$(greeter_installed_stamp "$fingerprint") &&
+            greeter_fingerprint_matches "$stamp" && greeter_package_intact; then
+            log "Reviewed personal greeter $GREETER_CUSTOM_VERSION is current; skipping rebuild."
+            return 0
+        fi
+        log 'Greeter build fingerprint missing or changed, or package integrity check failed; rebuilding.'
+    fi
     if [[ ${2:-} == prepared ]]; then
         required_package_stage prepared "$ROOT/profiles/personal/packages/greeter-build.txt"
         pacman -Q -- base-devel git >/dev/null || die 'Missing core greeter build tools.'
@@ -60,9 +163,11 @@ greeter_install_custom() (
     else
         die 'Greeter build requires a completed full package upgrade.'
     fi
-    installed=$(pacman -Q noctalia-greeter) || die 'Official greeter must be installed first.'
-    comparison=$(vercmp "$GREETER_CUSTOM_VERSION" "${installed#* }") || die 'Cannot compare greeter versions.'
-    [[ $comparison == 0 || $comparison == 1 ]] || die 'Refusing greeter downgrade.'
+    # Record the inputs after any build dependency installation. If either
+    # snapshot fails, keep rebuilding on later updates rather than assume safety.
+    fingerprint=$(greeter_build_fingerprint "${build_packages[@]}") || fingerprint=''
+    # Invalidate any earlier success before starting a replacement build.
+    sudo -n rm -f -- "$GREETER_FINGERPRINT_FILE" || die 'Cannot invalidate previous greeter build fingerprint.'
     id="adgreeter-$(cut -c1-18 /proc/sys/kernel/random/uuid)"
     state="/var/lib/$id"
     recipe="$state-recipe"
@@ -108,9 +213,16 @@ greeter_install_custom() (
     fi
     candidate=$(sudo -n pacman -Qp -- "$artifact") || die 'Cannot read built greeter package.'
     [[ $candidate == "noctalia-greeter $GREETER_CUSTOM_VERSION" ]] || die 'Unexpected greeter package name/version.'
-    # Reinstall even if the version matches, so a full update can refresh ABI dependencies.
+    # A changed fingerprint may require reinstalling the same version for ABI compatibility.
     sudo -n pacman -U --noconfirm -- "$artifact"
     [[ $(pacman -Q noctalia-greeter) == "$candidate" ]] || die 'Custom greeter installation failed.'
-    sudo -n pacman -Qkk noctalia-greeter
+    greeter_package_intact || die 'Custom greeter package integrity check failed.'
+    after=$(greeter_build_fingerprint "${build_packages[@]}") || after=''
+    if [[ -n $fingerprint && $fingerprint == "$after" ]] &&
+        stamp=$(greeter_installed_stamp "$after") && greeter_record_fingerprint "$stamp"; then
+        log 'Recorded verified greeter build fingerprint.'
+    else
+        log 'WARNING: Greeter build fingerprint unavailable or changed during build; a later update will recheck/rebuild.'
+    fi
     log "Installed reviewed personal greeter $GREETER_CUSTOM_VERSION."
 )
