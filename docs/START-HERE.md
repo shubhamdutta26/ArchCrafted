@@ -5,6 +5,20 @@ separate Linux distribution or package repository. Arch supplies the operating
 system; Hyprland manages windows; Noctalia supplies the desktop shell. This
 repository selects packages and configures the pieces to work together.
 
+**Bookmark this page.** You do not need to edit code or make a GitHub release
+to keep your PC updated. For ordinary use, read sections 3, 4 and 6. Section 5
+is only for maintaining ArchCrafted itself. Detailed troubleshooting and
+technical explanations are linked instead of requiring you to memorize them.
+
+| If you want to… | Do this |
+| --- | --- |
+| Check whether your PC is healthy | `archcrafted-update --doctor` |
+| Check for package updates | `archcrafted-checkupdates` |
+| Check whether the project has changed | `archcrafted-checkrepo` |
+| Upgrade your PC, after the checks below | `archcrafted-update` |
+| See what happened in the last update | `archcrafted-update --status` |
+| Test changes you made to the repository | `bash tests/check.sh` from the checkout |
+
 ## 1. Know which PC you are using
 
 | Where | What to do |
@@ -34,19 +48,22 @@ another desktop environment. Reboot into the new Arch text console (TTY).
 Connect to the internet. For Wi-Fi, `nmtui` provides a text interface to
 NetworkManager. Read [Arch news](https://archlinux.org/news/) before upgrading.
 
-Clone the repository as your normal user. For the current development test,
-use this branch; after a release, use the explicitly tested tag or commit
-instead. Do not install an unknown moving branch blindly.
+Clone the repository as your normal user. Clone only if you do not already
+have the repo. Select the exact commit you intend to test. Do not install an
+unknown moving branch blindly; the default branch may not contain the candidate.
 
 ```bash
-git clone -b refactor/dotfiles-first https://github.com/shubhamdutta26/ArchCrafted.git
+git clone https://github.com/shubhamdutta26/ArchCrafted.git
 cd ArchCrafted
 git log -1 --oneline
 ```
 
-Compare the displayed commit with the revision selected for your test. For a
-specific reviewed commit, use `git checkout --detach COMMIT` (replace COMMIT
-with the actual hash). Return to a named branch before doing development.
+For an existing checkout, use `cd ~/Projects/ArchCrafted` instead.
+Compare the displayed commit with the revision selected for your test. If
+it differs, select your reviewed branch or use `git checkout --detach COMMIT`
+(replace COMMIT with the actual tested hash). Return to a named branch before
+doing development. A local branch with uncommitted patches is not yet a
+reproducible installation source.
 
 ```bash
 bash install.sh --plan --profile personal
@@ -111,69 +128,160 @@ files are not restored by the installer.
 
 ## 4. Weekly updates (installed ArchCrafted PC)
 
-Read [Arch news](https://archlinux.org/news/), make a backup, close important
-applications, and go to your trusted repository checkout. Stay on the branch
-or revision that you have reviewed and tested. On a named branch with no
-conflicting changes:
+**A regular update does not require Git, a new ArchCrafted version, or editing any locks.**
 
-```bash
-git status --short
-git pull --ff-only
-```
+1. Read [Arch news](https://archlinux.org/news/). Confirm your independent
+   backup is current, close important work and connect laptop power.
+2. From your known-reviewed installed source, as your normal user, check your system:
 
-Review incoming changes before executing the script. Do not pull into a dirty
-checkout or use a force reset to discard local changes. A detached release
-checkout needs an explicit switch to another reviewed revision, not a pull.
+   ```bash
+   archcrafted-update --doctor
+   archcrafted-checkupdates
+   ```
 
-```bash
-bash install.sh --update
-```
+   PASS is good; WARN needs review; UNKNOWN means not checked; FAIL means stop
+   and investigate. A failed network check is not proof that there are no updates.
+   See the [health check guide](DAILY-DRIVER.md#lightweight-system-health-check-doctor).
+3. Run the normal, interactive updater (**no sudo prefix**):
 
-Read the result and check `echo $?` immediately. Reboot when required, then
-run the checks from section 2 again. Never use the full installer for routine
-updates. Arch updates must be full-system upgrades, not partial upgrades.
+   ```bash
+   archcrafted-update
+   ```
 
-| Software | How it updates |
+   Read the displayed package list and AUR recipe changes. If you cannot
+   recognize the source or understand a change, decline and inspect it before
+   retrying. See [AUR recipe review](MAINTENANCE.md#reviewing-a-managed-aur-transaction).
+   Do not run another package manager at the same time.
+4. Check the result with `archcrafted-update --status`. If it failed, see
+   section 6; it may have updated some packages already. Reboot when needed
+   (especially after a kernel update) and run `archcrafted-update --doctor`
+   again. Check your actual desktop and important applications.
+
+If a launcher is missing, use `bash install.sh --doctor` or
+`bash install.sh --update` from the trusted checkout. See
+[updater setup](SMART-UPDATER.md) for repairing launchers. Do not rerun the
+full installer or use a partial Arch upgrade.
+
+| Software | Normal update method |
 | --- | --- |
-| Arch packages, Hyprland, Noctalia, Kitty, Neovim | Normal updater (Pacman) |
-| Brave, Yay and selected personal AUR apps | Normal updater (Yay) |
-| Custom Noctalia Greeter | Normal updater builds reviewed recipe; repository maintenance needed for a new official version |
-| Strata | Settings > Updates; installer uses signed stable release metadata |
-| LazyVim plugins | Back up `lazy-lock.json`, review changes, then `:Lazy update` |
-| R libraries and separate personal dotfiles | Independent maintenance |
+| Arch packages, Hyprland, Noctalia, Brave, managed AUR applications | `archcrafted-update` |
+| Custom greeter | Same updater; falls back to official greeter when the custom recipe is not reviewed for the upstream version |
+| Strata | Settings > Updates, intentionally after a backup; [Strata guide](STRATA.md) |
+| LazyVim plugins | Intentional editor update, not every week; [LazyVim guide](LAZYVIM.md) |
+| Noctalia community plugins | Intentional reviewed update; [plugin guide](NOCTALIA-PLUGINS.md) |
+| R packages, separate personal dotfiles, unmanaged AUR and Flatpak apps | Independent maintenance |
 
-The updater does not automatically apply all new repository configurations to
-your home directory. See [dotfiles ownership](DOTFILES.md) before applying
-changes. See [maintenance](MAINTENANCE.md) for details and exit codes.
+The updater does not overwrite all your home configuration with repository
+files. The [daily-driver guide](DAILY-DRIVER.md) explains diagnostic details
+and recovery. For dotfiles, see [ownership and synchronization](DOTFILES.md).
 
 ## 5. Maintain the GitHub repository (test PC)
 
-For a new change, start from a reviewed clean branch. Use a new named branch,
-edit only the necessary files, then run the tests. For example:
+Use the test PC for code and configuration changes, not your working main PC.
+There are only two separate workflows: **update the installed PC** (section 4)
+and **maintain the source for future installations** (this section).
+
+### When do I actually need to change the repository?
+
+| Situation | Action |
+| --- | --- |
+| A normal package receives an update | Nothing in Git. Use section 4. |
+| GitHub reports a new ArchCrafted commit | Review it first; test in a separate checkout or on the test PC. |
+| Add/remove a default app | Edit the right manifest in [Package maintenance](PACKAGE-MAINTENANCE.md#2-add-or-remove-an-application). Removing a name does not uninstall the app. |
+| Hyprland/Noctalia appearance or keybind change | Review tracked [dotfiles](DOTFILES.md) rather than committing machine-generated config. |
+| Custom greeter switches to official fallback | This is intentional; no emergency downgrade. Review the [greeter recipe guide](PACKAGE-MAINTENANCE.md#3-custom-noctalia-greeter) when convenient. |
+| Important Strata security/bug fix or reviewed new version | Test the version and capture new signed evidence using the [Strata review procedure](STRATA.md#review-a-new-release-not-every-package-update). Update the fresh-install lock and evidence together. |
+| LazyVim plugin fix or major starter change | Review and test the **base** starter/lock using [LazyVim maintenance](LAZYVIM.md#intentional-plugin-updates). Don't copy a customized live editor lock into the base. |
+| Noctalia plugin fix or a shell upgrade makes plugins incompatible | Follow [plugin review and update](NOCTALIA-PLUGINS.md#intentional-updates-and-review). The built-in bar is the safe fallback; never turn on automatic community plugin upgrades just to repair the bar. |
+| Everything works; no significant upstream fix | Leave the reviewed pins alone. Don't change them on a calendar merely to make versions newest. |
+
+Review important security fixes promptly. Check pinned software regularly
+(e.g. monthly), but change locks only after a relevant update has been reviewed
+and tested. For exact commands and files, use the dedicated linked guide.
+There is no new maintenance service to configure.
+
+### Your normal Git workflow
+
+Before editing, check your branch and working state:
 
 ```bash
-git switch -c maintenance/package-review
-bash tests/run.sh
-git diff --check
+cd ~/Projects/ArchCrafted
+git status --short
+git branch --show-current
+```
+
+A blank status means no uncommitted changes. If you already have an active
+feature branch with changes, finish or deliberately commit those changes
+before switching branches. Never use a force reset to clear unfamiliar files.
+
+When starting a **new** task from the intended clean base:
+
+```bash
+git switch -c maintenance/my-change
+```
+
+Make the smallest necessary edit. Then run the same source tests as GitHub:
+
+```bash
+bash tests/check.sh
 git status --short
 git diff
 ```
 
-Stage specific files with `git add PATH` (replace PATH), commit with a useful
-message, and push the branch with `git push -u origin HEAD`. Check the
-[Actions page](https://github.com/shubhamdutta26/ArchCrafted/actions) and open
-a pull request into the intended integration branch. Before merging, test
-runtime changes on the test PC; never assume green CI means the desktop works.
-See [release readiness](RELEASE.md) for the full gate and exact CI commands.
+One-time test-PC prerequisites (Arch): Git, Python, OpenSSL, ShellCheck,
+Lua, GnuPG (both `gpg` and `gpgv`) and GNU Stow. If those are missing, use a
+reviewed full upgrade on the development/test PC, not necessarily the main PC:
 
-The [package maintenance guide](PACKAGE-MAINTENANCE.md) explains which files to
-edit and how to maintain the custom greeter for future installs. You normally
-**do not** commit installed packages, built binaries or a new version number
-for every regular Arch upgrade. Commit source changes only when needed.
+```bash
+sudo pacman -Syu --needed git python openssl shellcheck lua gnupg stow
+```
+
+The runner refuses missing CI tools by default; it does not install
+anything. `bash tests/check.sh --allow-missing-tools` is useful for limited
+development environments, but a partial run is not release evidence.
+The tests use temporary fixtures; real hardware/installed-app and recovery
+tests are separate.
+
+After reviewing the changes (including untracked files) and testing affected
+features, stage only the files you intended to modify with `git add PATH`
+(replace PATH with the intended file). Review `git diff --cached`, then
+`git commit -m "Describe your change"`. When rights and privacy are approved
+for the intended destination (see [licensing](LICENSING.md)), publish the
+branch with `git push -u origin HEAD`. Use local/private development while
+distribution rights remain unresolved.
+Check [GitHub Actions](https://github.com/shubhamdutta26/ArchCrafted/actions),
+open a pull request to the intended integration branch and review the diff.
+Do not merge/publish code solely because fixture tests pass. Read the
+[release checklist](RELEASE.md) first, including licensing.
+
+### Getting reviewed source changes onto another PC
+
+Changing the repository is separate from upgrading packages. Once a change
+is committed, reviewed and tested, use `git fetch origin` on the other PC.
+Inspect what changed with `git log --oneline HEAD..origin/main` and
+`git diff HEAD..origin/main`. Only on a clean, reviewed `main` checkout and
+after verifying the intended remote commit, use `git merge --ff-only origin/main` to integrate the already fetched, reviewed
+commit. For a feature branch or detached release, explicitly select the intended
+reviewed revision instead. Never blindly pull and execute unknown scripts.
+Git does not automatically deploy copied home configurations.
 
 ## 6. If something breaks
 
-Use Ctrl+Alt+F3 to switch to a local text console. Log in and inspect:
+If a routine update fails, **stop rather than rerun the installer**:
+
+```bash
+archcrafted-update --status
+archcrafted-update --doctor
+```
+
+Read the reported stage and private log. Follow
+[update recovery](MAINTENANCE.md#update-records-and-recovery) before approving
+a retry. Do not delete Pacman locks or downgrade libraries to bypass errors.
+If a network-only repository check failed, retry it when online; a failed
+notification is not a broken desktop.
+
+If the graphical session is unusable, use Ctrl+Alt+F3 to switch to a local
+text console. Log in and inspect:
 
 ```bash
 systemctl status greetd --no-pager

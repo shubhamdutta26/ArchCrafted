@@ -22,6 +22,7 @@ workflow_guard() {
     security_guard_config /etc/sysctl.d/90-arch-desktop.conf "$ROOT/config/security/90-arch-desktop.conf"
     read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit" >/dev/null || die 'Reviewed LazyVim pin required.'
     lazyvim_lock_guard
+    strata_lock_guard
 }
 workflow_inventory() {
     local directory=$1 label=$2
@@ -128,6 +129,7 @@ workflow_install() (
     cp -- "$ROOT/VERSION" "$run/installer-version"
     printf '%s\n' "$profile" > "$run/desktop-profile"
     cp -- "$ROOT/sources/"*.commit "$run/"
+    cp -- "$(strata_lock_path)" "$run/strata-release.json"
     log "Inventory and recovery record: $run"
     sudo -v
     local keeper_owner=$BASHPID

@@ -46,7 +46,8 @@ class ReleaseLayout(unittest.TestCase):
         for directory in ('scripts', 'systemd/user'):
             (cls.repo / directory).mkdir(parents=True)
         for name in ('install-updater.py', 'desktop_prompt.py', 'archcrafted-update.sh',
-                     'archcrafted-checkupdates.sh', 'archcrafted-checkrepo.sh', 'repository_updates.py'):
+                     'archcrafted-checkupdates.sh', 'archcrafted-checkrepo.sh', 'repository_updates.py',
+                     'archcrafted-doctor.py'):
             shutil.copy2(ROOT / 'scripts' / name, cls.repo / 'scripts' / name)
         for name in ('archcrafted-repository-check.service', 'archcrafted-repository-check.timer'):
             shutil.copy2(ROOT / 'systemd/user' / name, cls.repo / 'systemd/user' / name)
@@ -115,6 +116,8 @@ cp -- "$FIXTURE_ASSETS/${url##*/}" "${@: -1}"
                          f'Fixture/ArchCrafted\n{self.TAG}\n')
         self.assertEqual(release.stat().st_mode & 0o777, 0o700)
         self.assertFalse((release / '.git').exists())
+        self.assertEqual((release / 'scripts/archcrafted-doctor.py').read_bytes(),
+                         (ROOT / 'scripts/archcrafted-doctor.py').read_bytes())
         for name in ('archcrafted-update', 'archcrafted-checkupdates', 'archcrafted-checkrepo'):
             link = home / '.local/bin' / name
             self.assertEqual(link.resolve(strict=True), release / 'scripts' / (name + '.sh'))

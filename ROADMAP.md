@@ -2,7 +2,7 @@
 
 The combined vanilla installer and optional personal profile are implemented.
 A fresh personal installation has been reported working on physical hardware.
-The current version is v0.8.0-rc.1. Prioritize daily-driver stability,
+The current version is recorded in `VERSION`. Prioritize daily-driver stability,
 safe updates and recovery over new features.
 
 ## Release checks
@@ -10,30 +10,38 @@ safe updates and recovery over new features.
 See [release readiness](docs/RELEASE.md) for evidence and remaining gates and
 [native acceptance](docs/ACCEPTANCE.md) for the full test matrix.
 
-## Daily-driver stabilization (next)
+## Daily-driver stabilization
 
-See [source audit](docs/AUDIT.md) for the evidence and findings. Use the
-[daily-driver release gate](docs/DAILY-DRIVER.md) to record native acceptance.
+All fourteen audit items now have code changes, documentation or an
+explicit review procedure. This does **not** mean fourteen native acceptance
+gates passed. Keep the final [release checklist](docs/RELEASE.md#before-stable-tagging)
+as the single go/no-go record; the [source audit](docs/AUDIT.md) explains the
+original findings. [Start here](docs/START-HERE.md) is the owner handbook.
 
-- [ ] AC-01: archive lifecycle fix implemented; verify real signatures and native retained-source/timer acceptance.
-- [ ] AC-02: interactive AUR recipe review implemented; verify real Yay review/abort behavior and assess remaining trust boundary.
-- [ ] AC-03: locked bootstrap and captured 32-plugin base lock implemented; confirm starter provenance, review plugin revisions and run native restore/offline-login acceptance.
-- [ ] AC-04: cross-stage package lock, update journal and failure/retry fixtures implemented; verify native concurrency, real interrupted update and snapshot recovery.
-- [ ] AC-05: opt-in managed AUR file/version audit, foreign inventory and targeted reviewed rebuild implemented; verify native checks/rebuild after a library upgrade.
-- [ ] AC-06: non-fatal policy drift, recorded status and explicit backed-up migration implemented; verify native update/migration.
-- [ ] AC-07: verified fallback and recovery checkpoints implemented; native greeter transition, TTY recovery, login and authorization acceptance remain release-blocking.
-- [ ] AC-11: closed LocalSend defaults, reversible switch, full-table verification and encryption/recovery guidance implemented; verify native packet and VPN tests plus actual disk protection.
-- [ ] AC-08: lid activation after machine overrides, unified safety checks and panel rule restoration implemented; verify native closed-lid reload/dock acceptance.
-- [ ] AC-09: local primary selection, managed-ID reconciliation and serialized wallpaper sync implemented; native multi-monitor/focus acceptance remains pending.
-- [ ] AC-10: four-plugin lock and source review completed; Home Assistant held pending credential-safe revision. Verify native retrieval, path-source loading and offline login.
-- [ ] Review remaining optional dependencies (AC-13).
-- [ ] Add read-only diagnostics and measure baseline before trimming packages (AC-12).
-- [ ] Close documentation, licensing, native acceptance and release gates (AC-14).
+| Item | Implementation / evidence | Still needed |
+| --- | --- | --- |
+| AC-01 | Signed archive source retention and launcher fixtures | Native signed bootstrap/timer |
+| AC-02 | Interactive AUR recipe reviews | Native Yay review/abort |
+| AC-03 | Captured 32-plugin base LazyVim lock and restore guards | Independent starter/plugin review, native offline restore |
+| AC-04 | Package locks and update records | Actual interrupted update and restore |
+| AC-05 | Managed AUR audit and selected rebuild | Actual library-update/rebuild test |
+| AC-06 | Explicit backed-up Brave policy migration | Native drift/migration test |
+| AC-07 | Verified greeter fallback and recovery | Native transition, TTY and authorization |
+| AC-08 | Unified lid safety and panel restoration | Actual closed-lid reload/dock |
+| AC-09 | Workspace ID reconciliation and wallpaper sync | External monitors, focus and hotplug (not yet tested) |
+| AC-10 | Four reviewed Noctalia plugin pins; Home Assistant held | Native source retrieval and offline login |
+| AC-11 | Closed LocalSend default and reversible live check | Packet/VPN tests and disk recovery/protection |
+| AC-12 | Read-only doctor | Before/after native health evidence |
+| AC-13 | Signed Strata 1.4.0 lock; maintainer verified installed executable matches archive | Independent key provenance, native fresh install/updater/recovery |
+| AC-14 | Owner handbook, shared test command, docs checks, support scope and licensing workflow | Verify wallpaper rights/third-party notices/history, final CI and exact-commit native acceptance |
 
-No new persistent daemon, new shell or package GUI is planned in this
-stabilization cycle. Preserve existing personal workflow and appearance.
+No new persistent daemon, package GUI or replacement desktop stack is planned
+for this cycle. Keep existing personal workflow and appearance. Resolve
+release blockers, then prioritize maintenance over new features.
 
 ## Personal desktop appearance (historical development checklist)
+
+Historical only; the current release gate above takes precedence.
 
 - [x] Phase 1 — Strata integration
 - [x] Phase 2 — Personalized keymap

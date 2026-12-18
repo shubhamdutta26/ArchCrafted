@@ -1,0 +1,14 @@
+{
+  "artifact": {
+    "name": "strata-1.4.0-x86_64-unknown-linux-gnu.tar.gz",
+    "sha256": "390aca62c9b78b02e0a004da4143154c802f7c0622a4779004c60fd969cd2ea2",
+    "size": 43761705,
+    "target": "x86_64-unknown-linux-gnu"
+  },
+  "format": 1,
+  "key_id": "69826741d2ffd2e48b0b4bd21ce9d700bdd376431b2fd1c887b392ab9a56be88",
+  "manifest_sha256": "410a3b983821d861d85be7a2ba1443d23f5017785f983edb582baab5f269e5ca",
+  "repository": "lgse/strata",
+  "source_commit": "4d5eac979b6562aed9a19708883af621eef0744a",
+  "tag": "v1.4.0"
+}

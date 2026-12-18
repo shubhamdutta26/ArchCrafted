@@ -5,8 +5,8 @@
 - Noctalia Greeter: https://docs.noctalia.dev/greeter/installation/
 - Brave Stable: https://brave.com/linux/ (AUR recipe: https://aur.archlinux.org/packages/brave-bin)
 - Strata: https://github.com/lgse/strata (upstream release and signed manifest;
-  signed release verification).
-- LazyVim: https://github.com/LazyVim/starter (reviewed starter commit; complete plugin locking remains pending).
+  see [exact release lock and key review](STRATA.md)).
+- LazyVim: https://github.com/LazyVim/starter (reviewed starter commit and captured base plugin lock; native acceptance and external-tool locking remain pending).
 
 Package names are not version locks. AUR and upstream software require explicit
 review and verification. Do not run unverified remote scripts as root. Record

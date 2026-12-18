@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 apps_plan() {
-    printf '\nApplications: Strata signed stable archive; Brave via Yay and reviewed LazyVim starter; MIME, native file chooser and keybindings.\n'
+    printf '\nApplications: Strata reviewed signed stable archive; Brave via Yay and reviewed LazyVim starter; MIME, native file chooser and keybindings.\n'
     local value lockfile
     printf '  AUR: automatic Yay bootstrap (yay-bin if absent); interactive review of downloaded recipes, no per-app pins.\n'
     if value=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit"); then
         printf '  lazyvim-starter: %s\n' "$value"
     else
         printf '  lazyvim-starter: REVIEW PIN REQUIRED\n'
+    fi
+    lockfile=$(strata_lock_path)
+    if [[ -f $lockfile && ! -L $lockfile && -s $lockfile ]]; then
+        printf '  Strata release lock: present (verify signature, manifest and exact archive).\n'
+    else
+        printf '  Strata release lock: REVIEW LOCK REQUIRED before a fresh install.\n'
     fi
     lockfile=$(lazyvim_lock_path)
     if [[ -f $lockfile && ! -L $lockfile && -s $lockfile ]]; then
@@ -29,7 +35,7 @@ apps_guard() {
     local path config=$HOME/.config share=$HOME/.local/share service
     [[ $HOME =~ ^/[a-zA-Z0-9_./-]+$ ]] || die 'Unsupported HOME path.'
     [[ ${XDG_CONFIG_HOME:-$config} == "$config" && ${XDG_DATA_HOME:-$share} == "$share" && ${XDG_STATE_HOME:-$HOME/.local/state} == "$HOME/.local/state" && ${XDG_CACHE_HOME:-$HOME/.cache} == "$HOME/.cache" && -z ${NVIM_APPNAME:-} && -z ${LAZY:-} ]] || die 'Application installation requires standard XDG and Neovim paths.'
-    for path in "$config/nvim" "$share/nvim" "$HOME/.local/state/nvim" "$HOME/.cache/nvim" "$config/Strata" "$config/strata" "$config/BraveSoftware" "$HOME/.local/bin/strata" "$share/applications/io.github.lgse.Strata.desktop" "$share/dbus-1/services/io.github.lgse.Strata.FileManager1.service"; do
+    for path in "$config/nvim" "$share/nvim" "$HOME/.local/state/nvim" "$HOME/.cache/nvim" "$config/Strata" "$config/strata" "$config/BraveSoftware" "$HOME/.local/bin/strata" "$share/applications/io.github.lgse.Strata.desktop" "$share/icons/hicolor/scalable/apps/io.github.lgse.Strata.svg" "$share/dbus-1/services/io.github.lgse.Strata.FileManager1.service"; do
         [[ ! -e $path && ! -L $path ]] || die "Existing application data: $path. Use a fresh VM or restore its snapshot."
     done
     for path in "$config" "$HOME/.local" "$share" "$HOME/.local/bin" "$share/applications" "$share/dbus-1" "$share/dbus-1/services" "$share/icons" "$share/icons/hicolor" "$share/icons/hicolor/scalable" "$share/icons/hicolor/scalable/apps"; do
@@ -50,6 +56,7 @@ apps_install() (
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Use a fresh Arch VM from a local text console.'
     lazy_commit=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit") || die 'Reviewed LazyVim starter pin required; see docs/APPLICATIONS.md.'
     lazyvim_lock_guard
+    strata_lock_guard
     apps_guard
     work=$(mktemp -d)
     trap 'if [[ -n $keeper ]]; then kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; fi; rm -rf -- "$work"' EXIT

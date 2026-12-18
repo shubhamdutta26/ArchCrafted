@@ -13,7 +13,7 @@ that future installations use, not a mirror of Arch packages.
 | Yay and managed AUR apps | Same updater | `modules/aur.sh`, `packages/aur.txt`, `profiles/personal/packages/aur.txt`; review allowlist when adding apps |
 | Hyprland and Noctalia | Same updater | Config integration and dotfiles only if upstream changes require it |
 | Custom Noctalia Greeter | Same updater when official version matches | Reviewed recipe, patches and version guard; see section 3 |
-| Strata | Settings > Updates | Installer checks signed stable release metadata; review upstream verification/config changes, not each release number |
+| Strata | Settings > Updates | Fresh installer uses exact reviewed signed release; [review and refresh the pin](STRATA.md) after native acceptance |
 | LazyVim | `:Lazy update` after lockfile backup | `sources/lazyvim-starter.commit` for the starter, required reviewed plugin lockfile; see [lock maintenance](LAZYVIM.md); these affect new installs, not the live editor |
 | Bibata and other pinned assets | Separate reviewed profile deployment | Review source identifiers and checksums before changing pins |
 | R libraries, Zettui and portable personal dotfiles | Separate workflows | Not managed by ArchCrafted |
@@ -47,8 +47,7 @@ first. For an official personal app, add its exact name to `official.txt`, then:
 
 ```bash
 bash install.sh --plan --profile personal
-bash tests/run.sh
-git diff --check
+bash tests/check.sh
 ```
 
 Routine personal updates retain the full official upgrade, then compare
@@ -192,7 +191,7 @@ review the isolated build's import and full-fingerprint checks too. See the
 Run from the repository root:
 
 ```bash
-bash tests/run.sh
+bash tests/check.sh
 python3 tests/test-personal-greeter.py
 python3 tests/test-greeter-theme-handoff.py
 git diff --check

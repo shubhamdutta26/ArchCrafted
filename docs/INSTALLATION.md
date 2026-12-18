@@ -55,7 +55,7 @@ and disables automatic greeter sync in the applied personal profile. The record
 contains `greeter-mode` (`official`, `custom` or `official-fallback`).
 
 Before mutation the combined path checks existing configs/services, the reviewed
-LazyVim starter pin and plugin lock, official repository policy, the standard kernel and
+LazyVim starter pin and plugin lock, Strata release lock, official repository policy, the standard kernel and
 NetworkManager. It automatically installs `yay-bin` using the upstream project's
 AUR bootstrap method, or reuses an existing working `yay`/`yay-bin`. Brave is a
 required Yay target. No stale application commit pins can block the install.
@@ -253,8 +253,8 @@ Record full acceptance on the final revision using a clean Arch VM or a spare ph
 ## Reproducibility
 
 The source pins and version inventory enable auditing, not byte-identical
-reproduction. Arch repos remain rolling; Strata uses current signed stable
-metadata. Fresh combined/application installs require the reviewed starter
+reproduction. Arch repos remain rolling; Strata uses an exact reviewed signed stable
+release from `sources/strata-release.json`. See [Strata review](STRATA.md). Fresh combined/application installs require the reviewed starter
 and `sources/lazyvim-lock.json`. The installer pins the initial lazy.nvim and
 LazyVim checkouts, restores the lock, and verifies the actual plugin commits.
 If the lock is unavailable, new installs stop before package changes; existing
@@ -262,8 +262,8 @@ updates are unaffected. The test PC's recorded base lock is included and
 validated by the offline suite; confirm its starter provenance, review the
 plugin revisions and pass native restore acceptance. Mason,
 Tree-sitter parser and other tool versions are not fully pinned. See
-[LazyVim lock maintenance](LAZYVIM.md). Strata release pinning and an Arch
-snapshot strategy remain release blockers.
+[LazyVim lock maintenance](LAZYVIM.md). Independent Strata key provenance, verified native installation/updater
+acceptance and an Arch snapshot strategy remain release gates.
 
 ## Signed development release mechanism
 

@@ -1,6 +1,8 @@
 # ArchCrafted maintenance
 
-A practical routine for the maintainer of the personal desktop. ArchCrafted
+Technical reference. For the short everyday routine and repository-maintenance
+decision guide, use [Start here](START-HERE.md) first. This page is for when
+you need more detail. ArchCrafted
 installs the system; Pacman updates official packages, Yay updates managed AUR packages, and Git + GNU Stow synchronize portable settings.
 Do not rerun the combined installer to maintain a working PC. New users can
 follow [Start here](START-HERE.md); maintainers should use the
@@ -67,8 +69,9 @@ Use Noctalia v5 with the community plugin `yuuto/arch-updater` enabled and
 its widget already added to the bar. The tested interface is documented by
 [Arch Updater](https://github.com/noctalia-dev/community-plugins/tree/main/arch-updater)
 and [Noctalia IPC](https://docs.noctalia.dev/noctalia/ipc/shell/).
-Fresh full installations seed the plugin and bar layout, with first-login downloads
-handled by Noctalia. See [Smart updater](SMART-UPDATER.md) for profile differences.
+Fresh full installations stage the reviewed plugin source before first login
+and seed the bar layout, with built-in-only fallback if verification or
+version compatibility fails. See [plugin maintenance](NOCTALIA-PLUGINS.md). See [Smart updater](SMART-UPDATER.md) for profile differences.
 For existing installations, the following opt-in helper does not install a plugin,
 fork it or rewrite configuration files.
 
@@ -634,7 +637,7 @@ for future versions. See the detailed [greeter update and recovery instructions]
 
 ## 4. Strata and LazyVim
 
-- **Strata:** use Settings > Updates for signed stable in-app updates. Review the release; verify file browsing, default applications and file chooser integration. Record the version. The installer uses signed stable metadata, not a permanently fixed release.
+- **Strata:** use Settings > Updates for signed stable in-app updates. Review the release; verify file browsing, default applications and file chooser integration. Record the version. Fresh installation uses an exact reviewed signed release lock, refreshed deliberately after testing. Existing Strata installations are not downgraded to the pin. See [Strata](STRATA.md) for the review and recovery procedure.
 - **LazyVim:** back up the local `~/.config/nvim/lazy-lock.json` (if present) and plugin settings. Review [LazyVim](https://www.lazyvim.org/) changes and update plugins from `:Lazy`; use `:Lazy update` when ready. If needed, restore the saved lockfile and use `:Lazy restore`. Check `:checkhealth` and your Markdown, Typst and RevealJS templates. The pinned starter is separate from installed plugins; do not reinstall the starter on an existing editor. Review `sources/lazyvim-starter.commit` for new installs separately. The reviewed `sources/lazyvim-lock.json` is required for fresh installs and is separate from the live editor lock; see [LazyVim lock maintenance](LAZYVIM.md). Native lock acceptance and full external tool reproducibility still need testing.
 
 ## 5. Manage your dotfiles (all Linux PCs)
@@ -766,14 +769,7 @@ verified backups.
 From a clean reviewed checkout, run the same core suite used in CI:
 
 ```bash
-bash tests/run.sh
-bash tests/test-desktop-profile.sh
-bash tests/test-desktop-capture.sh
-python3 tests/test-desktop-apply.py
-python3 tests/test-git-setup.py
-python3 tests/test-personal-fonts.py
-python3 tests/test-release-layout.py
-git diff --check
+bash tests/check.sh
 ```
 
 On the test PC run the native acceptance matrix, including clean vanilla and

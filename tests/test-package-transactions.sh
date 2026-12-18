@@ -115,6 +115,8 @@ LOG_FILE=$HOME/check.log
 source "$ROOT/modules/workflow.sh"
 source "$ROOT/modules/personal-packages.sh"
 workflow_guard() { :; }
+strata_lock_path() { printf '%s\n' "$HOME/fixture-strata-lock.json"; }
+printf '{}\n' > "$HOME/fixture-strata-lock.json"
 workflow_inventory() { :; }
 sudo() { :; }
 workflow_steps() {

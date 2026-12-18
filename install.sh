@@ -49,9 +49,10 @@ source "$ROOT/modules/update-state.sh"
 usage() {
     printf 'ArchCrafted Installer (%s)\n' "$(cat "$ROOT/VERSION")"
     cat <<'HELP'
-Usage: bash install.sh [--check | --plan | --install | --update | --install-desktop | --install-apps | --install-personal-packages | --install-integration | --install-security | --install-updater | --configure-updater-widget | --help | --version]
+Usage: bash install.sh [--check | --doctor | --plan | --install | --update | --install-desktop | --install-apps | --install-personal-packages | --install-integration | --install-security | --install-updater | --configure-updater-widget | --help | --version]
   --check    Validate manifests and local Arch prerequisites (default).
              Writes only a private user-state log; no sudo or network calls.
+  --doctor   Local, read-only health report (no log, sudo, network checks, or repair).
   --plan     Display planned components and validate manifests; no log.
              Add --profile personal to preview the personal desktop.
   --install-desktop  Install the graphical desktop only, on a fresh Arch system from a TTY.
@@ -140,6 +141,9 @@ main() {
                 personal_official_targets | sed 's/^/  /'
                 printf 'Restore and validate the tracked desktop profile before first login; save private backups.\n'
             fi
+            ;;
+        --doctor)
+            exec python3 -B "$ROOT/scripts/archcrafted-doctor.py"
             ;;
         --check)
             prepare_action check

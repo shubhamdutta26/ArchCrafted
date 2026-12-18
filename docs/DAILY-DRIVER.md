@@ -2,8 +2,9 @@
 
 ArchCrafted is a rolling-release Arch desktop installer, not a distribution with
 a fixed dependency snapshot or an automatic rollback system. This guide is the
-short operational path for a working PC. Use the detailed linked guides for
-actual configuration, recovery and testing.
+detailed diagnostic and operating reference for a working PC. The
+[owner handbook](START-HERE.md#4-weekly-updates-installed-archcrafted-pc)
+has the short weekly routine; use this page when you need more detail.
 
 Current source is a release candidate; consult [the audit](AUDIT.md),
 [release readiness](RELEASE.md) and [roadmap](../ROADMAP.md) before a stable tag.
@@ -33,6 +34,7 @@ Current source is a release candidate; consult [the audit](AUDIT.md),
 3. From the trusted, persistent local checkout or installed command path:
 
    ```bash
+   archcrafted-update --doctor
    archcrafted-checkrepo
    archcrafted-checkupdates
    ```
@@ -74,9 +76,76 @@ Current source is a release candidate; consult [the audit](AUDIT.md),
    below. Strata and LazyVim have separate reviewed update procedures in
    [Maintenance](MAINTENANCE.md).
 
-### Lightweight post-update health check
+### Lightweight system health check (doctor)
 
-These checks are read-only and can run on the working graphical session:
+Run before and after substantial updates, after reboot, or when something
+feels wrong. Use your normal user account in a graphical terminal or local TTY:
+
+```bash
+archcrafted-update --doctor
+```
+
+If the installed updater points to an older signed release or is missing, run
+from the current reviewed checkout instead:
+
+```bash
+bash install.sh --doctor
+```
+
+The doctor is an on-demand snapshot. It has no background service, new
+package, cache, updater-link changes, or report file. It does not run sudo,
+refresh repositories, contact update servers, repair configuration, restart
+services, or install anything. It calls local read-only probes with bounded
+subprocess timeouts (a 45-second aggregate command budget; filesystem
+operations can still wait on an unhealthy mount). The normal installer
+`--check` remains unchanged.
+
+| Result | Meaning |
+| --- | --- |
+| PASS | That particular observation matched expectations. |
+| WARN | Review a possible issue or maintenance item; not necessarily a fault. |
+| FAIL | A material check failed; investigate before updating. |
+| UNKNOWN | Data was missing, inaccessible, deferred, or timed out. Not a pass. |
+
+Exit 0 means no FAIL was observed, not that all checks were possible or that
+the machine is production-ready. Exit 1 signals at least one FAIL; invalid
+invocations return nonzero. A point-in-time observation is not an update lock or a
+guarantee that conditions will not change.
+
+What it checks:
+
+- **Capacity:** free space on root, actual user home, boot, optional EFI
+  directory and each configured Pacman cache directory. Warning/failure
+  thresholds are 5/1 GiB for root and cache, 1 GiB/128 MiB for home, and
+  256/64 MiB for boot/EFI; any filesystem at 95% use also warns. These
+  are conservative prompts, not estimates of the next upgrade's size.
+  Paths can share a filesystem; do not add their free-space figures.
+  Confirm the intended boot/EFI mounts separately.
+- **Package health:** effective global/per-repository signature settings
+  (same official repository policy as the installer), configured database
+  lock, local `pacman -Dk` consistency check when unlocked, package counts,
+  and most recent visible ALPM transaction in a bounded log tail. Age over
+  30 days warns; a completed transaction does not establish security-update
+  freshness. AUR check freshness is UNKNOWN because the updater does not
+  persist a successful-check timestamp. Run `archcrafted-checkupdates`
+  separately when online; the doctor does not perform that network operation.
+- **Desktop and services:** failed system/user unit counts, expected boot
+  service enablement and key runtime state, repository timer, current Hyprland
+  parsing diagnostics, and Noctalia validator results including advisory
+  warnings. A TTY without Hyprland or a missing session bus is UNKNOWN.
+- **Saved policy and recovery:** exact saved firewall template and boot
+  dependency metadata/content when readable, local install and latest-update
+  records, pacdiff/diagnostic markers, and recorded reboot candidates versus
+  boot time. A LocalSend-enabled saved mode warns because LAN-style addresses
+  are not proof of a trusted network. The doctor does not inspect the live
+  firewall, actual disk encryption, backup restorability, or VPN behavior.
+- **Lightweight baseline:** installed and explicit package counts, memory use
+  estimated from MemAvailable, running kernel module-directory presence,
+  NVIDIA PCI warning (not driver verification), and whether the three updater
+  commands resolve to this checkout/source on PATH. Record before/after
+  snapshots under comparable idle workloads; counts alone are not a bloat score.
+
+For detailed diagnosis, use the original native commands locally, for example:
 
 ```bash
 systemctl --failed --no-pager
@@ -84,23 +153,18 @@ systemctl --user --failed --no-pager
 hyprctl configerrors
 noctalia config validate
 pacman -Dk
-pacman -Qm
-df -h / /boot /home
+archcrafted-update --status
 ```
 
-Inspect warnings; unexpected failed services, compositor errors, missing
-package dependencies or a full filesystem need investigation. Foreign packages
-are not necessarily malicious, and absence from pacman -Qm is not proof of
-official provenance. Verify installed updater links if the checkout moved:
-
-```bash
-for name in archcrafted-update archcrafted-checkupdates archcrafted-checkrepo; do
-    test -x "$HOME/.local/bin/$name" &&
-        printf '%s OK\n' "$name" ||
-        printf '%s MISSING or broken\n' "$name"
-done
-systemctl --user list-timers archcrafted-repository-check.timer
-```
+The doctor reports counts, fixed messages and allowlisted statuses only; it
+does not print usernames, private filesystem paths, repository names, unit
+names from arbitrary failed services, plugin settings, raw config errors,
+or package logs. The native diagnostic commands above can reveal private
+details. Review and redact any output before sharing. See the upstream
+[Pacman manual](https://man.archlinux.org/man/pacman.8.en),
+[Hyprland IPC commands](https://wiki.hypr.land/configuring/core/advanced-configuration/using-hyprctl/)
+and [Noctalia configuration validator](https://docs.noctalia.dev/noctalia/v5.6.0/configuration/#validating-your-configuration)
+for exact command semantics.
 
 For a security check, use `bash scripts/localsend-firewall.sh --check` from
 the repository. It compares the whole managed live table with the saved
@@ -130,33 +194,13 @@ recovery instructions live in [Installation](INSTALLATION.md).
 
 ## Production acceptance policy (proposed)
 
-A passing offline suite is necessary but not sufficient. Validate the exact
-candidate commit on a clean test system and the actual supported hardware.
-
-| Gate | Required evidence |
-| --- | --- |
-| Clean setup | Vanilla and personal fresh installs; no manual repair of required features, two successful boots and normal TTY access. |
-| Session | Greeter, keyring, lock/unlock/logout, Polkit, Noctalia widgets, screenshot, clipboard, audio, Wi-Fi, sleep/resume, external display hotplug and reasonable power usage. |
-| Workspace/theme | Actual single/dual/triple monitor workspace allocations; closed-lid reload; pointer/focus and wallpaper synchronization; no unexpected workspaces. |
-| Workload | Browser, Strata and file chooser, Zathura, LazyVim, and for personal: RStudio/Positron, Zettlr, Zotero, Quarto/Typst, exports and VPN/NAS/LocalSend as applicable. |
-| Update | Actual nontrivial official/AUR upgrade, review gate, no-change fast path, concurrent update rejection, changed dependency/greeter fallback, intentional failure and recovery. |
-| Security | Live inbound firewall tests for IPv4/IPv6, preserved browser sandbox, reliable VPN/keyring, no unintended listener, verified reviewed dependency path. |
-| Recovery | Recover data, config and bootable OS from known-good independent backups; test with disposable VM or spare PC. |
-| Performance | Matched before/after baseline for boot, idle resources, start and resume, docked and battery behavior. No unexplained regression. |
-| Source/release | Exact green CI with ShellCheck/Lua/GnuPG/Stow fixtures; complete audit blockers; tested signed release lifecycle if advertised; review licenses and secrets prior to public publishing. |
-
-Use the detailed [Acceptance matrix](ACCEPTANCE.md) for test steps. Fill in the
-existing [release test record](RELEASE.md) with observed results, not estimates.
-A 7–14 day ordinary-use soak is a useful proposed threshold for the physical
-test PC or validated candidate installation: include at least one actual update,
-multiple suspend/resume cycles and dock transitions, with backup/restore
-verified separately. This is a release policy proposal, not a guarantee of
-future compatibility. Do not use production data to test destructive recovery.
-
-Treat release blockers as gates, not optional enhancements. If a candidate fails
-a gate, keep the existing known-good daily-driver setup, fix the issue in a
-small patch, and repeat affected verification. Stable tagging remains an explicit
-maintainer decision.
+The [release checklist](RELEASE.md#before-stable-tagging) is the single
+go/no-go record, with the detailed [acceptance matrix](ACCEPTANCE.md) for
+native steps. Record actual evidence on the exact candidate; PASS from
+doctor and fixtures is not production certification. Keep deferred hardware
+tests pending and never test destructive recovery using production data.
+Do not tag stable or publish unresolved assets until relevant gates are
+explicitly approved.
 
 ## Further reading
 

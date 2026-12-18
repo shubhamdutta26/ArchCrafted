@@ -282,17 +282,73 @@ The fixture suite is not evidence of live filtering or encrypted storage.
 
 **Fix:** add separate read-only `archcrafted doctor` or `--check --extended` support. Show root/cache/home/boot free space, existing pacman transactions, signatures, recent package state, special hardware warnings, config errors, timer/service failures, stale AUR checks, updater paths and reboot/backup advice. Use existing system utilities. Labels PASS/WARN/FAIL/UNKNOWN; don't silently install tools or expose private paths/raw secrets. Keep normal --check no-network and no sudo.
 
+**Implementation:** `bash install.sh --doctor` or `archcrafted-update --doctor`
+reports local capacity, package/signature health, status/records, desktop and
+services, saved firewall policy, launcher paths (without printing private
+paths), hardware caveats and memory/package baselines. No new dependencies,
+daemon, repair, logs, privilege elevation or remote update checks. It uses
+bounded read-only native probes with fixed output labels and nonzero exit for
+FAIL; UNKNOWN is explicitly incomplete. AUR freshness, live firewall,
+encryption and backup restorability are not inferred. The offline fixture
+suite covers healthy, missing, locked, failed, timeout and redaction cases.
+
+**Remaining gate:** run on native Arch in a graphical terminal and local TTY,
+compare observations with the detailed commands, and record a comparable
+baseline before/after updates; this is not a production certification. See
+[doctor and interpretation](DAILY-DRIVER.md#lightweight-system-health-check-doctor).
+
 ### AC-13 — Strata release selection is signed but moving (P1)
 
 **Evidence:** `modules/strata.sh:3-10` uses latest release URLs; `modules/strata_verify.py` verifies a configured Ed25519 key, exact archive size/hash and an allowlist of regular files.
 
 **Fix:** preserve signature verification. Record tested Strata version/manifest/key fingerprint in sources; distinguish "verified signature" from "tested compatibility." Independently confirm key provenance and document key rotation and safe restore. Keep Strata in-app updates documented; ensure update failures do not break file chooser or default browser launches.
 
+**Implementation:** exact stable release tag and key ID, raw signed manifest
+digest, source commit and archive identity in a reviewed release lock.
+No moving latest URL or automatic key import; signature and lock must match
+before asset retrieval, and the archive SOURCE_COMMIT must match after
+bounded allowlisted extraction. The existing in-app update path is separate
+and local preferences remain unchanged. Public review metadata capture,
+key-rotation policy, backup, GTK chooser fallback and native tests are
+documented in [Strata maintenance](STRATA.md).
+
+**Verified candidate:** the original 1.4.0 manifest signature validates under
+the unchanged embedded key. The supplied upstream key list contains that
+key, and the signed archive digests match the upstream published release
+assets. The exact candidate lock and original public metadata are retained
+in the repository and covered by an offline regression test.
+
+**Native evidence:** on December 18 the maintainer ran the review script:
+the exact real archive and SOURCE_COMMIT verified and the installed
+executable matched the archive. The main suite reported 77 checks passed.
+
+**Remaining gate:** independently confirm signing-key provenance.
+Test fresh installation, file operations, chooser/default browser, native
+stable updates and recovery on a spare machine. A verified signature and
+passing fixtures cannot certify upstream software or current library
+compatibility.
+
 ### AC-14 — Documentation drift, source licensing, and support scope (P1 + public release gate)
 
 **Evidence:** ROADMAP.md calls the version 0.7.0-dev while VERSION is 0.8.0-rc.1. docs/RELEASE.md says widget should not be enabled automatically, conflicting with current fresh install behavior. docs/LICENSING.md already identifies six wallpapers with unverified distribution rights. A Git archive cannot reveal secrets or license obligations in Git history.
 
 **Fix:** correct stale status; maintain one operational daily-driver checklist linking existing detailed docs, one prioritized roadmap, and tested release records per commit. Keep historical evidence clearly marked. Review actual Git history and upstream license terms locally before a public release; retain or replace only properly licensed wallpapers. Prefer original/publicly authorized art. No need to rewrite all good existing docs.
+
+**Implementation:** the [owner handbook](START-HERE.md) is the single
+beginner entry point for installed-system updates and intentional
+repository maintenance. One `bash tests/check.sh` command is shared by
+maintainers and CI; offline checks guard local Markdown links and version
+labels. The [release checklist](RELEASE.md#before-stable-tagging) records
+native evidence and support scope. Existing wallpapers remain unchanged
+at the maintainer's request; the [licensing workflow](LICENSING.md) records
+what must be established before further public distribution.
+
+**Remaining gate:** the actual upstream notices, wallpaper rights, complete
+original Git history, exact-commit CI and outstanding native acceptance
+must be reviewed locally. This audit used an imported snapshot with local
+patch commits, not the full upstream history. Neither a passing source
+suite nor the presence of a license file establishes redistribution rights.
+
 
 ## 5. Lightweight audit
 

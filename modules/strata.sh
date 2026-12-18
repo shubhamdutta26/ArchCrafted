@@ -1,13 +1,46 @@
 #!/usr/bin/env bash
+strata_lock_path() { printf '%s\n' "$ROOT/sources/strata-release.json"; }
+strata_lock_guard() {
+    local lock
+    lock=$(strata_lock_path)
+    [[ -f $lock && ! -L $lock && -s $lock ]] || die 'Reviewed Strata release lock required; see docs/STRATA.md.'
+    # Minimal Arch may not yet have Python. Structural presence is checked
+    # before package changes; parse the exact lock after prerequisites too.
+    if command -v python3 >/dev/null 2>&1; then
+        python3 -I "$ROOT/modules/strata_verify.py" tag --lock "$lock" >/dev/null || die 'Invalid Strata release lock.'
+    fi
+}
+strata_fetch() {
+    # Ignore user curlrc. No trust/key downloads or HTTP fallback in install.
+    curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+        --max-filesize "$1" --max-time "$2" "$3" -o "$4"
+}
+strata_fetch_metadata() {
+    local work=$1 tag=$2
+    [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || return 1
+    local base="https://github.com/lgse/strata/releases/download/$tag"
+    mkdir -p -- "$work" || return 1
+    strata_fetch 32768 120 "$base/strata-update-manifest.json" "$work/manifest.json" || return 1
+    strata_fetch 8192 120 "$base/strata-update-manifest.signatures.json" "$work/signatures.json"
+}
+strata_fetch_archive() {
+    local work=$1 tag=$2 name=$3 size=$4
+    [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ &&
+        $name == "strata-${tag#v}-x86_64-unknown-linux-gnu.tar.gz" &&
+        $size =~ ^[1-9][0-9]{0,8}$ ]] || return 1
+    (( size <= 134217728 )) || return 1
+    strata_fetch "$size" 600 "https://github.com/lgse/strata/releases/download/$tag/$name" "$work/$name"
+}
 strata_prepare() {
-    local work=$1 name base=https://github.com/lgse/strata/releases/latest/download
-    mkdir -p "$work"
-    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 32768 --max-time 120 "$base/strata-update-manifest.json" -o "$work/manifest.json"
-    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 8192 --max-time 120 "$base/strata-update-manifest.signatures.json" -o "$work/signatures.json"
-    name=$(python3 "$ROOT/modules/strata_verify.py" name "$work")
-    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 134217728 --max-time 600 "$base/$name" -o "$work/$name"
-    python3 "$ROOT/modules/strata_verify.py" extract "$work"
-    log "Verified signed Strata archive: $name"
+    local work=$1 lock tag metadata name size
+    lock=$(strata_lock_path)
+    tag=$(python3 -I "$ROOT/modules/strata_verify.py" tag --lock "$lock") || die 'Reviewed Strata lock missing or invalid.'
+    strata_fetch_metadata "$work" "$tag" || die 'Pinned Strata metadata download failed.'
+    metadata=$(python3 -I "$ROOT/modules/strata_verify.py" asset "$work" --lock "$lock") || die 'Strata metadata does not match the reviewed signature and lock.'
+    read -r name size <<< "$metadata"
+    strata_fetch_archive "$work" "$tag" "$name" "$size" || die 'Pinned Strata archive download failed.'
+    python3 -I "$ROOT/modules/strata_verify.py" extract "$work" --lock "$lock" || die 'Pinned Strata archive verification failed.'
+    log "Verified exact reviewed Strata archive: $name"
 }
 strata_install() {
     local files=$1 bin=$HOME/.local/bin/strata share=$HOME/.local/share id=io.github.lgse.Strata

@@ -66,7 +66,7 @@ printf 'fixture installer invoked\\n'
 exit "${FIXTURE_INSTALL_EXIT:-0}"
 ''')
         (self.source / 'scripts').mkdir()
-        for name in ('install-updater.py', 'desktop_prompt.py', 'repository_updates.py',
+        for name in ('install-updater.py', 'desktop_prompt.py', 'repository_updates.py', 'archcrafted-doctor.py',
                      *(x + '.sh' for x in COMMANDS)):
             shutil.copy2(ROOT / 'scripts' / name, self.source / 'scripts' / name)
         shutil.copytree(ROOT / 'systemd', self.source / 'systemd')
@@ -98,6 +98,8 @@ exit "${FIXTURE_INSTALL_EXIT:-0}"
         self.assertEqual((self.release / '.archcrafted-release').read_text(), f'{REPO}\n{TAG}\n')
         self.assertEqual(self.release.stat().st_mode & 0o777, 0o700)
         self.assertFalse((self.release / '.git').exists())
+        self.assertEqual((self.release / 'scripts/archcrafted-doctor.py').read_bytes(),
+                         (ROOT / 'scripts/archcrafted-doctor.py').read_bytes())
         for name in COMMANDS:
             link = self.home / '.local/bin' / name
             self.assertEqual(link.resolve(strict=True), self.release / 'scripts' / (name + '.sh'))

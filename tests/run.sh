@@ -630,4 +630,6 @@ python3 tests/test-cheatsheet-categories.py
 python3 tests/test-fresh-updater-widget.py
 python3 tests/test-noctalia-plugin-lock.py
 pass 'fresh Noctalia plugin defaults, profile separation and notification timer'
+python3 -B tests/test-doctor.py
+pass 'Read-only doctor, redacted health snapshot and failure/timeout classification'
 printf '\n%d checks passed.\n' "$passed"

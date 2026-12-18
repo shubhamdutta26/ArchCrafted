@@ -23,8 +23,7 @@ require the maintainer-reviewed `sources/lazyvim-lock.json`. Locked lazy.nvim
 and LazyVim commits are fetched before startup, followed by a lock restore
 and verification of installed plugin commits. See [LazyVim lock maintenance](LAZYVIM.md)
 for capturing the baseline, testing it and refreshing versions. Mason and
-Tree-sitter tools still need separate review. Strata signed release verification
-is unchanged.
+Tree-sitter tools still need separate review. Strata requires a separate reviewed signed release lock; see [Strata](STRATA.md).
 
 ## Brave managed policy
 
@@ -51,8 +50,8 @@ Standard XDG paths are required. Standalone application installation uses a full
 pacman upgrade with base, desktop and application manifests; the combined
 workflow instead verifies packages installed by its earlier transaction. Build
 prerequisites (`base-devel`) are included; some dependencies are substantial. GVFS SMB and MTP backends are installed; RAW support remains optional. Signed
-Strata stable archive is verified against a pinned upstream key; no checksum-only
-fallback. It is installed per-user, including its launcher and FileManager1
+Strata stable archive is verified against the pinned upstream key,
+exact reviewed manifest digest, source commit and asset; no moving latest or checksum-only fallback. It is installed per-user, including its launcher and FileManager1
 service. Native file chooser setup uses the installed signed binary after sudo
 authorization is invalidated, targeting Hyprland even from the text console.
 Existing portal preferences are retained by upstream setup; the previous backend
@@ -138,10 +137,10 @@ The upstream updater verifies signed release manifests and archive hashes;
 never bypass verification or run a downloaded installer script. Do not use
 sudo to update the per-user binary. Record `strata --version` before and after
 updating, and retest file reveal and Open/Save dialogs. The repo installer
-continues to use its independently pinned upstream key for fresh installs;
-review key rotations before updating that trust store. `install.sh --update`
+uses its pinned upstream key plus `sources/strata-release.json` for fresh installs;
+review key rotations and promote an explicitly tested release before changing the lock. `install.sh --update`
 does not update Strata. Native updater behavior is not covered by fixture tests.
-See https://github.com/lgse/strata/blob/v1.3.1/docs/signed-updates.md.
+See [Strata reproducibility, update review and recovery](STRATA.md).
 
 ### Terminal-required applications
 

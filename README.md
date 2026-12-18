@@ -8,17 +8,20 @@ for verified results and outstanding stable-release gates.
 
 ## Start here
 
-New to Arch or Git? Follow the [beginner guide](docs/START-HERE.md) first.
-It separates installing a fresh test PC from maintaining a working PC.
+New to Arch or Git? **Bookmark [Start here — the owner handbook](docs/START-HERE.md).**
+It contains the everyday update routine, the few situations where you need
+to change the repository, and what to do when something breaks. You do not
+need to make a release or change source pins for ordinary package updates.
 
 | I want to… | Read this |
 | --- | --- |
 | Install or learn the desktop | [Start here](docs/START-HERE.md) |
-| Maintain my daily driver safely | [Daily-driver operations](docs/DAILY-DRIVER.md) |
+| Maintain my daily driver safely | [Weekly update instructions](docs/START-HERE.md#4-weekly-updates-installed-archcrafted-pc) |
 | Review production-readiness findings | [Source audit](docs/AUDIT.md) |
 | Update my PC or troubleshoot | [Maintenance](docs/MAINTENANCE.md) |
 | Set up update notifications and Noctalia widget | [Smart updater](docs/SMART-UPDATER.md) |
-| Maintain packages and the custom Noctalia Greeter on GitHub | [Package maintenance](docs/PACKAGE-MAINTENANCE.md) |
+| Review and safely update Strata | [Strata maintenance](docs/STRATA.md) |
+| Maintain ArchCrafted on GitHub | [Owner handbook: repository maintenance](docs/START-HERE.md#5-maintain-the-github-repository-test-pc) |
 | Change shortcuts | [Keybindings](docs/KEYBINDINGS.md) |
 | Save and synchronize settings | [Dotfiles](docs/DOTFILES.md) |
 | Recover from a problem | [Installation and recovery](docs/INSTALLATION.md) |
@@ -32,6 +35,10 @@ and backing up. See [smart updater setup](docs/SMART-UPDATER.md) for existing
 installations, read-only checks and desktop notifications. Fresh installations
 preconfigure the Noctalia update widgets and enable repository notifications. Do not rerun the full
 installer for maintenance.
+
+Before or after an update, run `archcrafted-update --doctor` (or
+`bash install.sh --doctor` from the checkout) for a read-only local health
+report. See [health checks and interpretation](docs/DAILY-DRIVER.md#lightweight-system-health-check-doctor).
 
 ## Target
 
@@ -200,22 +207,18 @@ shared defaults. See [Git configuration and recovery](docs/GIT.md).
 
 ## Testing
 
-`bash tests/run.sh` performs Bash syntax checks, manifest validation tests, CLI
-failure-path tests, OS fixture tests and private log tests. ShellCheck runs if
-installed; GitHub Actions provisions it and Lua 5.4 to exercise the Lua
-fixtures and syntax checks. CI is not an Arch installation test.
-
-Run the profile and Git fixture suites as well:
+Run the same complete source-check command as GitHub Actions:
 
 ```bash
-bash tests/test-desktop-profile.sh
-bash tests/test-desktop-capture.sh
-python3 tests/test-desktop-apply.py
-python3 tests/test-git-setup.py
-python3 tests/test-personal-fonts.py
-python3 tests/test-release-layout.py
-bash tests/test-r-system-dependencies.sh
+bash tests/check.sh
 ```
+
+It requires the developer tools described in the
+[owner handbook](docs/START-HERE.md#your-normal-git-workflow). It checks
+local documentation links/current version labels and runs all existing
+offline fixtures, including ShellCheck, Lua, GnuPG and Stow. A limited
+environment may use `--allow-missing-tools`, but skipped tests are not
+release evidence. CI is not an Arch installation test.
 
 For fresh-VM installation, post-reboot checks, failure recovery and release gates,
 see [native acceptance testing](docs/ACCEPTANCE.md). Run `bash tests/acceptance.sh`

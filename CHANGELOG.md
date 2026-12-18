@@ -2,6 +2,9 @@
 
 ## 0.8.0-rc.1
 
+- Production-readiness audit AC-01 through AC-14: retain authenticated archive sources; review managed AUR recipes; pin initial LazyVim and Strata; journal package updates and support explicit recovery; add managed AUR audit, Brave policy review, greeter fallback guards, lid/workspace safeguards, reviewed Noctalia plugin locks and read-only doctor. See [audit findings](docs/AUDIT.md) and [release readiness](docs/RELEASE.md) for remaining native gates.
+- Establish an owner handbook for ordinary updates and intentional pin changes; use a single complete source-check command locally and in CI, with version/link checks. Record supported target scope and explicit publication rights gates; preserve existing wallpapers and installed desktop settings. No stable release or additional service is introduced.
+
 - Default both fresh profiles to a closed LocalSend port. Add an explicit, reversible managed-firewall switch with full-table checks, backup and failure recovery; document native packet/VPN acceptance and base-system encryption scope. Existing rules are preserved.
 - Pin four reviewed Noctalia plugins for 5.8.0-1. Fresh installs use an integrity-checked local source with Arch Updater, World Clock and Keybind Cheatsheet; Tailscale is opt-in. Hold Home Assistant 2.1.0 pending secret-token metadata. Fall back to the built-in bar if the lock cannot be restored; preserve existing plugin choices and keep upgrades interactive. Enable repository-check timer. Native validation remains pending.
 

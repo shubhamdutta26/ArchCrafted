@@ -40,6 +40,7 @@ to relocate them safely; the combined installer is not a source-upgrade tool.
 | `archcrafted-checkupdates --official` | Official installed packages only. |
 | `archcrafted-checkupdates --aur` | Managed AUR version differences only (widget format). |
 | `archcrafted-checkupdates --audit` | Read-only human-readable version/file audit and unmanaged foreign inventory. |
+| `archcrafted-update --doctor` | Offline local system health snapshot; no sudo, repair, package transactions or network checks. See [doctor](DAILY-DRIVER.md#lightweight-system-health-check-doctor). |
 | `archcrafted-checkrepo [--json]` | Inspect remote main and local history for a Git checkout, or published release metadata only for a signed-bootstrap archive. |
 | `archcrafted-checkrepo --notify` | Check repository and deliver deduplicated notices when warranted. |
 
@@ -179,15 +180,7 @@ Use the exact candidate revision and record results in a private note. Run
 source tests from its checkout (ShellCheck, Stow, Lua and GnuPG available):
 
 ```bash
-git diff --check
-bash tests/run.sh
-bash tests/test-desktop-profile.sh
-bash tests/test-desktop-capture.sh
-python3 tests/test-desktop-apply.py
-python3 tests/test-git-setup.py
-python3 tests/test-personal-fonts.py
-python3 tests/test-release-layout.py
-bash tests/test-r-system-dependencies.sh
+bash tests/check.sh
 ```
 
 Then verify in the installed graphical session:
