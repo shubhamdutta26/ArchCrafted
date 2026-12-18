@@ -18,11 +18,13 @@ DEFAULTS = {
     'update_mode': 'terminal', 'flatpak_enabled': True,
     'rollback_auto_ignore': False, 'aur_check_cmd': '', 'update_cmd': '',
     'aur_helper': 'auto', 'auto_check_hours': 0, 'notify_on_updates': True,
-    'ignore_packages': [],
+    'ignore_packages': [], 'config_review': True,
+    'config_auto_remove_identical': False, 'hide_polkit_hint': False,
+    'show_download_size': True,
 }
 WARNING = ('Clear any plugin-managed ignored packages first; the full ArchCrafted '
            'upgrade does not honor widget-only ignores. Do not use widget rollback '
-           'or background update actions. Flatpak and unmanaged AUR maintenance '
+           'or background update actions or install the widget Polkit rule. Use native pacdiff for configuration review. Flatpak and unmanaged AUR maintenance '
            'remain separate. Close other updater/settings windows before applying.')
 
 

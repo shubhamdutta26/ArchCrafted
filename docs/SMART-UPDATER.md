@@ -10,7 +10,11 @@ independent of package updates. Nothing installs automatically in the background
 Keep a reviewed checkout at a stable path. Run as your ordinary user on a
 completed ArchCrafted installation, preferably on a backed-up test PC first.
 Read [Arch news](https://archlinux.org/news/) and review the checkout and AUR
-recipes before approving upgrades. Do not run competing package managers.
+recipes before approving upgrades. Changed or uncertain managed AUR targets
+request all downloaded recipe diffs and an interactive confirmation; current
+installed versions still skip unnecessary Yay invocations. Decline unexpected
+or missing review output. See [AUR maintenance](MAINTENANCE.md#2-aur-applications-and-yay).
+Do not run competing package managers.
 
 ```bash
 cd ~/Projects/ArchCrafted  # adjust to your actual checkout
@@ -20,28 +24,57 @@ archcrafted-update       # installs pacman-contrib through a full upgrade if nee
 
 Fresh full installations already link the launchers. If they are not on PATH,
 log in again or invoke `~/.local/bin/archcrafted-update` directly. The links
-point to the checkout, so moving or deleting it breaks the commands. Follow
-[maintenance](MAINTENANCE.md#native-updater-commands) to relocate them safely.
+point to the checkout or to the retained signed-bootstrap source under
+`~/.local/share/archcrafted/releases/<tag>`, so moving or deleting that tree
+breaks the commands. Follow [maintenance](MAINTENANCE.md#native-updater-commands)
+to relocate them safely; the combined installer is not a source-upgrade tool.
 
 | Command | Use |
 | --- | --- |
 | `archcrafted-update` | Full official upgrade; optimized managed AUR updates; conditional greeter rebuild. |
+| `archcrafted-update --status` | Read the latest update result and stage journal without running packages or sudo. |
 | `archcrafted-update --full` | Recheck all managed optional and AUR targets; retain fingerprint checks. |
+| `archcrafted-update --rebuild-aur PACKAGE` | Full upgrade and explicitly rebuild/reinstall one installed managed AUR target. |
 | `archcrafted-update --rebuild-greeter` | Explicitly rebuild the reviewed personal greeter; not for vanilla. |
 | `archcrafted-checkupdates` | List official installed and managed AUR package version differences. |
 | `archcrafted-checkupdates --official` | Official installed packages only. |
-| `archcrafted-checkupdates --aur` | Managed AUR only. |
-| `archcrafted-checkrepo [--json]` | Inspect remote main, local history and published release metadata. |
+| `archcrafted-checkupdates --aur` | Managed AUR version differences only (widget format). |
+| `archcrafted-checkupdates --audit` | Read-only human-readable version/file audit and unmanaged foreign inventory. |
+| `archcrafted-checkrepo [--json]` | Inspect remote main and local history for a Git checkout, or published release metadata only for a signed-bootstrap archive. |
 | `archcrafted-checkrepo --notify` | Check repository and deliver deduplicated notices when warranted. |
 
 Package checker: exit 0 with empty output means no results within its scope;
 exit 1 means incomplete or failed. AUR rows represent version differences,
 not necessarily newer versions. The checker does not detect missing optional
 *official* packages, all unmanaged AUR packages, greeter rebuild needs or Git
-changes. The system updater uses exit 2 for optional package failures; any
+changes. The widget's count is **official installed package version updates and managed AUR version differences**, not comprehensive integrity or ABI status.
+Use the separate `--audit` to inspect managed file metadata and local foreign packages; never use it as the widget check command. See [AUR audit and selected rebuild](MAINTENANCE.md#read-only-aur-audit-and-selected-rebuild).
+The system updater uses exit 2 for optional package failures; any
 nonzero status requires review. Some packages may already have changed.
+An advisory lock rejects concurrent ArchCrafted package workflows sharing
+the same private state directory; do not run raw Pacman or Yay concurrently.
+The updater writes a unique private stage journal, before/after inventory,
+configuration and reboot diagnostics. Use `archcrafted-update --status` to
+inspect it. After a failed or interrupted update, the next update requires
+typing `retry` after review. See [update records and recovery](MAINTENANCE.md#update-records-and-recovery).
+
+### Brave policy warnings
+
+Brave package updates proceed independently of managed policy drift.
+`archcrafted-update --status` includes the last recorded policy comparison.
+A warning does not itself imply a failed package update or change any policy.
+See [explicit policy maintenance](MAINTENANCE.md#brave-managed-policy-check-and-explicit-migration).
+A required Brave package failure remains fatal.
 
 ### Greeter behavior
+
+Official fallback requires a matching installed repository version and
+successful package file checks; it does not prove graphical login.
+`archcrafted-update --status` reports the last greeter checkpoint. A build or
+package failure stays fatal and requires [TTY recovery review](MAINTENANCE.md#greeter-recovery-from-a-local-tty)
+before logout/reboot. The updater does not automatically restart greetd,
+downgrade, or overwrite appearance settings.
+
 
 The first update without a trusted fingerprint builds the custom greeter;
 installing `pacman-contrib` can change the dependency fingerprint method and
@@ -56,26 +89,17 @@ bypass the guard to keep appearance features. See [package maintenance](PACKAGE-
 
 ## Noctalia widget on fresh installations
 
-A full fresh install stages Noctalia's native plugin configuration before first
-login. Both profiles enable Arch Updater and World Clock and place Weather,
-World Clock and Arch Updater immediately to the right of the clock. The personal
-profile also adds Tailscale and Home Assistant directly after Tray, before Network,
-and keeps the clock spacer and the existing left-side widgets. The vanilla
-profile retains its upstream start/end lanes and does not add personal services.
-The shell fetches the selected plugins from its built-in official and community
-sources on first connected login; no local plugin fork or copied credentials.
-Plugin updates are manual (`plugins.auto_update = "none"`) so new third-party
-revisions can be reviewed; initial downloads are not pinned by ArchCrafted.
-If a plugin cannot be materialized (offline or incompatible API), review the
-Noctalia plugin list and retry from Settings when connected. Weather location,
-World Clock timezones, Home Assistant URL/token, and Tailscale login are local
-user choices. The existing personal package list supplies the Tailscale client
-and jq; configure the daemon/login separately, without new privilege rules.
+A full fresh install uses a reviewed local Noctalia plugin source when the
+release contains a compatible lock. Both profiles then enable Arch Updater,
+World Clock and Keybind Cheatsheet. Weather remains a native widget. Tailscale is an opt-in personal integration; Home Assistant 2.1.0 is held
+from fresh installs pending a credential-safe revision.
+Without the lock, or if staging fails, the fresh desktop retains a built-in
+bar and the terminal updater. Automatic plugin updates and moving sources
+are disabled in the fresh default. See [plugin maintenance](NOCTALIA-PLUGINS.md)
+for capture, intentional updates, recovery, and acceptance.
 The repository notification timer is enabled during full setup; package checks
 are every four hours, but installation is always initiated by the user.
-Subsequent updates do not reapply the starter widget preferences. Personal
-profile reapplication preserves bar lanes once the updater has been configured. To opt out,
-remove the widgets/disable plugins in Noctalia settings and disable the timer.
+Subsequent updates do not reapply starter widget preferences.
 
 ## Existing installations: optional widget migration
 
@@ -104,10 +128,17 @@ if unsupported, configure the plugin UI manually:
 | Notify when updates are found | On |
 | Include Flatpak | Off |
 | Ignore packages after rollback | Off |
+| Config review / automatic removal of identical config files | Off |
+| Hide Polkit hint | On |
+| Show download size | Off |
 
 The plugin's own official check remains in use. Its custom update command
 bypasses the normal command builder, so do not use widget-only package ignores,
-rollback, background update actions or optional passwordless Polkit policy.
+rollback, background update actions or the optional Polkit authorization-cache rule.
+These settings reduce routine work and accidental use; they do not remove those
+upstream actions or sandbox the code. Review .pacnew files with native pacdiff
+in a terminal instead. The extra download-size query is disabled because it
+uses the locally available sync database and can give a stale estimate.
 Flatpak and unmanaged AUR maintenance are separate. Do not infer full system
 health from a zero widget counter. If check errors are not surfaced by your
 plugin revision, use the native checker and inspect its exit status.
@@ -115,8 +146,10 @@ plugin revision, use the native checker and inspect its exit status.
 ## Repository notifications
 
 The repository checker uses public GitHub metadata and local Git history. It
-can send local and remote commit IDs to the public compare API. It does not
-fetch Git objects, merge, install release assets or verify signatures. Ahead
+can send local and remote commit IDs to the public compare API. For a
+signed-bootstrap source, the local OWNER/REPO and tag marker selects a
+release-only check; no Git calls, branch status or commit comparison are
+performed. It does not fetch Git objects, merge, install release assets or verify signatures. Ahead
 is normal on a development branch; divergence and unknown history require
 manual review. A newer published release is informational, not authorization
 to install. The widget's package count does not include repository notices.
@@ -161,9 +194,10 @@ Then verify in the installed graphical session:
 
 | Check | Pass condition |
 | --- | --- |
-| CLI launchers from home | All three resolve to this checkout; help/status commands work. |
+| CLI launchers from home | All three resolve to the retained source (checkout or versioned archive); help/status commands work after temporary downloads have been deleted. |
 | Read-only checks | Official, AUR and combined commands exit 0 with consistent results when repository state is unchanged; failures return nonzero, not a successful empty list. |
 | Routine update | After review, `sudo -v; time archcrafted-update`; no unexpected greeter rebuild on unchanged inputs, no redundant managed package transactions. |
+| AUR audit/reinstall | Run `archcrafted-checkupdates --audit` and compare unmanaged names with `pacman -Qm`. Verify missing metadata is unknown, not current, and local checks still run. On a backed-up test PC, explicitly rebuild/reinstall one installed managed package with `archcrafted-update --rebuild-aur PACKAGE`; review recipes, launch the app and repeat the audit. Other unchanged targets should still skip. |
 | Widget setup | Preview is non-mutating; apply only after confirmation; run twice and verify idempotence. Existing bar layout and other settings remain intact. |
 | Widget check | Refresh from UI; compare official and managed AUR rows with CLI. Allow for metadata changes between checks. |
 | Widget update | With a real pending managed update, click Update, verify ArchCrafted output in an interactive terminal and normal authorization. If none are available, mark this check pending; do not create an artificial downgrade. |

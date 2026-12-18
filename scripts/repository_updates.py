@@ -13,15 +13,18 @@ from urllib.request import Request, urlopen
 from desktop_prompt import atomic_file, locked_state, read_file, safe_path
 
 ROOT = Path(__file__).resolve().parents[1]
-API = 'https://api.github.com/repos/shubhamdutta26/ArchCrafted'
-UPSTREAM = 'shubhamdutta26/ArchCrafted:main'
+REPOSITORY = 'shubhamdutta26/ArchCrafted'
+UPSTREAM = REPOSITORY + ':main'
+API = 'https://api.github.com/repos/'
+RELEASE_MARKER = '.archcrafted-release'
+REPO_NAME = re.compile(r'[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+')
 SHA = re.compile(r'[0-9a-f]{40}')
 VERSION = re.compile(r'v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(dev|rc\.([1-9][0-9]*)))?')
 MAX_RESPONSE = 4 * 1024 * 1024
 
 
-def api_get(endpoint):
-    request = Request(API + endpoint, headers={
+def api_get(endpoint, repo=REPOSITORY):
+    request = Request(API + repo + endpoint, headers={
         'Accept': 'application/vnd.github+json', 'User-Agent': 'ArchCrafted-update-check',
         'X-GitHub-Api-Version': '2022-11-28'})
     with urlopen(request, timeout=12) as response:
@@ -94,17 +97,44 @@ def relationship(root, local, remote, get):
             'identical': 'current'}[status]
 
 
-def check(root, get=api_get):
+def release_repository(root, version):
+    """Read the local bootstrap marker; never treat it as signature proof."""
+    marker = root / RELEASE_MARKER
+    if not marker.exists() and not marker.is_symlink():
+        return None
+    if (marker.is_symlink() or not marker.is_file() or marker.stat().st_size > 512
+            or (root / '.git').exists() or (root / '.git').is_symlink()):
+        raise ValueError('Invalid release source marker.')
+    lines = marker.read_text(encoding='ascii').splitlines()
+    if (len(lines) != 2 or not REPO_NAME.fullmatch(lines[0])
+            or lines[0].split('/')[1] in ('.', '..') or lines[1] != 'v' + version):
+        raise ValueError('Invalid release source marker.')
+    return lines[0]
+
+
+def check(root, get=None):
+    version = (root / 'VERSION').read_text().strip()
+    local_key = version_key(version)
+    if local_key is None:
+        raise ValueError('Unsupported local VERSION format.')
+    repo = release_repository(root, version)
+    if repo is not None:
+        # A verified archive has no Git history. Check only releases in the
+        # same OWNER/REPO recorded by bootstrap; never infer a branch/commit.
+        releases = get('/releases?per_page=100') if get else api_get('/releases?per_page=100', repo)
+        release = latest_release(releases)
+        return {'source': 'release', 'upstream': repo, 'branch': None, 'dirty': None,
+                'local_commit': None, 'remote_commit': None, 'relation': 'not-applicable',
+                'local_version': version, 'published_release': release,
+                'release_update': release is not None and version_key(release) > local_key}
+    if get is None:
+        get = api_get
     local = git(root, 'rev-parse', '--verify', 'HEAD').stdout.strip()
     if not SHA.fullmatch(local):
         raise ValueError('Invalid local Git commit.')
     branch = git(root, 'symbolic-ref', '--quiet', '--short', 'HEAD', allowed=(0, 1)).stdout.strip()
     dirty = bool(git(root, 'status', '--porcelain=v1', '--untracked-files=normal',
                      '--ignore-submodules=all').stdout.strip())
-    version = (root / 'VERSION').read_text().strip()
-    local_key = version_key(version)
-    if local_key is None:
-        raise ValueError('Unsupported local VERSION format.')
     ref = get('/git/ref/heads/main')
     commit = ref.get('object') if isinstance(ref, dict) else None
     remote = commit.get('sha') if isinstance(commit, dict) and commit.get('type') == 'commit' else None
@@ -112,7 +142,7 @@ def check(root, get=api_get):
         raise ValueError('Invalid GitHub main commit response.')
     relation = relationship(root, local, remote, get)
     release = latest_release(get('/releases?per_page=100'))
-    return {'upstream': UPSTREAM, 'branch': branch or '(detached HEAD)', 'dirty': dirty,
+    return {'source': 'git', 'upstream': UPSTREAM, 'branch': branch or '(detached HEAD)', 'dirty': dirty,
             'local_commit': local, 'remote_commit': remote, 'relation': relation,
             'local_version': version, 'published_release': release,
             'release_update': release is not None and version_key(release) > local_key}
@@ -120,13 +150,18 @@ def check(root, get=api_get):
 
 def display(result):
     print(f"Upstream: {result['upstream']}")
-    print(f"Local: {result['branch']} ({result['local_commit'][:12]})"
-          f"; {'modified' if result['dirty'] else 'clean'}")
-    print(f"Remote main: {result['remote_commit'][:12]}; local history: {result['relation']}")
+    if result.get('source') == 'release':
+        print('Local: retained release archive; Git history is not applicable.')
+    else:
+        print(f"Local: {result['branch']} ({result['local_commit'][:12]})"
+              f"; {'modified' if result['dirty'] else 'clean'}")
+        print(f"Remote main: {result['remote_commit'][:12]}; local history: {result['relation']}")
     print(f"Local version: {result['local_version']}")
     print(f"Published release: {result['published_release'] or 'none found'}"
           + (' (newer version available)' if result['release_update'] else ''))
-    if result['relation'] in ('behind', 'diverged', 'unknown') or result['dirty']:
+    if result.get('source') == 'release':
+        print('Release metadata only; verify any newer signed archive independently.')
+    elif result['relation'] in ('behind', 'diverged', 'unknown') or result['dirty']:
         print('Review the trusted checkout manually; no Git changes were made.')
 
 
@@ -143,7 +178,15 @@ def notify(result, home, send=desktop_notice):
     # Use the existing project state directory convention, with a user-private
     # subdirectory and lock. Never follow a state symlink or replace other files.
     state_base = Path(os.environ.get('XDG_STATE_HOME') or home / '.local/state')
-    state = safe_path(home, state_base.relative_to(home) / 'arch-desktop/repository-notifications')
+    relative = state_base.relative_to(home) / 'arch-desktop/repository-notifications'
+    archive = result.get('source') == 'release'
+    if archive:
+        # Separate deduplication from Git notices and from other repositories.
+        repo = result['upstream']
+        if not REPO_NAME.fullmatch(repo) or repo.split('/')[1] in ('.', '..'):
+            raise ValueError('Invalid release notification repository.')
+        relative = relative / 'releases' / repo
+    state = safe_path(home, relative)
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     with locked_state(home, state):
         path = safe_path(home, state.relative_to(home) / 'notified.json')
@@ -162,9 +205,12 @@ def notify(result, home, send=desktop_notice):
             new['release'] = result['published_release']
         if not messages:
             return False
-        messages.append('Review the repository manually. No checkout changes were made.')
-        if result['dirty']:
-            messages.append('Your checkout has local changes.')
+        if archive:
+            messages.append('Review and independently verify the signed release. No installer changes were made.')
+        else:
+            messages.append('Review the repository manually. No checkout changes were made.')
+            if result['dirty']:
+                messages.append('Your checkout has local changes.')
         send('\n'.join(messages))
         atomic_file(path, (json.dumps(new, sort_keys=True).encode() + b'\n', 0o600))
         return True

@@ -50,8 +50,11 @@ personal_report() {
 }
 personal_aur_install() {
     local package
+    local -a packages
+    # Leave stdin attached to the terminal for Yay review, not the manifest.
+    mapfile -t packages < "$(personal_package_dir)/aur.txt" || return 1
     aur_ensure_helper
-    while IFS= read -r package || [[ -n $package ]]; do
+    for package in "${packages[@]}"; do
         [[ -z $package || $package == \#* ]] && continue
         if ! aur_app_supported "$package" || [[ $package == brave-bin ]]; then
             die "Unsupported personal AUR target: $package"
@@ -59,7 +62,7 @@ personal_aur_install() {
         if ! aur_install_target "$package"; then
             personal_failure "$package" 'Yay installation or update failed; inspect log'
         fi
-    done < "$(personal_package_dir)/aur.txt"
+    done
 }
 # Preserve failure status while recording package-manager diagnostics in the private log.
 personal_pacman() { run_logged sudo -n pacman "$@"; }
@@ -109,24 +112,34 @@ personal_pending_official() {
     done
     return 0
 }
+# Shared full-upgrade stages; keep the download and write separately observable.
+personal_upgrade_download() {
+    personal_official_download -Syu "$@" || die 'Required system upgrade downloads failed; cannot safely continue.'
+}
+personal_upgrade_apply() {
+    if (( $# )); then
+        personal_pacman -Su --needed --noconfirm -- "$@" || die 'Required system upgrade failed; cannot safely continue.'
+    else
+        personal_pacman -Su --needed --noconfirm || die 'Required system upgrade failed; cannot safely continue.'
+    fi
+}
 personal_official_install() {
-    local mode=${1:-standalone} entries package pending
+    local mode=${1:-standalone}
     if (( $# )); then shift; fi
-    local -a upgrade_targets=("$@")
-    local -a unique=()
-    entries=$(personal_official_targets) || die 'Cannot collect optional package targets.'
-    if [[ -n $entries ]]; then mapfile -t unique <<< "$entries"; fi
     case "$mode" in
         prepared) ;; # Full combined transaction has already succeeded.
         standalone|update|full)
-            personal_official_download -Syu "${upgrade_targets[@]}" || die 'Required system upgrade downloads failed; cannot safely continue.'
-            if (( ${#upgrade_targets[@]} )); then
-                personal_pacman -Su --needed --noconfirm -- "${upgrade_targets[@]}" || die 'Required system upgrade failed; cannot safely continue.'
-            else
-                personal_pacman -Su --needed --noconfirm || die 'Required system upgrade failed; cannot safely continue.'
-            fi ;;
+            personal_upgrade_download "$@"
+            personal_upgrade_apply "$@" ;;
         *) die 'Invalid personal package mode.' ;;
     esac
+    personal_optional_official_install "$mode"
+}
+personal_optional_official_install() {
+    local mode=$1 entries package pending
+    local -a unique=()
+    entries=$(personal_official_targets) || die 'Cannot collect optional package targets.'
+    if [[ -n $entries ]]; then mapfile -t unique <<< "$entries"; fi
     (( ${#unique[@]} )) || return 0
     if [[ $mode == update ]]; then
         if pending=$(personal_pending_official "${unique[@]}"); then
@@ -166,7 +179,8 @@ personal_packages_standalone() (
     local keeper=''
     security_package_policy
     sudo -v
-    (while sleep 30; do sudo -n -v || exit; done) &
+    local keeper_owner=$BASHPID
+    sudo_keepalive "$keeper_owner" &
     keeper=$!
     trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; sudo -k >/dev/null 2>&1 || true' EXIT
     trap 'exit 130' INT

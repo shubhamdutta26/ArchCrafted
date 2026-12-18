@@ -131,5 +131,71 @@ class RepositoryTests(unittest.TestCase):
             self.assertEqual(output.getvalue(), '')
 
 
+class ArchiveTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / 'release'
+        self.root.mkdir()
+        (self.root / 'VERSION').write_text('0.8.0-rc.1\n')
+        self.marker = self.root / updater.RELEASE_MARKER
+        self.marker.write_text('Fixture/ArchCrafted\nv0.8.0-rc.1\n')
+
+    def test_release_only_no_git_and_correct_repository(self):
+        with patch.object(updater, 'git', side_effect=AssertionError('Git must not run')), \
+             patch.object(updater, 'api_get', return_value=[
+                 {'tag_name': 'v0.8.0', 'draft': False}]) as fetch:
+            result = updater.check(self.root)
+            fetch.assert_called_once_with('/releases?per_page=100', 'Fixture/ArchCrafted')
+        self.assertEqual(result['source'], 'release')
+        self.assertEqual(result['upstream'], 'Fixture/ArchCrafted')
+        self.assertEqual(result['relation'], 'not-applicable')
+        self.assertIsNone(result['local_commit'])
+        self.assertIsNone(result['remote_commit'])
+        self.assertIsNone(result['branch'])
+        self.assertIsNone(result['dirty'])
+        self.assertTrue(result['release_update'])
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            updater.display(result)
+        self.assertIn('Git history is not applicable', output.getvalue())
+        self.assertIn('newer version available', output.getvalue())
+        self.assertFalse(updater.check(self.root, lambda _: [])['release_update'])
+        with self.assertRaises(OSError):
+            updater.check(self.root, lambda _: (_ for _ in ()).throw(OSError('offline')))
+
+    def test_invalid_marker_fails_without_falling_back_to_git(self):
+        values = ('Fixture/ArchCrafted\nv9.0.0\n', 'Fixture/..\nv0.8.0-rc.1\n',
+                  'https://example.invalid\nv0.8.0-rc.1\n', 'x' * 513)
+        with patch.object(updater, 'git', side_effect=AssertionError('Git must not run')):
+            for invalid in values:
+                with self.subTest(marker=invalid):
+                    self.marker.write_text(invalid)
+                    with self.assertRaises(ValueError):
+                        updater.check(self.root, lambda _: [])
+            self.marker.unlink()
+            self.marker.symlink_to(self.root / 'missing')
+            with self.assertRaises(ValueError):
+                updater.check(self.root, lambda _: [])
+
+    def test_archive_notifications_separate_from_checkout(self):
+        result = updater.check(self.root, lambda _: [{'tag_name': 'v0.8.0', 'draft': False}])
+        home = self.root.parent / 'home'
+        home.mkdir()
+        base = home / '.local/state/arch-desktop/repository-notifications'
+        base.mkdir(parents=True)
+        checkout_state = base / 'notified.json'
+        checkout_state.write_text('{"release":"v0.8.0"}')
+        sent = []
+        with patch.dict(os.environ, {'XDG_STATE_HOME': str(home / '.local/state')}):
+            self.assertTrue(updater.notify(result, home, sent.append))
+            self.assertFalse(updater.notify(result, home, sent.append))
+            self.assertEqual(len(sent), 1)
+            self.assertIn('independently verify the signed release', sent[0])
+            self.assertEqual(checkout_state.read_text(), '{"release":"v0.8.0"}')
+            archive_state = base / 'releases/Fixture/ArchCrafted/notified.json'
+            self.assertEqual(json.loads(archive_state.read_text()), {'release': 'v0.8.0'})
+            self.assertEqual(archive_state.stat().st_mode & 0o777, 0o600)
+
+
 if __name__ == '__main__':
     unittest.main()

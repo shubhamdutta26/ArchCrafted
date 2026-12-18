@@ -2,3 +2,20 @@
 -- The portable monitor fallback works without this file.
 -- hl.monitor({ output = "DP-1", mode = "preferred", position = "auto", scale = 1 })
 -- hl.device({ name = "your-mouse-name", sensitivity = -0.5 })
+
+-- Optional: disable automatic internal-panel lid management on this machine.
+-- ARCH_DESKTOP_AUTO_LID = false
+-- Optional: disable the runtime scaling shortcuts for custom monitor rules.
+-- ARCH_DESKTOP_RUNTIME_SCALE = false
+-- To keep a custom internal panel layout across lid close/open and reload,
+-- register its exact rule here INSTEAD of calling hl.monitor for that panel.
+-- Replace the example connector, position and scale with your own values.
+-- require("personal.monitors").set_panel_rule({
+--     output = "eDP-1", mode = "preferred", position = "auto", scale = 1.25,
+-- })
+-- Other monitor rules remain ordinary hl.monitor calls.
+
+-- Optional: choose an external primary workspace monitor on this machine.
+-- ARCH_DESKTOP_PRIMARY_MONITOR = "DP-1" -- or its exact description
+-- Optional: leave Noctalia's per-monitor wallpapers alone on hotplug.
+-- ARCH_DESKTOP_SYNC_WALLPAPER = false

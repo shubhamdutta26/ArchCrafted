@@ -148,10 +148,71 @@ if (greeter_install_custom update force) > "$TMP/result" 2>&1; then exit 1; fi
 grep -Fq 'fixture reached build dependency transaction' "$TMP/result"
 [[ $(wc -l < "$TMP/build-calls") == 1 ]]
 : > "$TMP/build-calls"
+mkdir "$TMP/journal"
+export UPDATE_RUN="$TMP/journal"
+# A repository mismatch is not a confirmed official fallback.
+if REPO_VERSION=1.7.4-1 greeter_install_custom update force > "$TMP/result" 2>&1; then exit 1; fi
+grep -Fq 'Greeter fallback not confirmed' "$TMP/result"
+[[ $(cat "$UPDATE_RUN/greeter-stage.txt") == checking ]]
+sed -i 's/^noctalia-greeter .*/noctalia-greeter 1.7.4-1/' "$TMP/inventory"
+if REPO_VERSION=1.7.4-1 INTACT=no greeter_install_custom update force > "$TMP/result" 2>&1; then exit 1; fi
+grep -Fq 'failed its package file check' "$TMP/result"
+[[ $(cat "$UPDATE_RUN/greeter-stage.txt") == checking ]]
 REPO_VERSION=1.7.4-1 greeter_install_custom update force > "$TMP/result"
+[[ $(cat "$UPDATE_RUN/greeter-stage.txt") == official-fallback ]]
+sed -i 's/^noctalia-greeter .*/noctalia-greeter 1.7.3-1.2/' "$TMP/inventory"
 grep -Fq 'retaining the official upgrade' "$TMP/result"
 [[ ! -s $TMP/build-calls ]]
 if (COMPARISON=-1; greeter_install_custom update force) > "$TMP/result" 2>&1; then exit 1; fi
 grep -Fq 'Refusing greeter downgrade' "$TMP/result"
 [[ ! -s $TMP/build-calls ]]
 printf '%s\n' 'PASS: unchanged skip, rebuild triggers, unsupported upstream and downgrade guard'
+
+# Isolated build and package transaction boundaries: every privileged command
+# is mocked, including cleanup. No real package, account, service or /var write.
+# shellcheck disable=SC2317,SC2329
+sudo() {
+    [[ $1 == -n ]] || return 99
+    shift
+    printf '%s\n' "$*" >> "$TMP/privileged-calls"
+    case $1 in
+        pacman)
+            case $2 in
+                -S) return 0 ;;
+                -Qp) printf 'noctalia-greeter %s\n' "$GREETER_CUSTOM_VERSION" ;;
+                -U) [[ $SCENARIO != write ]] ;;
+                *) return 99 ;;
+            esac ;;
+        test) return 0 ;;
+        rm|useradd|userdel|install|systemctl) return 0 ;;
+        systemd-run) [[ $SCENARIO != build ]] ;;
+        *) return 99 ;;
+    esac
+}
+# shellcheck disable=SC2317,SC2329
+greeter_record_fingerprint() { :; }
+for SCENARIO in build write verify success; do
+    : > "$TMP/privileged-calls"
+    INTACT=yes
+    if [[ $SCENARIO == verify ]]; then INTACT=no; fi
+    rc=0
+    # Capture the result even in a conditional context; critical operations
+    # must propagate their failures explicitly.
+    (greeter_install_custom update force) > "$TMP/result" 2>&1 || rc=$?
+    case $SCENARIO in
+        build)
+            [[ $rc != 0 && $(cat "$UPDATE_RUN/greeter-stage.txt") == isolated-build ]]
+            if grep -Fq 'pacman -U' "$TMP/privileged-calls"; then exit 1; fi ;;
+        write)
+            [[ $rc != 0 && $(cat "$UPDATE_RUN/greeter-stage.txt") == package-install ]]
+            grep -Fq 'pacman -U' "$TMP/privileged-calls" ;;
+        verify)
+            [[ $rc != 0 && $(cat "$UPDATE_RUN/greeter-stage.txt") == package-verify ]] ;;
+        success)
+            [[ $rc == 0 && $(cat "$UPDATE_RUN/greeter-stage.txt") == custom-rebuilt ]] ;;
+    esac
+    # Cleanup may stop only the temporary build unit, never greetd.
+    if grep -Eq 'systemctl.*greetd' "$TMP/privileged-calls"; then exit 1; fi
+    grep -Fq 'userdel adgreeter-' "$TMP/privileged-calls"
+done
+printf '%s\n' 'PASS: greeter fallback validation, failure boundaries, no automatic package recovery'

@@ -55,18 +55,21 @@ and disables automatic greeter sync in the applied personal profile. The record
 contains `greeter-mode` (`official`, `custom` or `official-fallback`).
 
 Before mutation the combined path checks existing configs/services, the reviewed
-LazyVim starter pin, official repository policy, the standard kernel and
+LazyVim starter pin and plugin lock, official repository policy, the standard kernel and
 NetworkManager. It automatically installs `yay-bin` using the upstream project's
 AUR bootstrap method, or reuses an existing working `yay`/`yay-bin`. Brave is a
 required Yay target. No stale application commit pins can block the install.
 
-Yay runs as the normal user, with standard source verification, a temporary
-configuration/build directory, and noninteractive menus. This is a deliberate
-usability trade-off: current community recipes (including the helper bootstrap
-and dependencies) are not reviewed by ArchCrafted before each installation.
-They run with access to the user's files and may use the existing sudo session;
-this replaces the previous isolated AUR builds. Pacman repository signature
-policy and custom greeter isolation/signature verification are unchanged.
+Yay runs as the normal user, with standard source verification and a temporary
+configuration/build directory. If bootstrapping Yay, the installer shows the
+entire downloaded recipe and commit; type `yes` only after reviewing it.
+Managed AUR transactions request all downloaded recipe diffs in Yay, including
+AUR dependencies, and retain interactive confirmation. Reject missing or
+unexpected review output; read [AUR maintenance](MAINTENANCE.md#2-aur-applications-and-yay).
+Recipes execute with access to the user's files and may use the existing sudo
+session; this is a review step, not an isolated build environment. Pacman
+repository signature policy and custom greeter isolation/signature verification
+are unchanged.
 
 ## Personal applications and command-line tools
 
@@ -138,21 +141,16 @@ System R and Python are already in the personal and base package selections;
 additional language environments remain manual. In RStudio, use the external
 formatter command `/usr/bin/r-air format` if appropriate.
 Do not add arbitrary AUR names without reviewing their dependencies and extending
-the explicit supported-package list. The personal profile automatically configures the nftables
-firewall for LocalSend immediately and at boot, even if the optional package needs a later
-retry. It permits TCP and UDP port 53317 from private/link-local IPv4 addresses
-on standard Ethernet/Wi-Fi interface names (`en*`, `eth*`, `wl*`); other inbound
-ports, forwarding and IPv6 inbound policy remain protected; the vanilla
-profile does not receive the LocalSend exception. Both profiles require the
-firewall loader at NetworkManager startup. This is not
-trusted-network detection: other private-address peers on public Wi-Fi can
-also reach this port. Keep LocalSend closed on untrusted networks and require
-transfer approval. VPN, bridge or nonstandard interface names and IPv6 are not
-covered by the exception. No service autostart is added. Existing personal
-installations can migrate the exact managed firewall using
-`bash scripts/enable-localsend-firewall.sh`, then reboot. The script validates
-and backs up the original rules and refuses unmanaged files. Verify discovery
-and sending/receiving on the intended LAN; client isolation may prevent it.
+the explicit supported-package list. Both fresh profiles start with unsolicited inbound traffic
+and the LocalSend port blocked. Existing systems retain their firewall.
+To opt in on a trusted IPv4 LAN, run
+`bash scripts/localsend-firewall.sh --enable`; close LocalSend and run
+`bash scripts/localsend-firewall.sh --disable` before switching to untrusted
+Wi-Fi. The exact managed rules are backed up, verified, and changed only
+after confirmation; the setting persists across reboot. Both profiles
+require the firewall loader at NetworkManager startup. See
+[Security](SECURITY.md#localsend-opt-in-only-on-a-trusted-network) for scope,
+risk, testing and recovery.
 
 ## Inventory and recovery
 
@@ -160,7 +158,11 @@ Private state under `~/.local/state/arch-desktop/` records the package inventory
 before and after installation, the installer version and reviewed pins, the
 resulting LazyVim lockfile, selected desktop profile and the log location. A persistent `install.lock`
 prevents repeated/concurrent combined installs and points at the installation
-record. A `complete` file is written only after required stages succeed; optional
+record. This persistent first-install marker is distinct from the advisory
+`package-workflow.lock`: the latter coordinates all package-writing installer
+commands and the R system dependency helper for this user/state directory,
+and is automatically released when the holders exit. Do not delete either
+file to bypass the safeguards. A `complete` file is written only after required stages succeed; optional
 package failures are recorded separately and yield status `2`. It is not
 an automatic rollback mechanism or a backup of your files. If anything fails,
 restore the pre-install VM snapshot, rather than deleting the lock or rerunning
@@ -171,9 +173,10 @@ local console access. Do not blindly downgrade Arch packages.
 ## Updates
 
 See [Smart updater](SMART-UPDATER.md) for native launcher setup, fresh-install
-Noctalia plugin defaults, GitHub notifications and installed-system acceptance tests.
-The fresh personal bar also includes Tailscale and Home Assistant; credentials
-and service authentication remain local and are never copied into the profile.
+Noctalia plugin defaults (see [reviewed plugins and fallback](NOCTALIA-PLUGINS.md)), GitHub notifications and installed-system acceptance tests.
+Tailscale is a reviewed opt-in personal widget. Home Assistant 2.1.0 is held
+from fresh installs pending safer credential metadata; existing installations
+are not changed. Credentials and service authentication remain local.
 
 From a trusted, reviewed installer checkout on a system successfully installed
 with `--install`:
@@ -251,13 +254,16 @@ Record full acceptance on the final revision using a clean Arch VM or a spare ph
 
 The source pins and version inventory enable auditing, not byte-identical
 reproduction. Arch repos remain rolling; Strata uses current signed stable
-metadata. The LazyVim starter is pinned, but its plugin graph and lazy.nvim
-bootstrap are moving until reviewed. The development installer records the
-created `lazy-lock.json`; maintainers can review its plugin revisions and add
-`sources/lazyvim-lock.json` to request LazyVim restore rather than sync. The
-lockfile alone does not pin lazy.nvim's initial bootstrap or every downloaded
-parser/tool. Native lock restore needs testing. Full lock enforcement,
-Strata release pinning and an Arch snapshot strategy are release blockers.
+metadata. Fresh combined/application installs require the reviewed starter
+and `sources/lazyvim-lock.json`. The installer pins the initial lazy.nvim and
+LazyVim checkouts, restores the lock, and verifies the actual plugin commits.
+If the lock is unavailable, new installs stop before package changes; existing
+updates are unaffected. The test PC's recorded base lock is included and
+validated by the offline suite; confirm its starter provenance, review the
+plugin revisions and pass native restore acceptance. Mason,
+Tree-sitter parser and other tool versions are not fully pinned. See
+[LazyVim lock maintenance](LAZYVIM.md). Strata release pinning and an Arch
+snapshot strategy remain release blockers.
 
 ## Signed development release mechanism
 
@@ -288,9 +294,31 @@ bootstrap command. Old trusted bootstrap copies must be updated for new assets.
 Do not replace already published assets under the same tag. See [rebrand compatibility](REBRAND.md).
 
 The bootstrap downloads the exact versioned release archive and detached
-signature over HTTPS, verifies with gpgv before extraction, checks VERSION and
-runs the combined installer. No remote script is piped to Bash. The repository is public; an independently trusted release key and bootstrap
-distribution have not been verified. A signed archive does not establish that code is safe or current.
+signature over HTTPS, verifies with gpgv before extraction, and checks VERSION.
+The verified source is staged and atomically moved to
+`~/.local/share/archcrafted/releases/<tag>` (for example,
+`~/.local/share/archcrafted/releases/v0.8.0-rc.1`) before the combined installer
+runs. This uses the standard XDG data path, refuses symlinked or unsafe
+directories, and never overwrites an existing version directory. The download
+and staging trees are removed; the versioned source is retained even on an
+installation failure because launchers may refer to it. Check the reported
+exit code and installation log; do not rerun the combined installer on a
+partially installed machine.
+
+Keep that directory while using its updater launchers. The local
+`.archcrafted-release` marker records OWNER/REPO and the exact tag for
+release-only notifications; it is not a signature or a live integrity check.
+Use both the corrected, independently trusted bootstrap and an archive
+containing the corrected updater. The legacy flag changes only the archive
+layout, not the contents of an older release. Source upgrades are explicit:
+review a newer release or trusted Git checkout and deliberately relink the
+updater as described in [Maintenance](MAINTENANCE.md#native-updater-commands);
+do not run the full installer to update a working desktop.
+
+No remote script is piped to Bash. The repository is public; independently
+trusted release key and bootstrap distribution have not been verified.
+A signed archive does not establish that code is safe or current. Native
+signed-bootstrap acceptance on a disposable system is still required.
 
 ## Release acceptance checklist
 

@@ -21,7 +21,9 @@ class WidgetTests(unittest.TestCase):
         self.initial = dict(update_mode='background', flatpak_enabled=True,
                             rollback_auto_ignore=True, aur_check_cmd='', update_cmd='',
                             aur_helper='yay', auto_check_hours=0, notify_on_updates=False,
-                            ignore_packages=[], terminal='kitty')
+                            ignore_packages=[], terminal='kitty', config_review=True,
+                            config_auto_remove_identical=True, hide_polkit_hint=False,
+                            show_download_size=True)
         self.settings = self.initial.copy()
         self.writes = []
         self.fail_key = None
@@ -55,6 +57,10 @@ class WidgetTests(unittest.TestCase):
         self.assertTrue(self.apply())
         self.assertEqual(self.settings, self.initial | widget.SETTINGS)
         self.assertEqual(self.writes[0], 'update_mode')
+        self.assertFalse(self.settings['config_review'])
+        self.assertFalse(self.settings['config_auto_remove_identical'])
+        self.assertFalse(self.settings['show_download_size'])
+        self.assertTrue(self.settings['hide_polkit_hint'])
         self.assertLess(self.writes.index('update_cmd'), self.writes.index('aur_helper'))
         self.writes.clear()
         self.assertTrue(self.apply())

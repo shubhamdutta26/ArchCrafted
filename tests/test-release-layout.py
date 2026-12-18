@@ -36,7 +36,20 @@ class ReleaseLayout(unittest.TestCase):
         cls.repo = cls.work / 'repo'
         cls.repo.mkdir()
         (cls.repo / 'VERSION').write_text(cls.TAG[1:] + '\n')
-        (cls.repo / 'install.sh').write_text('#!/bin/bash\n[[ $1 == --install ]] || exit 3\nprintf "fixture installer invoked\\n"\n')
+        (cls.repo / 'install.sh').write_text(
+            '#!/bin/bash\nset -eu\n[[ $1 == --install ]] || exit 3\n'
+            'root=$(cd -- "$(dirname -- "$0")" && pwd -P)\n'
+            'python3 "$root/scripts/install-updater.py"\n'
+            'printf "fixture installer invoked\\n"\n')
+        # Exercise the actual launcher setup from a signed archive; the
+        # fixture installer never installs packages or touches the live home.
+        for directory in ('scripts', 'systemd/user'):
+            (cls.repo / directory).mkdir(parents=True)
+        for name in ('install-updater.py', 'desktop_prompt.py', 'archcrafted-update.sh',
+                     'archcrafted-checkupdates.sh', 'archcrafted-checkrepo.sh', 'repository_updates.py'):
+            shutil.copy2(ROOT / 'scripts' / name, cls.repo / 'scripts' / name)
+        for name in ('archcrafted-repository-check.service', 'archcrafted-repository-check.timer'):
+            shutil.copy2(ROOT / 'systemd/user' / name, cls.repo / 'systemd/user' / name)
         cls.run_cmd('git', 'init', '-q', cwd=cls.repo)
         cls.run_cmd('git', 'add', '.', cwd=cls.repo)
         cls.run_cmd('git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
@@ -76,14 +89,63 @@ cp -- "$FIXTURE_ASSETS/${url##*/}" "${@: -1}"
                 info = tarfile.TarInfo(f'{root}/{name}')
                 info.size = len(raw)
                 tar.addfile(info, io.BytesIO(raw))
+            for part in ('scripts', 'systemd'):
+                tar.add(cls.repo / part, arcname=f'{root}/{part}')
         cls.run_cmd('gpg', '--batch', '--local-user', cls.key, '--detach-sign',
                     '--output', str(path) + '.sig', str(path))
 
-    def bootstrap(self, *extra, check=False):
+    def run_bootstrap(self, home, downloads, *extra):
         if os.geteuid() == 0:
             self.skipTest('bootstrap correctly requires normal user')
-        return self.run_cmd('bash', str(ROOT / 'scripts/bootstrap.sh'),
-                            'Fixture/ArchCrafted', self.TAG, str(self.keyring), *extra, check=check)
+        env = dict(self.env, HOME=str(home), XDG_DATA_HOME=str(home / '.local/share'),
+                   XDG_CONFIG_HOME=str(home / '.config'), XDG_STATE_HOME=str(home / '.local/state'),
+                   TMPDIR=str(downloads))
+        result = subprocess.run(['bash', str(ROOT / 'scripts/bootstrap.sh'),
+                                 'Fixture/ArchCrafted', self.TAG, str(self.keyring), *extra],
+                                env=env, capture_output=True, text=True, timeout=30)
+        self.assertFalse(list(downloads.iterdir()), result.stderr)
+        parent = home / '.local/share/archcrafted/releases'
+        if parent.is_dir():
+            self.assertFalse(list(parent.glob('.stage.*')), result.stderr)
+        return result
+
+    def assert_launchers_survive(self, home):
+        release = home / '.local/share/archcrafted/releases' / self.TAG
+        self.assertEqual((release / '.archcrafted-release').read_text(),
+                         f'Fixture/ArchCrafted\n{self.TAG}\n')
+        self.assertEqual(release.stat().st_mode & 0o777, 0o700)
+        self.assertFalse((release / '.git').exists())
+        for name in ('archcrafted-update', 'archcrafted-checkupdates', 'archcrafted-checkrepo'):
+            link = home / '.local/bin' / name
+            self.assertEqual(link.resolve(strict=True), release / 'scripts' / (name + '.sh'))
+            help_result = subprocess.run([str(link), '--help'], capture_output=True,
+                                         text=True, check=True, timeout=10)
+            self.assertIn(f'usage: {name}', help_result.stdout.lower())
+        for name in ('archcrafted-repository-check.service', 'archcrafted-repository-check.timer'):
+            self.assertEqual((home / '.config/systemd/user' / name).read_bytes(),
+                             (release / 'systemd/user' / name).read_bytes())
+
+    def fixture_home(self):
+        # A unique fake home for every invocation, even within a test.
+        tmp = tempfile.TemporaryDirectory(dir=self.work)
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name) / 'home'
+        home.mkdir()
+        downloads = Path(tmp.name) / 'downloads'
+        downloads.mkdir()
+        return home, downloads
+
+    def bootstrap(self, *extra, check=False):
+        home, downloads = self.fixture_home()
+        result = self.run_bootstrap(home, downloads, *extra)
+        if result.returncode == 0:
+            self.assert_launchers_survive(home)
+        else:
+            self.assertFalse((home / '.local/bin').exists())
+            self.assertFalse((home / '.local/share/archcrafted/releases' / self.TAG).exists())
+        if check:
+            result.check_returncode()
+        return result
 
     def test_stable_and_invalid_candidate_signing_rejected(self):
         for tag, message in (('v0.0.1', 'Stable signing is disabled'),

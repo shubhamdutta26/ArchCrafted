@@ -30,7 +30,7 @@ init_log() {
 # existing symlink or use a directory writable by unprivileged users.
 create_system_backup() {
     local kind=$1 parent=/var/backups metadata owner mode
-    case "$kind" in greeter) kind=greetd ;; firewall) ;; *) die 'Invalid backup type.' ;; esac
+    case "$kind" in greeter) kind=greetd ;; firewall|brave-policy) ;; *) die 'Invalid backup type.' ;; esac
     if sudo -n test -L "$parent"; then die 'Unsafe backup directory (symlink).'; fi
     if sudo -n test ! -e "$parent"; then
         sudo -n mkdir -p -m 0755 -- "$parent" || die 'Cannot create system backup directory.'
@@ -43,4 +43,31 @@ create_system_backup() {
     [[ $owner == 0 && $mode =~ ^[0-7]{3,4}$ ]] || die 'Backup directory must be root-owned.'
     (( (8#$mode & 022) == 0 )) || die 'Backup directory must not be group/world writable.'
     sudo -n mktemp -d -- "$parent/arch-desktop-$kind.XXXXXXXX"
+}
+
+# One advisory lock for all ArchCrafted package-writing entry points in this
+# user's private state directory. Keep the inode: closing the descriptor,
+# including inherited descriptors in children, releases the kernel lock.
+package_workflow_lock() {
+    local lockfile
+    [[ -n $LOG_FILE ]] || die 'Initialize the private log before acquiring the package workflow lock.'
+    lockfile="$(dirname "$LOG_FILE")/package-workflow.lock"
+    [[ ! -L $lockfile && ( ! -e $lockfile || ( -f $lockfile && -O $lockfile ) ) ]] || die 'Unsafe package workflow lock path.'
+    command -v flock >/dev/null || die 'flock (util-linux) is required for package workflow locking.'
+    exec {PACKAGE_WORKFLOW_FD}>> "$lockfile" || die 'Cannot open package workflow lock.'
+    flock -n "$PACKAGE_WORKFLOW_FD" || die 'Another ArchCrafted package workflow is active (or locking failed). Do not remove the lock file.'
+    chmod 600 -- "$lockfile" || die 'Cannot protect package workflow lock.'
+}
+
+# The background sudo refresh process is not a package writer. Do not let its
+# sleep child retain the workflow lock after the main workflow is finished.
+# Stop refreshing if the parent disappears unexpectedly.
+# shellcheck disable=SC2329 # Invoked asynchronously by the installer stages.
+sudo_keepalive() {
+    local owner=$1
+    if [[ -n ${PACKAGE_WORKFLOW_FD:-} ]]; then exec {PACKAGE_WORKFLOW_FD}>&-; fi
+    while sleep 30; do
+        kill -0 "$owner" 2>/dev/null || return 0
+        sudo -n -v || return 0
+    done
 }

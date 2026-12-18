@@ -367,13 +367,17 @@ else
     printf 'SKIP: luac not installed\n'
 fi
 if command -v lua >/dev/null 2>&1; then
-    lua "$ROOT/tests/test-laptop-lid.lua" "$stage/hypr/personal/monitors.lua"
+    lua "$ROOT/tests/test-laptop-lid.lua" "$stage/hypr/personal/monitors.lua" "$stage/hypr/hyprland.lua"
+    lua "$ROOT/tests/test-adaptive-workspaces.lua" "$stage/hypr/personal/monitors.lua" "$stage/hypr/personal/workspaces.lua"
+    lua "$ROOT/tests/test-wallpaper-events.lua" "$stage/hypr/personal/monitors.lua" "$stage/hypr/personal/wallpaper_sync.lua"
     lua "$ROOT/tests/test-screen-controls.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/monitors.lua"
     lua "$ROOT/tests/test-window-animations.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/animations.lua"
     lua "$ROOT/tests/test-terminal-clipboard.lua" "$stage/hypr/personal/keybindings.lua"
     lua "$ROOT/tests/test-keybind-cheatsheet.lua" "$stage/hypr"
 elif command -v texlua >/dev/null 2>&1; then
-    texlua "$ROOT/tests/test-laptop-lid.lua" "$stage/hypr/personal/monitors.lua"
+    texlua "$ROOT/tests/test-laptop-lid.lua" "$stage/hypr/personal/monitors.lua" "$stage/hypr/hyprland.lua"
+    texlua "$ROOT/tests/test-adaptive-workspaces.lua" "$stage/hypr/personal/monitors.lua" "$stage/hypr/personal/workspaces.lua"
+    texlua "$ROOT/tests/test-wallpaper-events.lua" "$stage/hypr/personal/monitors.lua" "$stage/hypr/personal/wallpaper_sync.lua"
     texlua "$ROOT/tests/test-screen-controls.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/monitors.lua"
     texlua "$ROOT/tests/test-window-animations.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/animations.lua"
     texlua "$ROOT/tests/test-terminal-clipboard.lua" "$stage/hypr/personal/keybindings.lua"
@@ -381,4 +385,5 @@ elif command -v texlua >/dev/null 2>&1; then
 else
     printf 'SKIP: Lua interpreter not installed (mocked laptop lid test)\n'
 fi
+python3 "$ROOT/tests/test-wallpaper-sync.py" "$stage/hypr/personal/wallpaper_sync.lua"
 printf 'PASS: desktop profile staging and portable configuration\n'

@@ -115,11 +115,12 @@ Known limitations and follow-up:
 - [ ] On the final revision, run every local test suite and confirm GitHub CI.
 - [ ] Record post-reboot acceptance for a clean vanilla and clean personal installation; verify screenshot shortcuts, actual PNG output and desktop appearance.
 - [ ] Exercise native rollback, failure/snapshot recovery and repeat profile application; confirm effective settings after first login.
-- [ ] Verify hardware and security checks for the supported scope, including live IPv4/IPv6 firewall tests and browser sandbox behavior.
+- [ ] Verify hardware and security checks for the supported scope, including [live IPv4/IPv6 firewall, LocalSend/VPN tests and disk encryption review](SECURITY.md), and browser sandbox behavior.
 - [ ] Test the update path and review the current Brave recipe; review and lock LazyVim bootstrap/plugins/tools and Strata versions as required by the existing acceptance policy.
+- [ ] Verify retrieval of the reviewed Noctalia plugin lock, validate native path-source loading and first offline login; see [plugin maintenance](NOCTALIA-PLUGINS.md).
 - [ ] Define supported hardware and reproducibility scope. The rolling Arch repositories are not pinned to identical versions.
 - [ ] Resolve [third-party licensing and asset provenance](LICENSING.md), verify copyright-holder authorization, review Git history for private data and establish release trust. This gate also applies to public prerelease archives.
-- [ ] Test signing and bootstrap with trusted keys; maintainers must explicitly approve any reduced acceptance scope.
+- [ ] Test signing and bootstrap with trusted keys on a disposable system. Verify all three updater launchers resolve to retained versioned source after download/staging cleanup, release-only repository status works without Git, and the user timer exits successfully. Exercise the Git-checkout path separately; maintainers must explicitly approve any reduced acceptance scope.
 
 See [native acceptance](ACCEPTANCE.md) and [installation and recovery](INSTALLATION.md).
 The existing stable-signing guard must remain in place until these gates are

@@ -7,93 +7,161 @@ hl.monitor({
     scale    = 1,
 })
 
--- Clamshell mode: read the kernel's actual lid state, including when logging
--- in with the lid already closed. Lua switch events can be missed on 0.57.
--- Discover readable ACPI lid files once; no polling process on desktops.
-local lid_paths = {}
-local paths = io.popen("printf '%s\\n' /proc/acpi/button/lid/*/state", "r")
-if paths then
-    for path in paths:lines() do
-        local file = io.open(path, "r")
-        if file then
-            file:close()
-            lid_paths[#lid_paths + 1] = path
-        end
-    end
-    paths:close()
+-- Store explicit machine-local panel rules and temporary scale changes.
+-- Replaying the same rule on reopen preserves intentional layout settings.
+local panel_rules, panel_order, runtime_panel_rules = {}, {}, {}
+local activated = false
+local function internal(name)
+    return type(name) == "string" and
+        (name:match("^eDP%-") or name:match("^LVDS%-") or name:match("^DSI%-"))
 end
 
-local function lid_closed()
-    for _, path in ipairs(lid_paths) do
-        local file = io.open(path, "r")
-        if file then
-            local state = file:read("*a")
-            file:close()
-            state = state and state:match("state:%s*(%a+)")
-            if state == "closed" then return true end
-            if state == "open" then return false end
-        end
-    end
-    return nil
+local function copy_rule(rule)
+    local result = {}
+    for key, value in pairs(rule) do result[key] = value end
+    return result
 end
 
-local function sync_laptop_panel()
-    -- Optional opt-out in machine-specific local.lua.
-    if ARCH_DESKTOP_AUTO_LID == false then return end
-    local closed = lid_closed()
+-- In local.lua use this instead of hl.monitor for a managed internal panel.
+-- Other monitor/device/key rules still use the normal Hyprland API.
+local function set_panel_rule(rule)
+    assert(type(rule) == "table" and internal(rule.output),
+        "set_panel_rule requires an internal connector name")
+    assert(not rule.disabled and (not rule.mirror or rule.mirror == ""),
+        "For a manually disabled or mirrored internal panel, opt out of auto lid management")
+    assert(not activated, "Declare managed panel rules in local.lua before lid activation")
+    if not panel_rules[rule.output] then panel_order[#panel_order + 1] = rule.output end
+    panel_rules[rule.output] = copy_rule(rule)
+end
+
+local function restore_panel(name)
+    local rule = runtime_panel_rules[name] or panel_rules[name] or {
+        output = name, mode = "preferred", position = "auto", scale = 1,
+    }
+    rule = copy_rule(rule)
+    rule.disabled = false
+    hl.monitor(rule)
+end
+
+-- Normal visible outputs for the workspace/wallpaper controllers. Unlike
+-- lid safety, a nested compositor can legitimately provide non-DRM outputs.
+local function usable_name(name)
+    return type(name) == "string" and name ~= "" and name ~= "FALLBACK"
+        and not name:match("^HEADLESS")
+end
+
+local function active_outputs()
+    local result = {}
+    for _, monitor in ipairs(hl.get_monitors()) do
+        if usable_name(monitor.name) and monitor.enabled and not monitor.is_mirror then
+            result[#result + 1] = monitor
+        end
+    end
+    return result
+end
+
+-- Use the same physical topology predicate at parse time and on every tick.
+-- Virtual/fallback/mirrored/disabled outputs are never a safe dock substitute.
+local function topology()
     local panels, external = {}, false
     for _, monitor in ipairs(hl.get_monitors({ all = true })) do
-        local name = monitor.name
-        local hardware = monitor.hardware_details
-        if name and hardware and hardware.backend == "drm" then
-            if name:match("^eDP%-") or name:match("^LVDS%-") or name:match("^DSI%-") then
-                panels[#panels + 1] = { name = name, enabled = monitor.enabled }
+        local name, hardware = monitor.name, monitor.hardware_details
+        if usable_name(name) and hardware and hardware.backend == "drm" then
+            if internal(name) then
+                panels[#panels + 1] = monitor
             elseif monitor.enabled and not monitor.is_mirror then
                 external = true
             end
         end
     end
-    -- Never intentionally disable the last usable physical display. If the
-    -- lid is unreadable or the dock is removed, fall back to the laptop panel.
-    local disable = closed == true and external
-    for _, panel in ipairs(panels) do
-        if panel.enabled == disable then
-            hl.monitor({ output = panel.name, disabled = disable,
-                         mode = "preferred", position = "auto", scale = 1 })
-        end
-    end
+    return panels, external
 end
 
--- Hyprland 0.57.2 can crash while tearing down timers in --verify-config.
--- Reload clears runtime monitor rules before this module is parsed. Keep a
--- closed internal panel disabled during that reload, even if it is already
--- disabled. Otherwise the catch-all rule can briefly enable it and relocate
--- workspaces/focus before the lid timer has a chance to run.
-if #lid_paths > 0 and os.getenv("ARCH_DESKTOP_VERIFY_CONFIG") ~= "1"
-    and lid_closed() then
-    local panels, external = {}, false
-    for _, m in ipairs(hl.get_monitors({ all = true })) do
-        local name, hardware = m.name, m.hardware_details
-        if name and hardware and hardware.backend == "drm" then
-            if name:match("^eDP%-") or name:match("^LVDS%-") or name:match("^DSI%-") then
-                panels[#panels + 1] = name
-            elseif name ~= "FALLBACK" and m.enabled and not m.is_mirror then
-                external = true
+-- Activate once, at the end of config parsing after local.lua. This honors
+-- existing opt-outs before probing ACPI or applying any lid-specific rule.
+local function activate_lid()
+    if activated then return end
+    activated = true
+    local function apply_configured_panels(disabled)
+        for _, name in ipairs(panel_order) do
+            if not disabled[name] then hl.monitor(copy_rule(panel_rules[name])) end
+        end
+    end
+    if ARCH_DESKTOP_AUTO_LID == false or os.getenv("ARCH_DESKTOP_VERIFY_CONFIG") == "1" then
+        apply_configured_panels({})
+        return
+    end
+
+    -- Discover readable ACPI lid files once; no polling process on desktops.
+    -- Lua switch events can be missed on Hyprland 0.57.
+    local lid_paths = {}
+    local paths = io.popen("printf '%s\\n' /proc/acpi/button/lid/*/state", "r")
+    if paths then
+        for path in paths:lines() do
+            local file = io.open(path, "r")
+            if file then
+                file:close()
+                lid_paths[#lid_paths + 1] = path
+            end
+        end
+        paths:close()
+    end
+    if #lid_paths == 0 then
+        apply_configured_panels({})
+        return
+    end
+
+    local function lid_closed()
+        for _, path in ipairs(lid_paths) do
+            local file = io.open(path, "r")
+            if file then
+                local state = file:read("*a")
+                file:close()
+                state = state and state:match("state:%s*(%a+)")
+                if state == "closed" then return true end
+                if state == "open" then return false end
+            end
+        end
+        return nil
+    end
+
+    local function sync_laptop_panel()
+        if ARCH_DESKTOP_AUTO_LID == false then return end
+        local panels, external = topology()
+        -- Never intentionally disable the last usable physical display.
+        -- If the dock is removed or lid state is unreadable, fail open.
+        local disable = lid_closed() == true and external
+        for _, panel in ipairs(panels) do
+            if disable and panel.enabled then
+                hl.monitor({ output = panel.name, disabled = true })
+            elseif not disable and not panel.enabled then
+                restore_panel(panel.name)
             end
         end
     end
-    if external then
-        for _, name in ipairs(panels) do
-            hl.monitor({ output = name, disabled = true })
+
+    -- Reassert only the closed panel at parse time. Otherwise let ordinary
+    -- configured rules take effect; the timer handles live restoration.
+    local panels, external = topology()
+    local disabled = {}
+    if lid_closed() == true and external then
+        for _, panel in ipairs(panels) do
+            disabled[panel.name] = true
+            hl.monitor({ output = panel.name, disabled = true })
+        end
+        -- A registered rule must not enable a closed panel during reload.
+        for _, name in ipairs(panel_order) do
+            if not disabled[name] then
+                hl.monitor({ output = name, disabled = true })
+                disabled[name] = true
+            end
         end
     end
-end
+    apply_configured_panels(disabled)
 
--- Skip runtime registration only in an explicitly marked validation process.
-if #lid_paths > 0 and os.getenv("ARCH_DESKTOP_VERIFY_CONFIG") ~= "1" then
-    -- A small in-process timer avoids depending on switch callback delivery.
-    -- No shell commands are run per tick, and unchanged outputs are untouched.
-    local lid_timer = hl.timer(sync_laptop_panel, { timeout = 500, type = "repeat" })
+    -- No shell commands per tick, and unchanged outputs are untouched.
+    local lid_timer = hl.timer(sync_laptop_panel,
+        { timeout = 500, type = "repeat" })
     hl.on("config.unload", function() lid_timer:set_enabled(false) end)
 end
 
@@ -156,11 +224,15 @@ local function cycle_monitor_scale(direction)
     for _, m in ipairs(outputs) do
         local scale = m == target and next_scale or m.scale
         if scale ~= m.scale or x ~= m.x then
-            hl.monitor({ output = m.name,
-                         mode = string.format("%dx%d@%.3f", m.width, m.height, m.refresh),
-                         position = string.format("%dx%d", x, m.y), scale = scale })
+            local rule = copy_rule(panel_rules[m.name] or {})
+            rule.output = m.name
+            rule.mode = string.format("%dx%d@%.3f", m.width, m.height, m.refresh)
+            rule.position, rule.scale = string.format("%dx%d", x, m.y), scale
+            if internal(m.name) then runtime_panel_rules[m.name] = copy_rule(rule) end
+            hl.monitor(rule)
         end
         x = x + math.floor(m.width / scale + 0.5)
     end
 end
-return { cycle_scale = cycle_monitor_scale }
+return { cycle_scale = cycle_monitor_scale, activate_lid = activate_lid,
+         set_panel_rule = set_panel_rule, active_outputs = active_outputs }

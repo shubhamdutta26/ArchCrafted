@@ -126,12 +126,25 @@ greeter_package_intact() {
     grep -Eq '^noctalia-greeter: [1-9][0-9]* total files, 0 altered files$' <<< "$output"
 }
 
+# The outer update journal records the final stage result. This checkpoint
+# identifies the last attempted greeter operation; it is not a login test.
+greeter_update_checkpoint() {
+    if [[ -n ${UPDATE_RUN:-} ]]; then
+        printf '%s\n' "$1" > "$UPDATE_RUN/greeter-stage.txt" || die 'Cannot record greeter update checkpoint.'
+    fi
+}
+
 greeter_install_custom() (
     local mode=$1 repo installed id state recipe artifact candidate item comparison fingerprint='' after='' stamp=''
+    if [[ $mode == update ]]; then greeter_update_checkpoint checking; fi
     repo=$(greeter_checked_repository_version) || exit 1
     if ! greeter_version_supported "$repo"; then
         if [[ $mode == update ]]; then
-            log "WARNING: Official greeter $repo is outside the reviewed custom recipe; retaining the official upgrade. Custom appearance features may be unavailable. Review and rebase the recipe."
+            installed=$(pacman -Q noctalia-greeter) || die 'Greeter package missing after official upgrade. See greeter recovery in docs/MAINTENANCE.md.'
+            [[ $installed == "noctalia-greeter $repo" ]] || die "Greeter fallback not confirmed: installed $installed, repository $repo. Inspect the upgrade; do not blindly downgrade or log out."
+            greeter_package_intact || die 'Repository-version greeter failed its package file check; inspect before logging out.'
+            greeter_update_checkpoint official-fallback
+            log "WARNING: Official greeter $repo is outside the reviewed custom recipe; retaining the official upgrade. Installed version and package file check match; login is not yet tested. Custom appearance features may be unavailable. Review and rebase the recipe."
             return 0
         fi
         die "Official greeter $repo differs from reviewed $GREETER_BASE_VERSION. Update the custom recipe before installing the personal profile."
@@ -150,22 +163,25 @@ greeter_install_custom() (
         if fingerprint=$(greeter_build_fingerprint "${build_packages[@]}") &&
             stamp=$(greeter_installed_stamp "$fingerprint") &&
             greeter_fingerprint_matches "$stamp" && greeter_package_intact; then
+            greeter_update_checkpoint custom-unchanged
             log "Reviewed personal greeter $GREETER_CUSTOM_VERSION is current; skipping rebuild."
             return 0
         fi
         log 'Greeter build fingerprint missing or changed, or package integrity check failed; rebuilding.'
     fi
+    if [[ $mode == update ]]; then greeter_update_checkpoint build-dependencies; fi
     if [[ ${2:-} == prepared ]]; then
         required_package_stage prepared "$ROOT/profiles/personal/packages/greeter-build.txt"
         pacman -Q -- base-devel git >/dev/null || die 'Missing core greeter build tools.'
     elif [[ $mode == update ]]; then
-        sudo -n pacman -S --needed --noconfirm -- base-devel git "${build_packages[@]}"
+        sudo -n pacman -S --needed --noconfirm -- base-devel git "${build_packages[@]}" || die 'Greeter build dependency transaction failed; inspect the system before retrying.'
     else
         die 'Greeter build requires a completed full package upgrade.'
     fi
     # Record the inputs after any build dependency installation. If either
     # snapshot fails, keep rebuilding on later updates rather than assume safety.
     fingerprint=$(greeter_build_fingerprint "${build_packages[@]}") || fingerprint=''
+    if [[ $mode == update ]]; then greeter_update_checkpoint isolated-build; fi
     # Invalidate any earlier success before starting a replacement build.
     sudo -n rm -f -- "$GREETER_FINGERPRINT_FILE" || die 'Cannot invalidate previous greeter build fingerprint.'
     id="adgreeter-$(cut -c1-18 /proc/sys/kernel/random/uuid)"
@@ -177,13 +193,13 @@ greeter_install_custom() (
     if ! sudo -n test ! -e "$recipe" || ! sudo -n test ! -L "$recipe"; then
         die 'Unsafe greeter recipe state.'
     fi
-    sudo -n useradd --system --user-group --no-create-home --home-dir "$state" --shell /usr/bin/nologin "$id"
+    sudo -n useradd --system --user-group --no-create-home --home-dir "$state" --shell /usr/bin/nologin "$id" || die 'Cannot create isolated greeter build account.'
     trap 'sudo -n systemctl stop "$id.service" >/dev/null 2>&1 || true; sudo -n rm -rf -- "$state" "$recipe"; sudo -n userdel "$id"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    sudo -n install -d -o root -g root -m 755 -- "$recipe"
+    sudo -n install -d -o root -g root -m 755 -- "$recipe" || die 'Cannot stage greeter build recipe.'
     for item in PKGBUILD noctalia-greeter-square-corners.patch noctalia-greeter-theme-wallpapers.patch noctalia-greeter-session-theme.patch; do
-        sudo -n install -o root -g root -m 644 -- "$ROOT/packages/custom/noctalia-greeter/$item" "$recipe/$item"
+        sudo -n install -o root -g root -m 644 -- "$ROOT/packages/custom/noctalia-greeter/$item" "$recipe/$item" || die 'Cannot stage greeter build recipe file.'
     done
     # Isolated greeter build: no build access to the caller's home or sudo.
     # shellcheck disable=SC2016
@@ -206,7 +222,7 @@ greeter_install_custom() (
             # makepkg checks the full fingerprint against validpgpkeys and all source hashes.
             makepkg --verifysource --noconfirm
             makepkg --cleanbuild --noconfirm
-        ' _ "$recipe" </dev/null
+        ' _ "$recipe" </dev/null || die 'Isolated greeter build failed before custom package replacement; existing greeter may not work with updated libraries. See greeter recovery.'
     artifact="$state/out/noctalia-greeter-$GREETER_CUSTOM_VERSION-x86_64.pkg.tar.zst"
     if ! sudo -n test -f "$artifact" || ! sudo -n test ! -L "$artifact"; then
         die 'Missing or unsafe greeter package.'
@@ -214,7 +230,9 @@ greeter_install_custom() (
     candidate=$(sudo -n pacman -Qp -- "$artifact") || die 'Cannot read built greeter package.'
     [[ $candidate == "noctalia-greeter $GREETER_CUSTOM_VERSION" ]] || die 'Unexpected greeter package name/version.'
     # A changed fingerprint may require reinstalling the same version for ABI compatibility.
-    sudo -n pacman -U --noconfirm -- "$artifact"
+    if [[ $mode == update ]]; then greeter_update_checkpoint package-install; fi
+    sudo -n pacman -U --noconfirm -- "$artifact" || die 'Greeter package transaction failed; inspect the database and do not assume rollback.'
+    if [[ $mode == update ]]; then greeter_update_checkpoint package-verify; fi
     [[ $(pacman -Q noctalia-greeter) == "$candidate" ]] || die 'Custom greeter installation failed.'
     greeter_package_intact || die 'Custom greeter package integrity check failed.'
     after=$(greeter_build_fingerprint "${build_packages[@]}") || after=''
@@ -224,5 +242,6 @@ greeter_install_custom() (
     else
         log 'WARNING: Greeter build fingerprint unavailable or changed during build; a later update will recheck/rebuild.'
     fi
+    if [[ $mode == update ]]; then greeter_update_checkpoint custom-rebuilt; fi
     log "Installed reviewed personal greeter $GREETER_CUSTOM_VERSION."
 )

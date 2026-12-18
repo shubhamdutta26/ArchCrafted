@@ -74,8 +74,13 @@ is for local development, not public release verification.
 ## 3. Check Arch news, then install
 
 Read https://archlinux.org/news/ before upgrades. Take the clean snapshot if
-not yet done. Yay uses the current AUR recipes without a commit freshness gate;
-review and accept that trust model before installation.
+not yet done. Yay uses current AUR recipes; verify that the installer displays
+the entire helper bootstrap recipe, requires explicit approval before building,
+and presents the managed target/dependency diffs and confirmation via Yay.
+On a disposable snapshot, reject a review and check that the build is not
+started; repeat with approval. Record the prompt output and observed revisions
+in the private log. Confirm the same-version optimization skips Yay on a routine
+unchanged update. Recipe review is not build isolation.
 
 Run once, from a local TTY as the ordinary user:
 
@@ -154,11 +159,12 @@ Mark PASS, FAIL, or N/A with a reason; never mark an unperformed test PASS.
 | RealtimeKit | D-Bus activation and no portal startup warnings | Pending |
 | Brave | Vanilla Super+B / personal Super+Shift+B opens stable Brave; HTTPS navigation works | Pending |
 | Brave policies | `brave://policy` shows intended policies applied, no unknown/error entries; features absent | Pending |
+| Brave policy drift | On a disposable installation, change one reviewed policy; package update completes, policy remains unchanged, status shows drift; preview/cancel and explicitly migrate with backup; verify effective policy | Pending |
 | Brave sandbox | `brave://sandbox` shows sandbox protections active; no disabling flags at `brave://version` | Pending |
 | Brave graphics | `brave://gpu` reports expected acceleration or documented VM fallback | Pending |
-| LazyVim | `nvim` starts without errors; `:Lazy` and `:checkhealth` reviewed; edit/save a disposable file | Pending |
+| LazyVim | [Locked restore smoke test](LAZYVIM.md#native-restore-smoke-test-without-touching-your-normal-editor); actual plugin HEADs match the reviewed lock, nvim starts without errors online and offline; `:Lazy` and `:checkhealth` reviewed; edit/save a disposable file | Pending |
 | Networking | Normal DNS and HTTPS; VM DHCP reconnect after reboot | Pending |
-| Firewall | Inspect live rules; verify an intentionally opened disposable test service cannot be reached from an isolated peer with a working route; test IPv4/IPv6 if available | Pending |
+| Firewall | Run the [managed-table and packet/VPN checks](SECURITY.md#native-packet-and-vpn-acceptance-disposable-test-vm); test IPv4/IPv6 and document unavailable routes | Pending |
 | Audio | `wpctl status`; play audio, test microphone if available | Pending |
 | Bluetooth | Pair/unpair a test device (physical hardware if VM has none) | Pending |
 | Power | `powerprofilesctl list`; switch supported profile and restore it | Pending |
@@ -189,6 +195,16 @@ clean-arch. Perform the following on disposable clones/snapshots, not the host.
 - Update: from an installed snapshot run `bash install.sh --update`; verify
   official packages, the Yay helper and managed AUR applications, reboot and
   rerun smoke/browser tests. Do not treat a failed required update as success.
+- Concurrency: hold the private package workflow lock with `flock` and verify
+  a second ArchCrafted update or package-writing command refuses before sudo.
+  Release the holder; verify the same lock file still exists and a new run can
+  acquire it. Read-only `archcrafted-update --status` remains usable.
+- Update recovery: on disposable snapshots exercise canceled downloads and
+  failed/interrupted official, greeter and AUR stages. Inspect the private
+  `stages.tsv`, before/after inventories and original status; optional failure
+  must be exit 2 only after required stages succeed. Verify that a prior failed
+  or interrupted record requires explicit retry approval and a fresh record
+  is written. Restore a working snapshot and verify the system boots.
 - Failure/recovery: on a disposable guest interrupt a running install and
   confirm no completion marker was written; capture the log and restore the
   clean snapshot. Verify base networking/TTY and repeat a clean install.
@@ -240,6 +256,20 @@ second mode on top of the first. In both, verify `~/Pictures/Screenshots`
 exists, `starship --version`, `gh --version`, Git defaults and Bash startup.
 On the personal installation additionally check:
 
+- **AC-07 native release gate (disposable test system only):** verify
+  ordinary user TTY login and sudo before a greeter update; record the
+  installed/repository version, package file check and update checkpoint.
+  Exercise a successful reviewed custom rebuild and an unchanged skip.
+  When a real newer official release becomes available, test the transition
+  without pinning the old package; verify `official-fallback`, ordinary
+  login, lock/unlock, logout, keyring and Polkit. Test optional passwordless
+  appearance sync status/disable/re-enable only with the constrained
+  packaged helper. Test a deliberately failed build on a disposable snapshot
+  and demonstrate TTY recovery to a supported official package following
+  [greeter recovery](MAINTENANCE.md#greeter-recovery-from-a-local-tty).
+  Do not induce a package write failure on a daily driver. Record
+  test date, versions, journal, recovery steps, and pass/fail. Mocked
+  package-write failure fixtures are not native evidence.
 - If the installation record reports `official-fallback`, verify ordinary graphical login and confirm automatic greeter sync is off. Skip the custom-only appearance and handoff checks below until the reviewed recipe and authorization have been restored. Record the official package version and fallback reason.
 - On the actual login screen, select Nord, Gruvbox and Catppuccin. Confirm square corners, 100% scale and immediate mapped wallpaper changes. Log in after each selection and verify the desktop palette and wallpaper match. Test Synced (retain desktop appearance), an unmapped scheme (retain desktop wallpaper), and ordinary login. Restart Noctalia after a manual desktop theme change and verify the login choice is not reapplied. Test an explicit nonzero greeter corner radius and restore zero afterward. Record the custom package version and `sudo pacman -Qkk noctalia-greeter` output.
 - A clean spare physical PC or disposable drive is an acceptable alternative to a clean VM for native installation testing; keep independent backups or a disk image for recovery. Do not run the combined installer over a working desktop.
@@ -260,6 +290,27 @@ On the personal installation additionally check:
 - Test [screen zoom and scaling](KEYBINDINGS.md#screen-zoom-and-scaling): zoom and reset, cycle focused scale both ways on a single output and a horizontal row, check monitor geometry and lid management, then reload to restore defaults.
 - On a docked laptop, close the lid and verify the internal panel disappears from `hyprctl monitors`, reopen it and verify restoration, and reload with the lid closed. With the lid open, disconnect external monitors and verify the internal panel stays usable. Test undocked suspend separately; the lid manager does not alter logind policy. During repeated lid changes and external-display hotplug, check that the Hyprland mascot and splash text do not flash, that Noctalia wallpaper returns, and that windows remain accessible. A brief neutral background or physical modeset flicker may still occur.
 - Verify personal window opening and closing with disposable Kitty and Strata windows: subtle scale/fade, no bounce, and responsive border color changes when switching focus. Verify centered Super+T floating, smooth resizing, and Super+S scratchpad transitions remain intact. Actual timing and compositor rendering require graphical testing.
+- AC-08: save a private copy of local.lua if present, then on the test
+  laptop set `ARCH_DESKTOP_AUTO_LID = false` with a deliberate manual panel
+  rule and reload while closed with an external monitor. Verify the
+  controller does not override the rule. Restore automatic mode, register
+  a valid custom internal panel position/scale using
+  [set_panel_rule](DOTFILES.md#machine-local-monitor-and-lid-policy), and test
+  close/open, last-dock removal, reconnect, and reload already closed. Verify
+  scale/position are restored and the external layouts are not rewritten.
+  Restore the original local.lua after the test. Do not intentionally leave
+  all usable monitors disabled. Verify ordinary desktop and no-lid behavior
+  and `hyprctl configerrors`; log native results.
+- AC-09: test a desktop with two DP/HDMI outputs and a laptop with
+  two external displays plus the internal panel. Verify the documented
+  5/5 and 4/3/3 IDs and an explicit machine-local external primary
+  (including unplugging that preferred display). Test rapid hotplug,
+  empty and occupied overflow workspaces, closed-lid reload and wallpaper
+  changes from each display. Check both mouse focus and the active
+  workspace on both displays; no unexplained workspace 12 or redundant
+  wallpaper changes. Record results and monitor topology; if external
+  displays are unavailable, mark native acceptance pending rather than
+  passing on fixtures alone.
 - Verify normal workspace transitions in both directions using Super+number and Super+Tab / Super+Shift+Tab, including an empty workspace, quick repeated switches and the Noctalia workspace widget. Check that the scratchpad still slides vertically, other monitors retain their workspaces during local switching, and window animations remain unchanged.
 - Verify launcher, Control Center, clipboard, calendar, notification history/toasts and brightness/volume OSD transitions; confirm no double-animation artifacts or input lag. Verify that ordinary window, scratchpad and workspace transitions remain intact. The personal profile defaults to Noctalia animation speed 1.2 and short compositor layer fades; GUI overrides can change the shell speed. Capture and restore the shell animation preferences.
 - Native `noctalia config validate` and `hyprctl configerrors`.
@@ -275,8 +326,11 @@ pass.
 
 ### Personal LocalSend firewall
 
-On the personal profile, verify `sudo nft list table inet arch_desktop` includes
-only the intended LocalSend TCP/UDP 53317 exception. Test two-way file transfers
-with a peer on a private IPv4 LAN; verify other inbound ports remain blocked.
-Vanilla must not contain the LocalSend chain. Private addressing is not proof
-of network trust; keep the application closed on untrusted Wi-Fi.
+On a fresh installation verify the default mode is closed using
+`bash scripts/localsend-firewall.sh --check`. On a disposable personal VM
+use the explicit reversible switch and exercise both modes, including after
+reboot; follow the [native packet test](SECURITY.md#native-packet-and-vpn-acceptance-disposable-test-vm).
+The default vanilla and personal policies must not have a LocalSend chain.
+Legacy personal installs may have the opt-in configuration; no automatic
+changes are made. Record actual outcomes for IPv4/IPv6 and VPN clients;
+a private address is not proof of network trust.

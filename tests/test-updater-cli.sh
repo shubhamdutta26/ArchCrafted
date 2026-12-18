@@ -24,6 +24,10 @@ for name in archcrafted-update archcrafted-checkupdates; do
     if bash "$ROOT/scripts/$name.sh" --help --invalid > /dev/null 2>&1; then exit 1; fi
 done
 if bash "$ROOT/install.sh" --update --full --rebuild-greeter >/dev/null 2>&1; then exit 1; fi
+if bash "$ROOT/scripts/archcrafted-update.sh" --rebuild-aur >/dev/null 2>&1; then exit 1; fi
+if bash "$ROOT/scripts/archcrafted-update.sh" --rebuild-aur --full >/dev/null 2>&1; then exit 1; fi
+if bash "$ROOT/install.sh" --update --rebuild-aur --needed >/dev/null 2>&1; then exit 1; fi
+if bash "$ROOT/scripts/archcrafted-checkupdates.sh" --audit --aur >/dev/null 2>&1; then exit 1; fi
 state=$TMP/state
 mkdir -p "$state/install.lock" "$state/install.test"
 printf '%s\n' "$state/install.test" > "$state/install.lock/run"

@@ -62,7 +62,9 @@ Environment: Debian 13 workspace, ordinary user, texlua available, no native des
 
 **Fix:** choose a durable release location (e.g. a private versioned directory under XDG data, separate from the checkout path). Install or atomically promote the verified source before linking. For archives, support a release-version-only status check rather than inventing Git status; alternatively make the repository timer opt-in for actual checkouts. Do not create a fake Git repository. Preserve the current clone-based flow and reject unmanaged links. Test new and old versions, failed promotion, and removal of the download directory.
 
-**Gate:** actual signed bootstrap produces working commands after temporary cleanup; a checkout and archive both report meaningful status and do not leave a failing timer. Until fixed, use the reviewed Git checkout method only; do not advertise signed archive support as production-ready.
+**Gate:** actual signed bootstrap produces working commands after temporary cleanup; a checkout and archive both report meaningful status and do not leave a failing timer. Until verified on native Arch, use the reviewed Git checkout method for daily driving.
+
+**Implementation follow-up (AC-01):** The bootstrap now retains a private, versioned source tree before invoking install.sh; existing targets are refused and a failed installer retains the source and status for recovery. The local marker enables release-only checks without Git, with separate deduplication state. The new lifecycle fixture uses a mock verifier and exercises real launcher setup, cleanup, failure, legacy layout and collision guards. The real-signature fixture now installs launchers into a disposable home. Native signed-bootstrap and live timer acceptance remain pending.
 
 ### AC-02 — Automated AUR execution trust boundary (P0; source-confirmed)
 
@@ -74,6 +76,18 @@ Environment: Debian 13 workspace, ordinary user, texlua available, no native des
 
 **Gate:** a changed recipe or unapproved revision cannot silently execute; review workflow remains practical with one clear confirmation, required failures distinguished from optional ones. Do not call this an isolated AUR build system unless implemented.
 
+**Implementation follow-up (AC-02):** Bootstrap now displays the complete cloned
+recipe and commit, rejects a missing terminal or non-affirmative response, and
+checks the checkout again before makepkg. Managed installations request all
+native Yay recipe diffs and retain interactive confirmation; the personal AUR
+manifest no longer occupies stdin. Private logs record bootstrap approval,
+observed build-checkout revisions and transaction outcomes. Version-only skipping
+is unchanged. Fixtures cover refusal/EOF, dirty checkout, failed review,
+interactive-wrapper arguments, transaction failure and manifest input handling.
+Native confirmation/abort behavior (including dependencies), independent binary
+authentication and the remaining cached-sudo/build-isolation risk still need
+acceptance or explicit risk decisions; this is not a closed P0 gate.
+
 ### AC-03 — LazyVim plugin reproducibility (P0; source-confirmed)
 
 **Evidence:** `modules/lazyvim.sh:9,17-24` uses sources/lazyvim-lock.json if present; the archive has only sources/lazyvim-starter.commit. Stable install otherwise runs Lazy sync against moving plugin revisions.
@@ -83,6 +97,19 @@ Environment: Debian 13 workspace, ordinary user, texlua available, no native des
 **Fix:** commit a reviewed working lock from the test PC, restore it by default, document how to review and refresh it; account for Mason and Tree-sitter tool versions where needed. Keep normal-user execution after sudo invalidation and retain the offline Nord fallback. Do not freeze all Arch packages indefinitely.
 
 **Gate:** fresh install and first offline login work without manual repair; locked plugin restore and intentional updates are tested.
+
+**Implementation follow-up (AC-03):** The installer now requires a base lock,
+pre-fetches exact lazy.nvim and LazyVim commits before Neovim startup, restores
+instead of syncing, and compares local lock contents, the plugin directory set
+and actual Git HEADs. Offline fixtures cover invalid/duplicate locks, missing
+or changed plugins, core checkout ordering and restore failures. The base
+lock supplied from the test PC's installation record has 32 structurally
+validated plugin entries and is included in the repository; the test suite
+validates the committed file. Confirm the record's starter pin matches this
+repository, review the actual upstream plugin revisions, and exercise native
+restore/first offline login before closing the gate. Mason, Tree-sitter and
+build artifacts are not pinned; post-restore verification is not execution isolation.
+See [LazyVim lock maintenance](LAZYVIM.md).
 
 ### AC-04 — Update workflow lacks end-to-end transaction guard/recovery state (P0; design gap)
 
@@ -94,11 +121,44 @@ Environment: Debian 13 workspace, ordinary user, texlua available, no native des
 
 **Gate:** exercise second invocation, canceled download, failed official transaction, failed AUR/greeter after a successful official upgrade, and restoration to a bootable system on disposable hardware. No blind replay or automatic removal of locks.
 
+**Implementation follow-up (AC-04):** Package-mutating installer actions, the
+native/widget updater and the standalone R system dependency installer use a
+nonblocking advisory lock within the same private state directory. The kernel
+releases it when the holders exit; the lock inode is retained. Update records
+distinguish download, full official upgrade, optional official targets, greeter,
+Yay, Brave and optional AUR stages; they preserve before/after inventories,
+actual outcomes, pending configuration files, failed units and conservative
+reboot candidates. Required failures do not masquerade as optional exit 2;
+interrupted/stale-running or failed records require explicit retry approval.
+Offline fixtures exercise real flock exclusion, stage failures, interruption,
+optional failures and retry refusal. The lock does not coordinate raw Pacman/Yay,
+other users or alternative state directories; the native Pacman lock remains
+necessary. There is no automatic rollback. Native update/abort and bootable
+snapshot recovery remain pending. See [maintenance](MAINTENANCE.md#update-records-and-recovery).
+
 ### AC-05 — Version-only AUR skipping and unmanaged packages (P1)
 
 **Evidence:** `modules/aur.sh:61-75,118-133` limits checks to managed targets; equality of package versions skips Yay, not proof of intact files, unchanged recipe or ABI compatibility. `modules/update-check.sh` reports those same managed targets only.
 
 **Fix:** clearly label the widget's coverage; display unmanaged foreign packages for manual review (pacman -Qm), and add an opt-in rebuild/integrity check after library updates. Report unsupported/missing metadata separately from up-to-date results. Retain optimized routine mode. No new timer or automatic AUR-wide upgrade.
+
+**Implementation follow-up (AC-05):** Routine version-equality skipping is
+unchanged and the widget's version-row output remains compatible.
+`archcrafted-checkupdates --audit` distinguishes unavailable metadata,
+same-version matches, version ordering and missing packages; checks installed
+managed package files with `pacman -Qkk`; and lists unmanaged foreign packages
+using the local repository database (`pacman -Qm`). Incomplete metadata and
+file discrepancies return a nonzero audit result. The read-only report does
+not prove content authenticity or shared-library/ABI compatibility.
+`archcrafted-update --rebuild-aur PACKAGE` forces a reviewed reinstall of
+one already-installed target managed by the active profile, after the usual
+full upgrade. It omits `--needed` for that target, uses native Yay `--rebuild`
+and retains interactive recipe review. Unknown metadata or a detected older
+AUR version refuse the forced rebuild; metadata is a point-in-time check,
+not a pinned recipe. Unmanaged packages are reported rather than force-upgraded.
+Fixtures exercise the separate audit output, warning/missing metadata,
+foreign inventory, argument guards and rebuild flags. Native file checks,
+reviewed reinstall and runtime ABI testing remain pending.
 
 ### AC-06 — Browser policy drift aborts the update after package change (P1; source-confirmed)
 
@@ -106,11 +166,32 @@ Environment: Debian 13 workspace, ordinary user, texlua available, no native des
 
 **Fix:** separate initial policy provisioning, read-only drift detection, and explicit policy migration (backup, review, apply). Avoid overwriting a local custom policy during routine updates. Keep the browser's security patches independent of cosmetic policy drift. Add a fixture for changed policy and expected update status.
 
+**Implementation:** routine and forced updates use the update-only Brave
+path. Package failure remains fatal; policy drift is a warning recorded in
+`brave-policy.txt`, visible via `archcrafted-update --status`. Missing,
+changed, unsafe or unreadable policy is never installed, replaced or followed
+during an update. Fresh provisioning remains guarded. The separate
+`scripts/brave-policy.sh --check/--apply` command validates JSON, previews
+changes, requires interactive confirmation, backs up the previous file, checks
+the reviewed bytes again and publishes atomically. Offline fixtures cover
+drift, fresh provisioning, failure and unsafe paths. Native policy acceptance
+and voluntary migration on a disposable machine remain pending. Policy
+matching does not establish browser support for each policy key.
+
 ### AC-07 — Login-critical custom greeter fallback and recovery (P0 native gate)
 
 **Evidence:** `modules/greeter.sh:3-4,130-137,190-217` supports exact base version 1.7.3-1; builds and fingerprints its modified package. The full official upgrade occurs before the custom build. Official fallback is deliberate, but config/PAM/theme-sync behavior when the custom package goes away or fails to rebuild needs a native test.
 
 **Fix:** retain existing fallback and never hold an old security-sensitive greeter version for cosmetic reasons. Test supported custom build, subsequent official-version transition, failure during rebuild, PAM/keyring login and logout, Polkit, passwordless appearance authorization and disabling/re-enabling sync. Always retain reliable TTY login. Consider retiring individual patches as upstream supports them; do not add a second greeter.
+
+**Implementation:** confirmed fallback requires installed/repository version
+equality and successful package file checks. Update checkpoints distinguish
+build dependencies, isolated build, package replacement and verification;
+failure leaves the journal and explicit TTY recovery warning. No automatic
+downgrade, second greeter, service restart, PAM change or config rewrite is
+introduced. Mocked failures cover pre-write, write and verification boundaries,
+and unsupported/mismatched/altered packages. The documented native login,
+authorization, fallback and recovery checks remain release-blocking.
 
 ### AC-08 — Closed-lid opt-out not honored during config parse (P1; reproduced with mock)
 
@@ -118,11 +199,41 @@ Environment: Debian 13 workspace, ordinary user, texlua available, no native des
 
 **Fix:** separate machine policy values (loaded first) from machine-specific rules (applied later); honor opt-out at parse and runtime; ensure synthetic/mirrored outputs never qualify as the sole external monitor. Preserve manual scale/position when removing/reconnecting dock. Add closed-at-login/reload disabled-controller fixtures and a native test. Do not remove the working clamshell workaround blindly.
 
+**Implementation:** preserve the existing late local.lua override order but
+activate the lid controller only after that file has loaded and before
+workspace setup. A disabled opt-out performs no ACPI discovery or timer
+registration. Parse/runtime share one physical-output predicate including
+fallback, headless and mirror rejection. The optional machine-local
+`set_panel_rule` helper replays an explicit internal panel rule on reopen
+and avoids an intermediate enable rule during closed-lid reload. Temporary
+internal scale changes are remembered until config reload. Existing plain
+custom internal monitor rules must use this helper or opt out to avoid
+portable default restoration; no attempt is made to infer arbitrary rule
+fields. Offline mocks load the actual entrypoint and exercise the failure,
+opt-out, custom rules and hotplug cases. Native closed-lid and docking tests
+remain pending.
+
 ### AC-09 — Adaptive workspace and wallpaper regression coverage (P1)
 
 **Evidence:** `personal/workspaces.lua:15,109-152` sorts connections, allocates 5/5 or 4/3/3, and reconciles via timer; primary is a local variable edited in tracked code. `personal/wallpaper_sync.lua` uses monitor and reload events with bounded multi-attempt shell IPC. The current profile fixture covers monitor lid and shortcut behavior, but no dedicated mocked workspace topology or wallpaper hotplug test.
 
 **Fix:** expose optional machine-local primary selection; test 1, 2, 3 and more monitors, connector combinations, mirrored/disabled/fallback monitors, occupied overflow workspaces, rapid dock changes and reload with lid closed. Add retry/single-flight test for wallpaper sync; ensure reload does not move focus. Retain current behavior until native measurements validate changes.
+
+**Implementation:** the personal workspace controller reads optional
+`ARCH_DESKTOP_PRIMARY_MONITOR` in local.lua, shares the active-output
+filter with the wallpaper event controller, skips unchanged allocation
+work and explicitly moves only managed IDs. Empty numeric overflow
+repair excludes named/occupied workspaces. Existing 5/5 and 4/3/3
+allocations, internal-panel ordering and timer interval stay unchanged.
+Wallpaper hotplug/reload workers now coalesce through two advisory
+runtime locks (one active and at most one waiting), query actual outputs
+after obtaining the lock, recheck current wallpaper and topology, and
+have bounded IPC/retry timeouts. No new packages or recurring timer are
+required. Fixtures exercise one through eleven simulated displays, rapid
+topology changes, occupied/named overflow, stable reload, wallpaper
+deduplication, missing/changed IPC state and real concurrent flock
+serialization. Native focus, wallpaper and docking acceptance remains
+pending; mock results do not establish hardware behavior.
 
 ### AC-10 — Community plugins are enabled from moving sources (P1)
 
@@ -130,11 +241,40 @@ Environment: Debian 13 workspace, ordinary user, texlua available, no native des
 
 **Fix:** document and review plugin source revisions at release, use native version pinning if available and verified, otherwise record tested revisions and add a safe no-plugin first-login fallback. Make Tailscale/Home Assistant explicit choices for other machines; store their credentials only locally. Preserve your Super+K and updater. Only enable weather/world clock where useful to the user.
 
+**Implementation:** exact Git revisions and SHA-256 content matching, allowlisted
+plugin source staging, disabled moving sources on fresh installs, built-in
+fallback, and opt-in personal integrations. Existing desktops are unchanged.
+Offline fixture tests exercise matching, validation, staging and fallback.
+See [plugin maintenance](NOCTALIA-PLUGINS.md).
+
+**Source review:** the captured five plugin trees matched their lock digests.
+The four accepted versions (three core, optional Tailscale) are now pinned
+for Noctalia 5.8.0-1. Home Assistant 2.1.0 is held because its token lacks
+credential metadata; existing installations remain unchanged. Updater defaults
+disable config scanning, automatic config removal and the extra size query,
+and hide the Polkit hint. No rule is installed; widget rollback remains unsupported.
+
+**Remaining gate:** verify direct upstream retrieval, native path-source
+loading and fresh offline-login acceptance, including Super+K and the updater.
+The source review is scoped and not proof of absence of vulnerabilities.
+
 ### AC-11 — Firewall and encryption scope (P0 native gate; P1 docs)
 
 **Evidence:** `config/security/nftables*.conf` default-deny inbound and forward, preserve outbound/DHCP/ICMP. `modules/security.sh` checks existing owners, loads and verifies policy, and installs NetworkManager dependency. The personal LocalSend rules accept private/link-local IPv4 on LAN-style interfaces, not a trusted Wi-Fi detection mechanism. The project does not provision LUKS/Secure Boot.
 
 **Fix:** keep the basic firewall and normal browser sandbox. Test IPv4/IPv6 and actual inbound packet behavior, after reboot, after update, after suspend and with Proton/Tailscale toggles as used. Verify that local TTY recovery remains possible if firewall loader fails. Document LocalSend risk on public Wi-Fi and safe opt-in. Keep VPNs and other rule owners explicit; don't broadly open ports or turn off the firewall. Recommend LUKS during base install for laptops, verified backups and optional Secure Boot once recovery keys and boot path are tested.
+
+**Implementation:** closed LocalSend defaults for both fresh profiles, a
+reversible opt-in switch with exact disk and full live-table checks, isolated
+canonical rendering, root-owned backups and failure recovery fixtures.
+Existing desktops remain unchanged. No service restart, global ruleset
+flush, disk modification or additional runtime package is introduced.
+[Security](SECURITY.md) now documents packet/VPN tests and disk/boot recovery.
+
+**Remaining gate:** native nft/namespace behavior and IPv4/IPv6 packet tests,
+LocalSend in both modes, suspend/reboot/update and VPN checks. Review actual
+root/home/data/swap encryption and tested backups on each daily driver.
+The fixture suite is not evidence of live filtering or encrypted storage.
 
 ### AC-12 — Preflight does less than the installer requires (P1)
 

@@ -1,6 +1,5 @@
 -- Personal desktop profile. Installer integration is staged separately.
-require("personal.monitors")
-require("personal.wallpaper_sync")
+local monitors = require("personal.monitors")
 require("personal.environment")
 require("personal.appearance")
 require("personal.animations")
@@ -29,6 +28,11 @@ local local_ok, local_config = pcall(require, "local")
 if not local_ok and not tostring(local_config):find("module 'local' not found", 1, true) then
     error(local_config)
 end
+
+-- Machine-specific overrides must load before the lid manager takes control.
+-- Still register the closed-lid rule during this parse, before workspace setup.
+monitors.activate_lid()
+require("personal.wallpaper_sync")
 
 -- Apply the workspace policy after monitor and local configuration.
 require("personal.workspaces")

@@ -57,6 +57,11 @@ if (( EUID != 0 )); then
                 [[ "${*: -2:1}" == https://aur.archlinux.org/yay-bin.git ]] || return 1
                 mkdir -p "${!#}"
             elif [[ $* == 'rev-parse HEAD' ]]; then printf '%040d\n' 1
+            elif [[ $* == 'hash-object -t tree /dev/null' ]]; then printf '%040d\n' 2
+            elif [[ $1 == --no-pager && $2 == diff ]]; then printf '%s\n' 'recipe contents'; return "${mock_diff_status:-0}"
+            elif [[ $* == 'status --porcelain --untracked-files=all' ]]; then
+                printf '%s' "${mock_changes:-}"
+                return "${mock_status_failure:-0}"
             else return 1; fi
         }
         makepkg() {
@@ -68,27 +73,81 @@ if (( EUID != 0 )); then
         }
         pacman() { [[ $* == '-Q -- yay-bin' ]]; }
         aur_helper_usable() { :; }
-        aur_bootstrap yay-bin
-        [[ $(cat "$TMP/makepkg-args") == $'--syncdeps\n--install\n--needed\n--noconfirm' ]]
+        # No terminal means no download/build, even with a piped affirmative answer.
+        if (aur_bootstrap yay-bin) <<< yes; then exit 1; fi
+        [[ ! -e $TMP/makepkg-args ]]
+        aur_review_terminal() { :; } # Fixture only: simulate terminal input via here-string.
+        for answer in '' no y; do
+            if (aur_bootstrap yay-bin) <<< "$answer"; then exit 1; fi
+            [[ ! -e $TMP/makepkg-args ]]
+        done
+        if (aur_bootstrap yay-bin) </dev/null; then exit 1; fi
+        if (mock_diff_status=1 aur_bootstrap yay-bin) <<< yes; then exit 1; fi
+        if (mock_changes=' M PKGBUILD' aur_bootstrap yay-bin) <<< yes; then exit 1; fi
+        if (mock_status_failure=1 aur_bootstrap yay-bin) <<< yes; then exit 1; fi
+        [[ ! -e $TMP/makepkg-args ]]
+        run_logged aur_bootstrap yay-bin <<< yes
+        grep -Fq 'Yay bootstrap recipe approved:' "$LOG_FILE"
+        grep -Fq 'Yay bootstrap completed:' "$LOG_FILE"
+        grep -Fq 'recipe contents' "$LOG_FILE"
+        [[ $(cat "$TMP/makepkg-args") == $'--syncdeps\n--install\n--needed' ]]
         [[ ! -e $(cat "$TMP/makepkg-config") ]]
         mock_makepkg_status=14
-        if (aur_bootstrap yay-bin); then exit 1; fi
+        if (aur_bootstrap yay-bin) <<< yes; then exit 1; fi
         [[ ! -e $(cat "$TMP/makepkg-config") ]]
         if (aur_bootstrap arbitrary); then exit 1; fi
     )
     (
-        yay() { printf '%s\n' "$@" > "$TMP/yay-args"; printf '%s\n' "$XDG_CONFIG_HOME" > "$TMP/yay-config"; }
+        yay() {
+            printf '%s\n' "$@" > "$TMP/yay-args"
+            printf '%s\n' "$XDG_CONFIG_HOME" > "$TMP/yay-config"
+            mkdir -p "$XDG_CONFIG_HOME/build/brave-bin/.git" "$XDG_CONFIG_HOME/build/dependency/.git"
+            return "${mock_yay_status:-0}"
+        }
+        git() { [[ $1 == -C && $3 == rev-parse && $4 == --verify && $5 == HEAD ]] && printf '%040d\n' 3; }
         pacman() { [[ $* == '-Q -- brave-bin' ]]; }
-        aur_yay_install brave-bin
+        if aur_yay_install brave-bin </dev/null; then exit 1; fi
+        [[ ! -e $TMP/yay-args ]]
+        aur_review_terminal() { :; }
+        run_logged aur_yay_install brave-bin
+        grep -Fq 'Yay recipe observed: brave-bin ' "$LOG_FILE"
+        grep -Fq 'Yay recipe observed: dependency ' "$LOG_FILE"
+        grep -Fq 'Yay transaction completed: brave-bin' "$LOG_FILE"
         grep -Fxq -- -S "$TMP/yay-args"
         grep -Fxq -- --aur "$TMP/yay-args"
         grep -Fxq -- --needed "$TMP/yay-args"
-        grep -Fxq -- --noconfirm "$TMP/yay-args"
+        grep -Fxq -- --diffmenu "$TMP/yay-args"
+        [[ $(grep -A1 -Fx -- --answerdiff "$TMP/yay-args" | tail -1) == All ]]
+        if grep -Fxq -- --noconfirm "$TMP/yay-args"; then exit 1; fi
+        if mock_yay_status=1 aur_yay_install brave-bin; then exit 1; fi
+        grep -Fq 'Yay transaction failed or was declined: brave-bin' "$LOG_FILE"
         [[ $(tail -1 "$TMP/yay-args") == brave-bin ]]
         [[ ! -e $(cat "$TMP/yay-config") ]]
         if grep -Eq -- '^(-y|-Syu|--refresh|--skipchecksums|--skippgpcheck)$' "$TMP/yay-args"; then exit 1; fi
+        aur_yay_install brave-bin rebuild
+        grep -Fxq -- --rebuild "$TMP/yay-args"
+        grep -Fxq -- --diffmenu "$TMP/yay-args"
+        [[ $(grep -A1 -Fx -- --answerdiff "$TMP/yay-args" | tail -1) == All ]]
+        if grep -Eq -- '^(--needed|--noconfirm|--rebuildall|--rebuildtree)$' "$TMP/yay-args"; then exit 1; fi
+        if (aur_yay_install noctalia-greeter rebuild); then exit 1; fi
         if (aur_yay_install noctalia-greeter); then exit 1; fi
         if aur_yay_install localsend-bin; then exit 1; fi # success without installed package is failure
     )
 fi
-printf '%s\n' 'PASS: Yay fixtures'
+(
+    mkdir "$TMP/recipe"
+    cd "$TMP/recipe"
+    git init -q
+    printf '%s\n' 'pkgname=yay-bin' > PKGBUILD
+    git add PKGBUILD
+    git -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm first
+    printf '%s\n' '# install script' > yay.install
+    git add yay.install
+    git -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm second
+    git clone --quiet --depth 1 "file://$TMP/recipe" "$TMP/shallow"
+    cd "$TMP/shallow"
+    aur_review_bootstrap "$(git rev-parse HEAD)" <<< yes > "$TMP/full-diff"
+    grep -Fq '+pkgname=yay-bin' "$TMP/full-diff"
+    grep -Fq '+# install script' "$TMP/full-diff"
+)
+printf '%s\n' 'PASS: Yay fixtures, review gate, revisions and cancellation'

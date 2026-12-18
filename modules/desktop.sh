@@ -66,7 +66,8 @@ desktop_install() (
     log 'Desktop: verifying or installing required packages; existing user configurations are not overwritten.'
     sudo -v
     # Reuse only the normal sudo timestamp; never modify sudoers.
-    (while sleep 30; do sudo -n -v || exit; done) &
+    local keeper_owner=$BASHPID
+    sudo_keepalive "$keeper_owner" &
     keeper=$!
     required_package_stage "$mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" 2>&1 | tee -a "$LOG_FILE"
     [[ -x /usr/bin/noctalia-greeter-session && -x /usr/bin/noctalia-greeter-apply-appearance ]] || die 'Greeter executables missing.'

@@ -85,6 +85,20 @@ grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
     personal_report "$TMP/report" > "$TMP/summary"
     [[ $(wc -l < "$TMP/report") == 3 ]]
 )
+# Package iteration must not consume stdin: the AUR prompts need it.
+(
+    aur_ensure_helper() { :; }
+    aur_install_target() {
+        local answer
+        IFS= read -r answer || return 1
+        [[ $answer == "review:$1" ]] || return 1
+        printf '%s\n' "$1" >> "$TMP/reviewed"
+    }
+    printf 'review:%s\n' "${aur[@]}" > "$TMP/answers"
+    personal_aur_install < "$TMP/answers"
+    [[ ${#PERSONAL_FAILURES[@]} == 0 ]]
+    [[ $(cat "$TMP/reviewed") == "$(printf '%s\n' "${aur[@]}")" ]]
+)
 # Prepared mode never refreshes or upgrades again after the combined transaction.
 (
     # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.

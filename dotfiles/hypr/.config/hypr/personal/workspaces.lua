@@ -5,14 +5,16 @@ local layouts = {
     triple = { 4, 3, 3 },
 }
 
--- Optional: set to a connector name or exact monitor description.
+-- Optional: ARCH_DESKTOP_PRIMARY_MONITOR in local.lua (external connector
+-- name or exact description). Internal panels deliberately remain last.
 -- Otherwise the leftmost external display is primary; internal panels go last.
 -- Run the following command in your terminal to identify connected monitors:
 --   hyprctl monitors
 --
 -- For all monitors, including disabled ones:
 --   hyprctl monitors all
-local primary = nil
+local primary = ARCH_DESKTOP_PRIMARY_MONITOR
+if type(primary) ~= "string" or primary == "" then primary = nil end
 
 -- Keep the existing static rules as the offline verification/startup fallback.
 if os.getenv("ARCH_DESKTOP_VERIFY_CONFIG") == "1" then return end
@@ -27,13 +29,9 @@ local function priority(m)
     return 1
 end
 
+local monitor_api = require("personal.monitors")
 local function monitors()
-    local result = {}
-    for _, m in ipairs(hl.get_monitors()) do
-        if m.enabled and not m.is_mirror and m.name ~= "FALLBACK" then
-            result[#result + 1] = m
-        end
-    end
+    local result = monitor_api.active_outputs()
     table.sort(result, function(a, b)
         local ap, bp = priority(a), priority(b)
         if ap ~= bp then return ap < bp end
@@ -118,6 +116,7 @@ local function sync()
         observed = signature
         return
     end
+    if signature == applied and not pending then return end
     local target, first, total = allocation(names)
     if signature ~= applied then
         register_rules(names, target, first, total)
@@ -127,9 +126,11 @@ local function sync()
     if not pending then return end
     pending = false
 
-    for n = 1, max_id do
+    -- Only explicitly move managed IDs. Overflow workspaces may contain
+    -- user windows and do not need forced moves after the layout shrinks.
+    for n = 1, total do
         local ws = hl.get_workspace(n)
-        local destination = target[n] or names[1]
+        local destination = target[n]
         if ws and ws.monitor and ws.monitor.name ~= destination then
             hl.dispatch(hl.dsp.workspace.move({ workspace = tostring(n), monitor = destination }))
         end
@@ -140,7 +141,7 @@ local function sync()
     for _, m in ipairs(monitors()) do
         local ws = m.active_workspace
         if first[m.name] and ws and type(ws.id) == "number" and ws.id > total
-            and ws.is_empty then
+            and ws.name == tostring(ws.id) and ws.is_empty then
             m:set_workspace({ workspace = tostring(first[m.name]) })
         end
     end

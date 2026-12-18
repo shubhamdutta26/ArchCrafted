@@ -20,10 +20,11 @@ all listed bindings use the same physical keys as the Lua configuration.
 ## Searchable keybind cheatsheet (both profiles)
 
 Press **Super+K** to toggle the [Noctalia Keybind Cheatsheet](https://noctalia.dev/plugins/community/keybind-cheatsheet).
-Fresh full installations enable `kenn/keybind-cheatsheet` alongside the other
-starter plugins; Noctalia fetches it on the first connected login. No bar widget
-or additional runtime package is required. Existing installations can enable it
-with `noctalia msg plugins enable kenn/keybind-cheatsheet`.
+Fresh full installations enable `kenn/keybind-cheatsheet` only when a compatible
+reviewed [plugin lock](NOCTALIA-PLUGINS.md) is available. The built-in-only
+fallback does not provide this panel. No bar widget or additional runtime
+package is required. Existing installations can enable an already reviewed
+copy with `noctalia msg plugins enable kenn/keybind-cheatsheet`.
 
 The personal keymap and shared bindings use native Hyprland `description`
 metadata and numbered category headings. Inherited vanilla shortcuts and local
@@ -125,7 +126,8 @@ Directions use the compositor's configured output positions, not physical
 cable order. Inspect `hyprctl monitors` before testing. Use at least two enabled,
 non-mirrored outputs; skip directions with no neighboring output. With two
 monitors both focus-cycle directions select the other monitor. Layouts and workspace
-numbering are unchanged. Machine-specific output rules belong in `local.lua`.
+numbering are unchanged. Machine-specific output rules and optional primary
+selection belong in [local.lua](DOTFILES.md#workspace-allocation-and-wallpaper-synchronization).
 
 ## Screen zoom and scaling
 
@@ -142,9 +144,13 @@ contiguous top-aligned row of ordinary unrotated, non-mirrored SDR displays
 without active VRR. Displays to the right may move logically to keep the row
 contiguous. Zoom uses the compositor-wide cursor zoom setting, not per-display
 scale. Changes are temporary: reload Hyprland to restore configured rules.
-The personal default is 100%; the lid manager restores 100% internal scaling
-on reopening. Custom monitor rules (including ICC/HDR/VRR) are not preserved by these runtime rules;
-set `ARCH_DESKTOP_RUNTIME_SCALE = false` in `local.lua` for custom setups.
+The personal default is 100%. Temporary internal-panel scale changes
+from these shortcuts survive lid close/open until the next config reload.
+For persistent custom internal-panel rules, use the
+[local panel rule helper](DOTFILES.md#machine-local-monitor-and-lid-policy).
+Arbitrary advanced external monitor settings (including ICC/HDR/VRR) are
+not preserved by the scaling shortcuts; set
+`ARCH_DESKTOP_RUNTIME_SCALE = false` in `local.lua` for custom setups.
 Use `hyprctl reload` if monitor hotplug or scaling causes a bad arrangement.
 
 ## Resizing, groups and scratchpad

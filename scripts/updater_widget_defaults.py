@@ -10,4 +10,10 @@ SETTINGS = {
     'aur_helper': 'custom',
     'auto_check_hours': 4,
     'notify_on_updates': True,
+    # Keep the widget a notifier and interactive launcher. Do not scan /etc,
+    # offer the optional Polkit rule, or query an extra package-size estimate.
+    'config_review': False,
+    'config_auto_remove_identical': False,
+    'hide_polkit_hint': True,
+    'show_download_size': False,
 }

@@ -133,9 +133,9 @@ commands or blindly retry a partial installation. Restore the clean snapshot
 or backup if installation fails. Mutating commands check effective official
 repository signature policy. If Git/curl/sudo are missing, provision them during
 base installation or use a full upgrade (`pacman -Syu --needed`).
-Strata and LazyVim updates are separate. Yay is installed automatically for Brave and the personal AUR apps; current community recipes are trusted without interactive review during the installer. Use normal interactive Yay for manual recipe review.
+For update progress and recovery, run `archcrafted-update --status` to inspect the last private stage journal. [Update records and recovery](docs/MAINTENANCE.md#update-records-and-recovery). Strata and LazyVim updates are separate. Yay is bootstrapped for Brave and the personal AUR apps if needed. Review the complete bootstrap recipe and the diffs for downloaded AUR packages before approving installation. Matching installed versions still skip redundant Yay transactions in routine updates. For an opt-in read-only audit run `archcrafted-checkupdates --audit`; use `archcrafted-update --rebuild-aur PACKAGE` only when a specific installed managed package needs a reviewed rebuild/reinstall. See [AUR maintenance](docs/MAINTENANCE.md#2-aur-applications-and-yay).
 
-The personal profile includes scientific Compose shortcuts and the base LazyVim setup.
+New installations require the reviewed base [LazyVim lock](docs/LAZYVIM.md); existing editor configuration and plugin updates remain separate. The personal profile includes scientific Compose shortcuts and the base LazyVim setup.
 Portable editor settings and Quarto shell flags belong to a separate dotfiles repository.
 See [DOTFILES.md](docs/DOTFILES.md) for ownership, Compose preview, private backup and rollback.
 Signed development bootstrap scripts are provided, but release trust setup

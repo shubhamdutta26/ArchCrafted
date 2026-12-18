@@ -32,7 +32,8 @@ integration_install() (
     hardware_packages /sys/bus/pci/devices > "$work/hardware.txt" || die 'Hardware inspection failed.'
     hardware_plan
     sudo -v
-    (while sleep 30; do sudo -n -v || exit; done) &
+    local keeper_owner=$BASHPID
+    sudo_keepalive "$keeper_owner" &
     keeper=$!
     required_package_stage "$mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" "$work/hardware.txt" 2>&1 | tee -a "$LOG_FILE"
     # A rolling upgrade may change the template. Stop rather than silently regenerate it.

@@ -112,10 +112,10 @@ installed_profile() {
     IFS= read -r run < "$HOME/.local/state/arch-desktop/install.lock/run" || return 1
     cat -- "$run/desktop-profile"
 }
-if [[ $(installed_profile) == personal ]]; then
-    check 'root-owned personal firewall configuration matches' root_file_matches /etc/nftables.conf "$ROOT/config/security/nftables-personal.conf"
+if [[ $(installed_profile) == personal ]] && root_file_matches /etc/nftables.conf "$ROOT/config/security/nftables-personal.conf"; then
+    check 'root-owned opt-in (or legacy) LocalSend firewall configuration matches' root_file_matches /etc/nftables.conf "$ROOT/config/security/nftables-personal.conf"
 else
-    check 'root-owned firewall configuration matches' root_file_matches /etc/nftables.conf "$ROOT/config/security/nftables.conf"
+    check 'root-owned default-deny firewall configuration matches' root_file_matches /etc/nftables.conf "$ROOT/config/security/nftables.conf"
 fi
 check 'root-owned sysctl configuration matches' root_file_matches /etc/sysctl.d/90-arch-desktop.conf "$ROOT/config/security/90-arch-desktop.conf"
 expected=1

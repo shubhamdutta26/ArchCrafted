@@ -2,9 +2,6 @@
 local file = assert(io.open(arg[1], "r"))
 local text = file:read("*a"); file:close()
 local block = assert(text:match("(%-%- Phase 2%.2c%.3:.-)%-%- Phase 2%.2b:"))
-local monitor_file = assert(io.open(arg[2], "r"))
-local monitor_text = monitor_file:read("*a"); monitor_file:close()
-local scale_block = assert(monitor_text:match("(%-%- Runtime scaling %(called by personal keybindings%).*)"))
 local bindings, calls, outputs, focused, zoom = {}, {}, {}, nil, 1
 hl = {
     bind = function(key, fn) bindings[key] = fn end,
@@ -13,6 +10,7 @@ hl = {
     get_active_monitor = function() return focused end,
     get_monitors = function() return outputs end,
     monitor = function(rule)
+        if rule.output == "" then return end
         calls[#calls + 1] = rule
         for _, m in ipairs(outputs) do
             if m.name == rule.output then
@@ -23,7 +21,7 @@ hl = {
         end
     end,
 }
-package.loaded["personal.monitors"] = assert(load(scale_block))()
+package.loaded["personal.monitors"] = dofile(arg[2])
 assert(load(block))()
 for _ = 1, 20 do bindings["SUPER + CTRL + Z"]() end
 assert(zoom == 3)

@@ -55,5 +55,10 @@ if ! grep -Eq '^ID=(arch|"arch")$' /etc/os-release; then
 fi
 # Never refresh the sync database without upgrading the system. Leave all
 # confirmation prompts and configured signature checks enabled.
+# shellcheck source=modules/common.sh
+source "$root/modules/common.sh"
+umask 077
+init_log
+package_workflow_lock
 sudo pacman -Syu --needed -- "${packages[@]}" || { echo 'Pacman failed; inspect the output before retrying.' >&2; exit 1; }
 check_packages

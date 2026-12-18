@@ -21,8 +21,7 @@ security_package_policy() {
 }
 security_rules_file() {
     case ${1:-vanilla} in
-        vanilla) printf '%s\n' "$ROOT/config/security/nftables.conf" ;;
-        personal) printf '%s\n' "$ROOT/config/security/nftables-personal.conf" ;;
+        vanilla|personal) printf '%s\n' "$ROOT/config/security/nftables.conf" ;;
         *) die 'Invalid firewall profile.' ;;
     esac
 }
@@ -30,7 +29,7 @@ security_plan() {
     printf '\nSecurity: trusted official repository signatures; nftables IPv4/IPv6 host firewall; conservative sysctl hardening; service audit.\n'
     printf '  Firewall: deny unsolicited inbound and forwarding; allow outbound, DHCP, ICMP and established traffic.\n'
     if [[ ${1:-vanilla} == personal ]]; then
-        printf '  LocalSend: TCP/UDP 53317 from private/link-local IPv4 peers on Ethernet/Wi-Fi; no trusted-network detection.\n'
+        printf '  LocalSend: TCP/UDP 53317 closed by default; opt in on trusted LANs with scripts/localsend-firewall.sh --enable.\n'
     fi
     printf '  No sudoers, bootloader, disk encryption or Secure Boot changes.\n'
 }
@@ -106,7 +105,8 @@ security_install() (
     systemctl is-enabled --quiet greetd.service || die 'Install desktop foundation first.'
     systemctl is-enabled --quiet NetworkManager.service || die 'Install system integration first.'
     sudo -v
-    (while sleep 30; do sudo -n -v || exit; done) &
+    local keeper_owner=$BASHPID
+    sudo_keepalive "$keeper_owner" &
     keeper=$!
     trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true' EXIT
     trap 'exit 130' INT

@@ -8,9 +8,9 @@ read_reviewed_commit() {
 }
 checkout_reviewed() {
     local url=$1 branch=$2 commit=$3 target=$4
-    git clone --no-checkout --single-branch --branch "$branch" -- "$url" "$target"
-    git -C "$target" cat-file -e "$commit^{commit}"
-    git -C "$target" merge-base --is-ancestor "$commit" "origin/$branch"
-    git -C "$target" -c core.hooksPath=/dev/null checkout --detach "$commit"
+    git clone --no-checkout --single-branch --branch "$branch" -- "$url" "$target" || return 1
+    git -C "$target" cat-file -e "$commit^{commit}" || return 1
+    git -C "$target" merge-base --is-ancestor "$commit" "origin/$branch" || return 1
+    git -C "$target" -c core.hooksPath=/dev/null checkout --detach "$commit" || return 1
     [[ $(git -C "$target" rev-parse HEAD) == "$commit" ]]
 }

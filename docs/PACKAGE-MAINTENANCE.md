@@ -14,7 +14,7 @@ that future installations use, not a mirror of Arch packages.
 | Hyprland and Noctalia | Same updater | Config integration and dotfiles only if upstream changes require it |
 | Custom Noctalia Greeter | Same updater when official version matches | Reviewed recipe, patches and version guard; see section 3 |
 | Strata | Settings > Updates | Installer checks signed stable release metadata; review upstream verification/config changes, not each release number |
-| LazyVim | `:Lazy update` after lockfile backup | `sources/lazyvim-starter.commit` for the starter, optional reviewed plugin lockfile; these affect new installs, not the live editor |
+| LazyVim | `:Lazy update` after lockfile backup | `sources/lazyvim-starter.commit` for the starter, required reviewed plugin lockfile; see [lock maintenance](LAZYVIM.md); these affect new installs, not the live editor |
 | Bibata and other pinned assets | Separate reviewed profile deployment | Review source identifiers and checksums before changing pins |
 | R libraries, Zettui and portable personal dotfiles | Separate workflows | Not managed by ArchCrafted |
 
@@ -70,7 +70,9 @@ For a new AUR app, review the recipe, sources, dependencies and licensing at
 [aur.archlinux.org](https://aur.archlinux.org/). The supported AUR allowlist in
 `modules/aur.sh` and tests must also be updated. Current AUR recipes run as the
 normal user with access to the user's files and possibly cached sudo; they are
-not vetted or sandboxed merely because Yay is used. See [AUR maintenance](MAINTENANCE.md#2-aur-applications-and-yay).
+not vetted or sandboxed merely because Yay is used. The installer requests
+recipe review and interactive confirmation for changed or uncertain targets.
+See [AUR maintenance](MAINTENANCE.md#2-aur-applications-and-yay).
 
 ## 3. Custom Noctalia Greeter
 

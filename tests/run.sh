@@ -46,7 +46,7 @@ grep -Fq 'Fresh updater setup: Weather, World Clock and Arch Updater' "$TMP/plan
 if grep -Fq 'Personal widgets:' "$TMP/plan.out"; then fail 'vanilla plan includes personal widgets'; fi
 bash install.sh --plan --profile personal > "$TMP/personal-plan.out"
 grep -Fxq 'Desktop profile: personal' "$TMP/personal-plan.out"
-grep -Fq 'Personal widgets: Tailscale and Home Assistant' "$TMP/personal-plan.out"
+grep -Fq 'Personal widgets: Tailscale opt-in' "$TMP/personal-plan.out"
 grep -Fq 'Personal greeter:' "$TMP/personal-plan.out"
 if grep -Fq 'Personal greeter:' "$TMP/plan.out"; then fail 'vanilla plan includes personal greeter'; fi
 grep -Fxq 'Personal GTK theming: adw-gtk-theme, gtk4, gsettings-desktop-schemas.' "$TMP/personal-plan.out"
@@ -206,8 +206,10 @@ pass 'personal Bash integration and preservation tests'
 python3 tests/test-lazyvim-theme.py
 python3 tests/test-app-compat.py
 python3 tests/test-personal-dotfiles.py
+python3 -I scripts/lazyvim-lock.py validate sources/lazyvim-lock.json
 bash tests/test-lazyvim-profile.sh
-pass 'personal LazyVim and Strata startup template recovery'
+python3 tests/test-lazyvim-lock.py
+pass 'reviewed LazyVim lock validation, pinned bootstrap and exact plugin restoration'
 if command -v nvim >/dev/null 2>&1; then
     nvim --headless -u NONE -l tests/test-nord-fallback.lua
     pass 'offline Nord fallback and delayed Noctalia adoption'
@@ -341,7 +343,7 @@ grep -Fq 'meta l4proto ipv6-icmp accept' config/security/nftables.conf
 if grep -Eq '^[[:space:]]*flush ruleset' config/security/nftables.conf; then fail 'global firewall flush'; fi
 pass 'firewall default policy and IPv6 fixtures (static)'
 [[ $(security_rules_file vanilla) == "$ROOT/config/security/nftables.conf" ]]
-[[ $(security_rules_file personal) == "$ROOT/config/security/nftables-personal.conf" ]]
+[[ $(security_rules_file personal) == "$ROOT/config/security/nftables.conf" ]]
 if (security_rules_file invalid) >"$TMP/failure.out" 2>&1; then fail 'invalid firewall profile accepted'; fi
 # Assert that the personal exception is absent in vanilla and limited to a LAN chain.
 if grep -Fq 53317 config/security/nftables.conf; then fail 'vanilla exposes LocalSend'; fi
@@ -357,6 +359,7 @@ if grep -Fq 'LocalSend: TCP/UDP' "$TMP/plan.out"; then fail 'vanilla plan includ
 grep -Fq 'LocalSend: TCP/UDP' "$TMP/personal-plan.out"
 pass 'personal LocalSend firewall scope and vanilla isolation (static)'
 bash tests/test-firewall-live.sh
+bash tests/test-localsend-firewall.sh
 pass 'live firewall policy and boot dependency guards'
 expect_failure bash install.sh --install-security --plan
 pass 'security install cannot be combined with plan'
@@ -501,7 +504,11 @@ expect_failure greeter_version_supported "$GREETER_CUSTOM_VERSION"
     # Called indirectly by greeter_install_custom.
     # shellcheck disable=SC2317,SC2329
     greeter_repository_version() { printf '1.7.4-1\n'; }
-    sudo() { fail 'unexpected privileged call for unreviewed greeter'; }
+    # shellcheck disable=SC2317,SC2329
+    pacman() { [[ $* == '-Q noctalia-greeter' ]] && printf 'noctalia-greeter 1.7.4-1\n'; }
+    # shellcheck disable=SC2317,SC2329
+    greeter_package_intact() { :; }
+    sudo() { fail 'unexpected privileged write for unreviewed greeter'; }
     greeter_install_custom update
     expect_failure greeter_install_custom install
 )
@@ -605,13 +612,22 @@ pass 'personal packages manifest, plan, transaction and failure guards'
 bash tests/test-smart-package-updater.sh
 pass 'smart package updates, version filtering and AUR metadata fallback'
 bash tests/test-updater-cli.sh
+bash tests/test-aur-audit.sh
+pass 'read-only AUR audit and allowlisted reviewed rebuild guards'
+bash tests/test-brave-policy.sh
+pass 'Brave policy drift is non-fatal; provisioning and reviewed replacement are guarded'
+bash tests/test-update-state.sh
+pass 'exclusive package workflow, persistent update journal and recovery guards'
 python3 tests/test-updater-launchers.py
 pass 'native updater CLI, read-only checks and launcher ownership'
 python3 tests/test-repository-updates.py
-pass 'GitHub metadata, repository history and deduplicated notifications'
+pass 'GitHub metadata, repository history, release-only checks and deduplicated notifications'
+python3 tests/test-bootstrap-lifecycle.py
+pass 'signed bootstrap lifecycle (mock verifier), persistent launchers and failure guards'
 python3 tests/test-updater-widget.py
 pass 'Noctalia updater settings, explicit opt-in and recovery'
 python3 tests/test-cheatsheet-categories.py
 python3 tests/test-fresh-updater-widget.py
+python3 tests/test-noctalia-plugin-lock.py
 pass 'fresh Noctalia plugin defaults, profile separation and notification timer'
 printf '\n%d checks passed.\n' "$passed"

@@ -6,7 +6,8 @@ case $# in
     1) case $1 in
         --official) mode=official ;;
         --aur) mode=aur ;;
-        --help|-h) printf '%s\n' 'Usage: archcrafted-checkupdates [--official | --aur]' 'Lists official and ArchCrafted-managed AUR version changes, without installing anything.' 'Exit 0: successful check (including no updates); 1: incomplete or failed check.'; exit 0 ;;
+        --audit) mode=audit ;;
+        --help|-h) printf '%s\n' 'Usage: archcrafted-checkupdates [--official | --aur | --audit]' 'Lists official and ArchCrafted-managed AUR version changes, without installing anything.' '--audit: human-readable managed version/file checks and unmanaged foreign inventory (slower; no writes).' 'Exit 0: successful check (including no updates); 1: incomplete or failed check, or audit file findings.'; exit 0 ;;
         *) printf '%s\n' 'Invalid check option. Use --help.' >&2; exit 1 ;;
     esac ;;
     *) printf '%s\n' 'Only one check option is allowed.' >&2; exit 1 ;;
@@ -27,5 +28,9 @@ source "$ROOT/modules/workflow.sh"
 # shellcheck source=modules/update-check.sh
 source "$ROOT/modules/update-check.sh"
 profile=$(workflow_installed_profile "${XDG_STATE_HOME:-$HOME/.local/state}/arch-desktop") || exit 1
+if [[ $mode == audit ]]; then
+    updater_audit "$profile"
+    exit $?
+fi
 updates=$(updater_check "$mode" "$profile") || exit 1
 if [[ -n $updates ]]; then printf '%s\n' "$updates"; fi

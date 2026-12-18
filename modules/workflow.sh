@@ -21,11 +21,12 @@ workflow_guard() {
     security_guard_nft_file "${1:-vanilla}"
     security_guard_config /etc/sysctl.d/90-arch-desktop.conf "$ROOT/config/security/90-arch-desktop.conf"
     read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit" >/dev/null || die 'Reviewed LazyVim pin required.'
+    lazyvim_lock_guard
 }
 workflow_inventory() {
     local directory=$1 label=$2
-    pacman -Q > "$directory/$label.packages.txt"
-    pacman -Qqe > "$directory/$label.explicit.txt"
+    LC_ALL=C pacman -Q > "$directory/$label.packages.txt" || return 1
+    LC_ALL=C pacman -Qqe > "$directory/$label.explicit.txt" || return 1
 }
 workflow_required_packages() (
     local profile=$1 work rules
@@ -47,6 +48,7 @@ workflow_required_packages() (
     log 'Stage 1: full Arch upgrade and required package installation.'
     required_package_stage combined "${files[@]}" 2>&1 | tee -a "$LOG_FILE" || die 'Required package stage failed; restore the snapshot.'
     required_package_stage prepared "${files[@]}"
+    lazyvim_lock_validate || die 'Invalid reviewed LazyVim lock.'
 )
 workflow_steps() {
     local profile=${1:-vanilla} repo installed
@@ -128,7 +130,8 @@ workflow_install() (
     cp -- "$ROOT/sources/"*.commit "$run/"
     log "Inventory and recovery record: $run"
     sudo -v
-    (while sleep 30; do sudo -n -v || exit; done) &
+    local keeper_owner=$BASHPID
+    sudo_keepalive "$keeper_owner" &
     keeper=$!
     workflow_steps "$profile"
     # No sudo timestamp while executing the LazyVim bootstrap or its plugins.
@@ -179,17 +182,49 @@ workflow_installed_profile() {
     fi
     case $profile in personal|vanilla) printf '%s\n' "$profile" ;; *) die 'Invalid installed profile.' ;; esac
 }
+workflow_update_terminal() { [[ -t 0 ]] || die 'Run updates in an interactive terminal.'; }
+# shellcheck disable=SC2329 # Invoked indirectly by the EXIT trap.
+workflow_update_exit() {
+    local raw=$1 keeper_pid=$2 auth=$3 result=0
+    # Best effort diagnostics, including after a failed write. Do not let a
+    # diagnostic failure mask the original stage status.
+    trap - EXIT
+    trap '' INT TERM
+    set +e
+    if [[ -n $keeper_pid ]]; then
+        kill "$keeper_pid" 2>/dev/null || true
+        wait "$keeper_pid" 2>/dev/null || true
+    fi
+    if [[ $auth == yes ]]; then sudo -k >/dev/null 2>&1 || true; fi
+    update_record_finish "$raw" || result=$?
+    exit "$result"
+}
 workflow_update() (
-    local keeper='' personal=false profile mode=${1:-routine} package_mode=update greeter_mode=''
+    local keeper='' auth=no personal=false profile mode=${1:-routine} package_mode=update greeter_mode=''
+    local recorded_mode=$mode
+    # shellcheck disable=SC2034 # Dynamically scoped for aur_install_target.
+    local AUR_REBUILD_TARGET=${2:-}
     local -a upgrade_targets=()
     profile=$(workflow_installed_profile "$(dirname "$LOG_FILE")") || exit 1
-    [[ -t 0 ]] || die 'Run updates in an interactive terminal.'
-    case $mode in
+    workflow_update_terminal
+    case "$mode" in
         routine) ;;
         full) package_mode=full ;;
         rebuild-greeter) [[ $profile == personal ]] || die 'Custom greeter rebuild requires the personal profile.'; greeter_mode=force ;;
+        rebuild-aur)
+            aur_validate_rebuild_target "$profile" "$AUR_REBUILD_TARGET" || die 'Rebuild requires one installed AUR package managed by this desktop profile.'
+            recorded_mode="rebuild-aur:$AUR_REBUILD_TARGET" ;;
         *) die 'Invalid update mode.' ;;
     esac
+    update_previous_guard "$(dirname "$LOG_FILE")"
+    update_record_start "$profile" "$recorded_mode"
+    trap 'workflow_update_exit "$?" "$keeper" "$auth"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    update_phase_begin before-inventory
+    workflow_inventory "$UPDATE_RUN" before || die 'Cannot record package inventory before update.'
+    update_phase_done
+    update_phase_begin preflight
     pacman -Q brave-bin >/dev/null || die 'Expected Brave package missing.'
     security_package_policy
     if [[ $profile == personal ]]; then
@@ -198,19 +233,31 @@ workflow_update() (
     fi
     # Migrate existing installs during the full transaction, never with a partial upgrade.
     if ! pacman -Q -- pacman-contrib >/dev/null 2>&1; then upgrade_targets+=(pacman-contrib); fi
+    if [[ -e /var/lib/pacman/db.lck ]]; then die 'Pacman database is locked; do not remove it or run competing package managers.'; fi
+    personal_reset_failures
+    update_phase_done
+    update_phase_begin sudo-authorization
+    auth=yes
     sudo -v
-    (while sleep 30; do sudo -n -v || exit; done) &
+    local keeper_owner=$BASHPID
+    sudo_keepalive "$keeper_owner" &
     keeper=$!
-    trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; sudo -k >/dev/null 2>&1 || true' EXIT
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
+    update_phase_done
+    update_phase_begin official-download
+    personal_upgrade_download "${upgrade_targets[@]}"
+    update_phase_done
+    update_phase_begin official-upgrade
+    personal_upgrade_apply "${upgrade_targets[@]}"
+    update_phase_done
     if [[ $personal == true ]]; then
-        personal_reset_failures
-        personal_official_install "$package_mode" "${upgrade_targets[@]}"
+        update_phase_begin optional-official
+        personal_optional_official_install "$package_mode"
+        update_phase_done
+        update_phase_begin greeter
         greeter_install_custom update "$greeter_mode" 2>&1 | tee -a "$LOG_FILE"
-    else
-        sudo -n pacman -Syu --needed --noconfirm -- "${upgrade_targets[@]}" 2>&1 | tee -a "$LOG_FILE"
+        update_phase_done
     fi
+    update_phase_begin aur-metadata
     if [[ $mode == full ]]; then
         # Read by aur_target_current in modules/aur.sh; full mode bypasses the snapshot.
         # shellcheck disable=SC2034
@@ -218,15 +265,31 @@ workflow_update() (
     elif ! aur_prepare_update_snapshot "$profile"; then
         log 'AUR metadata unavailable; checking managed targets individually with Yay.'
     fi
+    if [[ $mode == rebuild-aur ]]; then
+        aur_rebuild_allowed "$AUR_REBUILD_TARGET" || die 'Explicit AUR rebuild refused; inspect metadata before retrying.'
+    fi
+    update_phase_done
+    update_phase_begin yay-helper
     aur_update_helper
-    brave_install
+    update_phase_done
+    update_phase_begin brave
+    brave_install update
+    update_phase_done
     if [[ $personal == true ]]; then
+        update_phase_begin optional-aur
         personal_aur_install
-        personal_report "${LOG_FILE}.optional-failures.txt"
+        update_phase_done
+        update_phase_begin optional-report
+        personal_report "$UPDATE_RUN/optional-failures.txt"
+        update_phase_done
     fi
     if (( ${#PERSONAL_FAILURES[@]} )); then
+        # shellcheck disable=SC2034 # Read by update_record_finish.
+        UPDATE_OUTCOME=optional-failures
         log 'System update completed with personal package failures; see the optional failure report.'
         exit 2
     fi
-    log 'System update finished. Use Strata Settings > Updates for signed in-app updates; LazyVim updates are separate. See docs/INSTALLATION.md. Reboot if required.'
+    # shellcheck disable=SC2034 # Read by update_record_finish.
+    UPDATE_OUTCOME=complete
+    log 'System update package stages finished. Strata and LazyVim updates are separate; review diagnostics and reboot if needed.'
 )

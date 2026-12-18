@@ -15,12 +15,18 @@ See [release readiness](docs/RELEASE.md) for evidence and remaining gates and
 See [source audit](docs/AUDIT.md) for the evidence and findings. Use the
 [daily-driver release gate](docs/DAILY-DRIVER.md) to record native acceptance.
 
-- [ ] Correct signed archive updater lifecycle (AC-01).
-- [ ] Establish practical AUR recipe review and reviewed LazyVim lock (AC-02/03).
-- [ ] Add cross-stage update lock, result tracking and failure/restore tests (AC-04).
-- [ ] Test meaningful package/greeter upgrades, policy drift and firewall/VPN (AC-05/06/07/11).
-- [ ] Fix lid opt-out; exercise monitor/workspace/wallpaper regressions (AC-08/09).
-- [ ] Review community plugin revisions and optional dependencies (AC-10/13).
+- [ ] AC-01: archive lifecycle fix implemented; verify real signatures and native retained-source/timer acceptance.
+- [ ] AC-02: interactive AUR recipe review implemented; verify real Yay review/abort behavior and assess remaining trust boundary.
+- [ ] AC-03: locked bootstrap and captured 32-plugin base lock implemented; confirm starter provenance, review plugin revisions and run native restore/offline-login acceptance.
+- [ ] AC-04: cross-stage package lock, update journal and failure/retry fixtures implemented; verify native concurrency, real interrupted update and snapshot recovery.
+- [ ] AC-05: opt-in managed AUR file/version audit, foreign inventory and targeted reviewed rebuild implemented; verify native checks/rebuild after a library upgrade.
+- [ ] AC-06: non-fatal policy drift, recorded status and explicit backed-up migration implemented; verify native update/migration.
+- [ ] AC-07: verified fallback and recovery checkpoints implemented; native greeter transition, TTY recovery, login and authorization acceptance remain release-blocking.
+- [ ] AC-11: closed LocalSend defaults, reversible switch, full-table verification and encryption/recovery guidance implemented; verify native packet and VPN tests plus actual disk protection.
+- [ ] AC-08: lid activation after machine overrides, unified safety checks and panel rule restoration implemented; verify native closed-lid reload/dock acceptance.
+- [ ] AC-09: local primary selection, managed-ID reconciliation and serialized wallpaper sync implemented; native multi-monitor/focus acceptance remains pending.
+- [ ] AC-10: four-plugin lock and source review completed; Home Assistant held pending credential-safe revision. Verify native retrieval, path-source loading and offline login.
+- [ ] Review remaining optional dependencies (AC-13).
 - [ ] Add read-only diagnostics and measure baseline before trimming packages (AC-12).
 - [ ] Close documentation, licensing, native acceptance and release gates (AC-14).
 

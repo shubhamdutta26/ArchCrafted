@@ -10,17 +10,29 @@ ArchCrafted bootstraps `yay-bin` from the current AUR recipe if Yay is absent
 (or reuses a working `yay`/`yay-bin` installation). Brave uses the current
 `brave-bin` recipe; Yay resolves dependencies from the synchronized official
 repositories and AUR. No per-application commit pins are required. The installer
-runs Yay as the normal user with noninteractive choices, without disabling
-source verification or changing Pacman signature policy. This trusts moving
-community recipes and their dependencies, which can execute arbitrary code as
-the user and install privileged files. The previous isolated Brave/AUR build
-accounts are no longer used. Review recipes interactively if this trade-off is
-not acceptable; see [Yay upstream](https://github.com/Jguer/yay).
+runs Yay as the normal user, shows the complete helper bootstrap recipe if
+needed and requests all downloaded AUR recipe diffs via Yay's native menu.
+Approve only after review; source verification and Pacman signature policy
+remain enabled. Community recipes and their dependencies can execute arbitrary
+code as the user and install privileged files. This review is not a sandbox.
+See [AUR maintenance](MAINTENANCE.md#2-aur-applications-and-yay) and
+[Yay upstream](https://github.com/Jguer/yay).
 
-The LazyVim starter still uses `sources/lazyvim-starter.commit`. Maintainers
-must review its Lua and bootstrap chain before updating that pin. Plugins
-and tools remain separate; the generated lockfile is not a reviewed lockfile.
-Strata signed release verification is unchanged.
+The LazyVim starter uses `sources/lazyvim-starter.commit` and new installs also
+require the maintainer-reviewed `sources/lazyvim-lock.json`. Locked lazy.nvim
+and LazyVim commits are fetched before startup, followed by a lock restore
+and verification of installed plugin commits. See [LazyVim lock maintenance](LAZYVIM.md)
+for capturing the baseline, testing it and refreshing versions. Mason and
+Tree-sitter tools still need separate review. Strata signed release verification
+is unchanged.
+
+## Brave managed policy
+
+Fresh installations provision the reviewed ArchCrafted policy; existing local
+policy is not overwritten. Routine package updates only report drift.
+See [Brave policy maintenance](MAINTENANCE.md#brave-managed-policy-check-and-explicit-migration)
+for the read-only check and intentional backed-up migration. Verify effective
+policy at `brave://policy`; a matching JSON file is not proof of enforcement.
 
 ## Installation (fresh VM only)
 

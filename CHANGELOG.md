@@ -2,7 +2,8 @@
 
 ## 0.8.0-rc.1
 
-- Seed the Noctalia Arch Updater, Weather and World Clock on fresh installs; the personal profile adds Tailscale and Home Assistant in the right lane. Enable the repository-check timer, keep upgrades interactive and preserve user plugin choices on later profile application.
+- Default both fresh profiles to a closed LocalSend port. Add an explicit, reversible managed-firewall switch with full-table checks, backup and failure recovery; document native packet/VPN acceptance and base-system encryption scope. Existing rules are preserved.
+- Pin four reviewed Noctalia plugins for 5.8.0-1. Fresh installs use an integrity-checked local source with Arch Updater, World Clock and Keybind Cheatsheet; Tailscale is opt-in. Hold Home Assistant 2.1.0 pending secret-token metadata. Fall back to the built-in bar if the lock cannot be restored; preserve existing plugin choices and keep upgrades interactive. Enable repository-check timer. Native validation remains pending.
 
 - Consolidate smart updater setup, scope, recovery and native acceptance documentation; record staged test evidence separately from final widget and release gates.
 

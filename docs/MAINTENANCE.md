@@ -14,19 +14,40 @@ acceptance checklist, see [Smart updater](SMART-UPDATER.md).
 
 Fresh full installations link the launchers into `~/.local/bin`. On an existing
 installation, from the trusted checkout run `bash install.sh --install-updater`.
-The symlinks point to that checkout; keep it in place and review changes before
-pulling or executing them. Existing unrelated launchers are never overwritten.
-If the shell cannot find the commands, log in again or invoke the absolute path.
-If moving the checkout, inspect/remove only the old updater symlinks and rerun setup.
+The symlinks point to that checkout, or to the retained versioned source for
+a signed-bootstrap installation. Keep the target source in place and review
+changes before pulling or executing them. Existing unrelated launchers are
+never overwritten. If the shell cannot find the commands, log in again or
+invoke the absolute path.
+
+To move or switch to a reviewed source, **do not run the full installer**.
+Inspect all three symlinks with:
+
+```bash
+for name in archcrafted-update archcrafted-checkupdates archcrafted-checkrepo; do
+    ls -ld "$HOME/.local/bin/$name"
+done
+```
+
+Only after verifying that each is an obsolete ArchCrafted link (not an
+unrelated executable), remove those specific links and run
+`bash install.sh --install-updater` from the new reviewed source directory.
+Do not delete the old versioned source until the new links all resolve and
+the commands work. This also repairs dangling links from old bootstrap
+installs after a suitable source is independently verified. The timer can
+be temporarily stopped during relinking; no launcher is automatically
+overwritten. See [Smart updater](SMART-UPDATER.md) for acceptance.
 
 | Command | Behavior |
 | --- | --- |
 | `archcrafted-update` | Existing full official upgrade and optimized managed package maintenance. |
 | `archcrafted-update --full` | Full official upgrade and recheck every managed optional/AUR package, retaining greeter fingerprint checks. |
+| `archcrafted-update --rebuild-aur PACKAGE` | Full update, explicitly rebuild/reinstall one installed managed AUR target. |
 | `archcrafted-update --rebuild-greeter` | Full upgrade, then force a reviewed personal greeter rebuild; version and downgrade guards still apply. Vanilla profile is rejected; an unreviewed upstream version retains the official fallback. |
 | `archcrafted-checkupdates` | Official updates and managed AUR version differences, including missing managed AUR packages. |
 | `archcrafted-checkupdates --official` | Official installed package updates only. |
 | `archcrafted-checkupdates --aur` | Managed AUR version differences only. |
+| `archcrafted-checkupdates --audit` | Read-only human-readable AUR metadata, file checks and unmanaged foreign package inventory. |
 
 Run `archcrafted-update` once after installing the launchers to install
 `pacman-contrib` if needed, as part of the complete official upgrade. The checker
@@ -34,7 +55,9 @@ uses a disposable database and does not run sudo or install packages. Its stdout
 is package rows (`name old -> new`); empty stdout with exit 0 means no results,
 exit 1 means a failed/incomplete check (stderr diagnostic). It does not detect
 missing official optional packages, greeter fingerprint changes, unmanaged AUR
-packages or GitHub releases; those are separate from this package check. Fresh full
+packages or GitHub releases; those are separate from this package check.
+The opt-in `--audit` uses a separate human-readable format; do not configure
+it as the widget's machine-readable check command. Fresh full
 installations enable read-only repository notifications; no unattended upgrades are installed. Continue reviewing Arch
 news, local repository changes and backups before updating.
 
@@ -115,6 +138,9 @@ user systemd units without enabling the timer. Fresh full installations enable i
   `shubhamdutta26/ArchCrafted` **main** branch, report local modifications,
   and compare the local VERSION to the highest recognized published release
   among the latest 100 release records (including development and RC releases).
+  Signed-bootstrap installations instead compare only the local VERSION
+  against published release metadata for the recorded OWNER/REPO, without
+  running Git or inventing commit history.
 - `archcrafted-checkrepo --json`: the same status as structured JSON for future
   widget integration; independent of the package checker output.
 - `archcrafted-checkrepo --notify`: report status and notify once for each new
@@ -145,7 +171,10 @@ random delay. Desktop notification delivery uses the session D-Bus service
 (via `gdbus`), and requires a running notification daemon. No notification is
 expected when no new upstream change is detected. The private deduplication
 state is `~/.local/state/arch-desktop/repository-notifications/notified.json`
-(or under an absolute XDG_STATE_HOME within your home). Disable with:
+(or under an absolute XDG_STATE_HOME within your home). Archive release
+notices use a separate state file under
+`repository-notifications/releases/<owner>/<repo>/notified.json`; no
+Git-commit notifications are produced in this mode. Disable with:
 
 ```bash
 systemctl --user disable --now archcrafted-repository-check.timer
@@ -179,15 +208,17 @@ or unmanaged launcher/unit files are rejected rather than overwritten.
    targets), attempts the custom greeter on a personal installation, updates the Yay helper
    and Brave, then the personal AUR applications when applicable. It uses noninteractive Pacman transactions
    after sudo authorization; do not run it until you have reviewed the update.
+   AUR builds use interactive recipe review and confirmation.
    Strata, LazyVim plugins and R libraries are not upgraded by this command.
-   On personal updates the full official download preparation and upgrade still
-   run. Afterward, only missing or version-mismatched optional official targets
+   Both profiles separate full official download preparation and the full
+   upgrade so failure reports distinguish the two. On personal updates these
+   stages still run. Afterward, only missing or version-mismatched optional official targets
    need a separate transaction; if inventory comparison fails, all optional
    targets are checked normally. One HTTPS request to the official AUR RPC
    checks the managed targets (including the installed Yay helper). Matching
    installed versions skip redundant Yay invocations; missing, mismatched or
    unavailable metadata falls back to the existing per-package Yay workflow.
-   The helper usability check and Brave policy verification still run. This
+   The helper usability check and read-only Brave policy comparison still run. This
    is a version optimization, not a recipe trust or AUR integrity check.
    Newly listed personal official/AUR packages are included; the updater does
    not reconcile every changed core manifest or deploy all changed dotfiles.
@@ -196,7 +227,8 @@ or unmanaged launcher/unit files are rejected rather than overwritten.
    | --- | --- |
    | 0 | Review warnings too; an unsupported custom greeter can fall back to official. |
    | 2 | Required update completed but optional packages failed. Read the report and correct the cause. |
-   | Other nonzero | Stop and inspect the log. Some changes may already be installed. |
+   | 1 | Required stage failed, or a guard prevented the workflow. Inspect the journal/log. |
+   | 130 / 143 | Interrupted by signal; inspect the record and package database before retrying. |
 
    A required Yay or Brave failure can occur **after official updates**.
    Review the log and retry after resolving the cause; do not leave an old
@@ -217,6 +249,103 @@ can replace the custom greeter and does not update AUR packages. Follow up on
 foreign packages and ABI changes. Never use `pacman -Sy package`, skip
 signature checks, or hold back critical packages to preserve appearance.
 Do not run simultaneous package managers. See [Arch system maintenance](https://wiki.archlinux.org/title/System_maintenance).
+
+### Update records and recovery
+
+Before a risky update use a tested independent backup or a restorable test
+snapshot; the following records contain package metadata, not backups.
+Use the updater as the normal desktop user; it shares an advisory nonblocking
+`package-workflow.lock` with the full installer, standalone package-writing
+stages and `scripts/r-system-dependencies.sh --install`. The kernel releases
+the lock once the owning processes close their descriptors, including any
+still-running package operation. The lock file stays on disk; **never delete
+it to force an update**. This coordinates only ArchCrafted commands for the
+same user and state directory, not raw Pacman/Yay, other accounts, or other
+state paths. The standard Pacman DB lock remains active. Read-only checks
+and `--status` do not acquire the workflow lock.
+
+```bash
+archcrafted-update --status
+```
+
+The output reports the latest run path and phase journal. Each
+`~/.local/state/arch-desktop/update.XXXXXXXX/` contains:
+
+| File | Purpose |
+| --- | --- |
+| `status`, `start.utc`, `end.utc`, `exit-code` | Result and timestamps. A hard-killed process can leave `running` without end/exit files. |
+| `stages.tsv`, `stage-exit-code`, `log-path` | Phase start/completion/failure events, original exit code, and detailed private log. |
+| `before.packages.txt`, `after.packages.txt`, `*.explicit.txt`, `package-changes.diff` | Actual package versions and explicit packages before/after; after capture is best effort even on failure. |
+| `optional-failures.txt` | Optional package failures, if any. |
+| `pacdiff.txt`, `failed-*-units.txt`, `reboot-candidates.txt` | Read-only configuration, service and conservative reboot hints, never automatic merging or rebooting. |
+| `database-check.txt`, `diagnostic-warnings.txt` | Local DB check after failure when unlocked, and any incomplete diagnostics. |
+
+Pacdiff runs in output-only mode as the user; restricted paths may be missed.
+Reboot candidates are a version-change heuristic, not proof that a reboot is
+unnecessary when the list is empty. Review Pacman warnings and service health
+independently. Records are private and retained locally; do not publish full
+logs or personal inventory without reviewing/redacting them.
+
+If the last update failed or was interrupted:
+
+1. Ensure the prior update and package managers have actually stopped.
+   Do not remove either the ArchCrafted lock file or Pacman's DB lock.
+   If the update was hard-killed, `running` alone does not establish whether
+   processes are still active.
+2. Read `archcrafted-update --status`, the journal and detailed log. Determine
+   whether the sync database was refreshed, a full upgrade finished, or a
+   later greeter/AUR stage failed. An unsuccessful download can still have
+   refreshed sync databases; do not install selected packages against those
+   databases without completing a full upgrade.
+3. If no package manager is operating, run `pacman -Dk` and investigate errors,
+   package hooks, .pacnew files and failed units. Resolve the actual cause.
+   If the desktop cannot be safely recovered, restore the verified snapshot
+   or use a known-working rescue environment.
+4. Retry the full updater only after review. It requires typing `retry` for
+   a prior failed, interrupted or stale-running record. A new record is made
+   without overwriting history. An optional-only failure is reported as exit
+   2; inspect the report before retrying optional packages.
+5. Never automatically downgrade individual packages or assume a failed update
+   undid changes. Reboot when appropriate and re-run the native acceptance
+   checks.
+
+### Brave managed policy: check and explicit migration
+
+Regular package updates **never modify** the installed policy at
+`/etc/brave/policies/managed/arch-desktop.json`. Missing, different, unreadable
+or unsafe policy paths are reported as warnings, independently of the Brave
+package result. The status reflects the last recorded update, not a live
+policy check. Required browser package failures remain fatal.
+
+From the trusted checkout (or retained signed release source):
+
+```bash
+bash scripts/brave-policy.sh --check
+```
+
+Exit 0 means the file matches the reviewed `config/brave/desktop.json`.
+Exit 1 indicates a difference, absence, or check failure. Custom settings may
+be intentional; do not replace them just to clear a warning. If the file is
+unsafe or unreadable, inspect its ownership, mode, parent directories and
+symlinks with an administrator before changing anything.
+
+Only when you intend to replace this one managed file with the reviewed
+repository policy, run:
+
+```bash
+bash scripts/brave-policy.sh --apply
+```
+
+Review the displayed diff and type `apply` to proceed. It validates JSON,
+acquires the existing workflow lock, requests sudo only after confirmation,
+refuses unsafe paths or stale previews, and atomically replaces the file.
+If an old policy existed, the output identifies its root-only backup under
+`/var/backups/arch-desktop-brave-policy.*/arch-desktop.json`. Keep the exact
+path for manual administrator recovery if needed. A previously absent policy
+has no old file to back up. Other policy files are untouched. No browser
+process is restarted by this command. Reload at `brave://policy`
+and verify expected effective settings and any unknown/error entries;
+matching JSON alone does not establish that Brave recognizes every key.
 
 ## 2. AUR applications and Yay
 
@@ -246,11 +375,91 @@ with `PACMAN_AUTH=(sudo -n)` to reuse the existing installer authorization.
 If authorization is unavailable, bootstrap fails rather than prompting again.
 No persistent sudo or makepkg configuration is changed.
 
-Yay does not make AUR recipes trustworthy. The unattended ArchCrafted path
-accepts current community build instructions (including `yay-bin` itself),
-and no longer isolates builds from the user's home or sudo session. Source
-verification remains enabled but is only as strong as the recipe's declared
-checks. Do not disable checks or blindly accept unexpected conflicts.
+### Read-only AUR audit and selected rebuild
+
+After a significant official library or kernel upgrade, or if a managed AUR
+application stops working, run this as the ordinary desktop user:
+
+```bash
+archcrafted-checkupdates --audit
+```
+
+It reports the installed version and AUR RPC metadata for each managed target,
+and checks installed package files with `pacman -Qkk` (including available
+mtree metadata). A matching version is only a version match, not a check of
+the recipe revision, upstream binary signature, content hash or ABI. The audit
+also lists packages outside the managed list that `pacman -Qm` classifies as
+foreign relative to **local sync databases**. They may be locally built or
+manually installed, not necessarily AUR packages; an official-name custom
+package is not necessarily foreign. No package is automatically removed,
+rebuilt or added to the managed list.
+
+An audit result of 0 means checks completed without file-check findings;
+available version updates, missing managed packages and listed foreign packages
+are informational, not proof of a current system. Exit 1 means unavailable
+metadata, failed checks or file discrepancies requiring review. Missing RPC
+metadata is explicitly unknown, and local diagnostics still run. Normal user
+permissions, expected config modifications and missing mtree data can produce
+warnings; investigate the actual diagnostics rather than treating them as
+evidence of compromise. No sudo or writes are used by the audit.
+
+If you determine that a managed package needs rebuilding, for example after
+an ABI change, take a verified backup and use the targeted command:
+
+```bash
+archcrafted-update --rebuild-aur brave-bin
+```
+
+Replace `brave-bin` with one **installed managed AUR target** shown in the
+audit (including the installed Yay helper or personal-profile AUR apps).
+This is a full system update, not a partial upgrade or an isolated package
+transaction; other managed targets still use their normal update policy.
+The selected target bypasses version equality and `--needed`, requests Yay's
+`--rebuild` with a fresh temporary build directory and retains recipe review.
+It does not force-rebuild the entire dependency tree. Missing AUR metadata
+or a detected older AUR version refuses the requested rebuild; the official
+system may already have been upgraded when this happens. AUR RPC is only
+a point-in-time version report: review actual recipe diffs and decline any
+unexpected downgrade, sources or dependencies at the native confirmation.
+
+This is distinct from `--full`, which rechecks all managed targets but
+retains Yay's `--needed` behavior. A binary package is reinstalled from the
+reviewed recipe, not magically rebuilt from source against local libraries;
+even a successful source build does not prove runtime compatibility. Reopen
+the affected app and repeat the audit and relevant acceptance checks. For
+unmanaged foreign packages, review and maintain their actual upstream
+sources separately; no automatic AUR-wide upgrade is introduced.
+
+### Reviewing a managed AUR transaction
+
+- Unchanged installed versions skip Yay in routine updates. Missing, changed or
+  unknown versions use the interactive workflow; `--full` forces rechecking
+  but does not force reinstalls. Use the separate targeted rebuild when needed.
+- If Yay itself must be bootstrapped, inspect the full recipe and displayed
+  commit (including any install scripts). Type `yes` to authorize the build;
+  any other response or EOF refuses it.
+- For other managed AUR transactions the installer uses Yay's native
+  `--diffmenu --answerdiff All` in a fresh temporary build directory. Expect
+  full downloaded recipe diffs rather than a persistent last-approved baseline.
+  Review the PKGBUILD, install hooks, patches, sources, checksums and expected
+  dependencies; accept the subsequent interactive prompt only if satisfied.
+  If the diffs are missing, a dependency is unexpected, or you cannot review
+  the source, decline or abort. Manually inspect with `yay -G <package>` if needed.
+- A declined required Brave or Yay operation stops the installer/updater.
+  Declined optional personal applications are reported as failures; the
+  official system may already have been upgraded. Inspect the private log
+  under `~/.local/state/arch-desktop/` and retry only after resolving the concern.
+  Logs show the helper revision/approval and observed Yay checkout revisions
+  when available, plus the transaction result. They are not tamper-proof proof
+  of approval or a persistent approved-revision database.
+
+Yay does not make AUR recipes trustworthy. Builds are not isolated from the
+user's home or cached sudo session. Native confirmation depends on the installed
+Yay implementation and is not independent validation of every executable source
+or binary. Source verification remains enabled but is only as strong as the
+recipe's declared checks. Do not disable checks or blindly accept unexpected
+conflicts. Prefer trusted official packages where equivalent; keep security
+updates timely rather than pinning a stale browser.
 
 ## 3. Hyprland, Noctalia and the custom greeter
 
@@ -270,7 +479,11 @@ LC_ALL=C pacman -Si noctalia-greeter | grep '^Version'
 ```
 
 If the official version is outside the reviewed recipe, `--update` keeps the
-new official package and warns that custom appearance can be missing. A fresh
+repository-version package only after its installed version matches the
+repository and Pacman file checks pass. This is not a native login test. It
+warns that custom appearance can be missing. A version mismatch or failed
+file check stops the update for investigation; it never silently labels a
+remaining custom package as official fallback. A fresh
 personal installation also retains the official package, skips custom greeter
 provisioning, disables automatic greeter sync and records the fallback. Do not freeze or
 blindly downgrade the greeter. Do not restart greetd from an active session.
@@ -279,9 +492,112 @@ Routine updates skip rebuilding a current custom greeter only if its root-owned
 build fingerprint and package integrity match. A missing fingerprint triggers
 one verified rebuild. See [installation maintenance](INSTALLATION.md#personal-greeter-package-maintenance)
 for dependency tracking and its conservative fallback. To force a verified
-rebuild for troubleshooting, remove only the fingerprint with
-`sudo rm -f -- /var/lib/archcrafted-greeter.fingerprint` and run the normal
-updater. Never remove the installed greeter to force a rebuild.
+rebuild for troubleshooting, run `archcrafted-update --rebuild-greeter`
+from a trusted source. Never remove the installed greeter to force a rebuild.
+A change to the fingerprinted greeter module, including the AC-07 update,
+causes one recheck/rebuild when the reviewed base is still supported.
+
+### Greeter recovery from a local TTY
+
+**Do not log out or reboot after a failed greeter update until you have
+verified a recovery route.** The updater does not restart greetd, change PAM,
+rewrite appearance settings, or attempt a downgrade after a failed build or
+package transaction. A package surviving an isolated build failure may still
+be incompatible with libraries from the completed system upgrade.
+
+1. Save work; switch to a local text console (usually Ctrl+Alt+F2 or F3).
+   Check you can log in as your ordinary user and authenticate for sudo.
+   If graphical login is already broken and no console is reachable, use
+   your bootloader's one-time kernel command-line editor to append
+   `systemd.unit=multi-user.target`, or verified recovery media.
+2. Check the update record and system state without changing packages:
+
+   ```bash
+   archcrafted-update --status
+   pacman -Q noctalia-greeter greetd
+   LC_ALL=C pacman -Si noctalia-greeter
+   sudo pacman -Qkk -- noctalia-greeter
+   systemctl is-enabled greetd.service
+   systemctl get-default
+   sudo journalctl -b -u greetd.service --no-pager -n 100
+   sudo pacman -Dk
+   ```
+
+   The last recorded `greeter-stage.txt` checkpoint (not a live test) means:
+
+   | Checkpoint | Interpretation |
+   | --- | --- |
+   | checking | Repository/version, fingerprint or fallback checks underway or failed |
+   | build-dependencies | Build-tool transaction underway or failed |
+   | isolated-build | Build/artifact preparation; custom package write not yet attempted |
+   | package-install | Custom Pacman replacement underway or failed; no rollback assumed |
+   | package-verify | Custom write returned successfully; subsequent verification pending or failed |
+   | official-fallback | Repository-version package matched and file check passed |
+   | custom-unchanged / custom-rebuilt | Reviewed custom package passed the relevant checks |
+
+   Review the journal and `/var/log/pacman.log`. Confirm all package
+   managers have finished; do not remove database locks or run a competing
+   transaction. If database consistency or a package write failed, resolve
+   that first. Do not use unsupported partial upgrades, dependency bypasses,
+   --overwrite, or disabled signature checks.
+3. If the system is otherwise consistent and you intentionally want to
+   recover the distribution's greeter rather than retry the custom build,
+   use a local TTY after saving/logging out of any graphical sessions. With
+   normal Arch signature verification enabled and current official mirror
+   metadata, review this interactive full upgrade/reinstall:
+
+   ```bash
+   sudo pacman -Syu noctalia-greeter
+   ```
+
+   Check the repository and target version at the prompt. An explicit
+   replacement of custom `1.7.3-1.2` with official `1.7.3-1` is a lower
+   packaging release of the **same upstream version**, not a reason to
+   install an old upstream version. Accept only the current reviewed
+   official target with compatible dependencies; never select a stale
+   upstream package to preserve cosmetics. If uncertain, cancel and use
+   the verified snapshot/recovery route. This manual transaction is not an
+   ArchCrafted update record; the previous record remains historical.
+4. Recheck the package, `/etc/greetd/config.toml`, and any .pacnew or
+   .pacsave files. The normal configuration uses
+   `/usr/bin/noctalia-greeter-session`, owned by the greeter package, and
+   the greeter service account. Verify the executable and account:
+
+   ```bash
+   test -x /usr/bin/noctalia-greeter-session
+   pacman -Qo /usr/bin/noctalia-greeter-session
+   getent passwd greeter
+   ```
+
+   Preserve greeter preferences in `/var/lib/noctalia-greeter`; compare
+   with the upstream documentation if a newer version rejects a custom
+   setting. Do not delete the state or replace PAM files wholesale. Only
+   from a local TTY with **no active graphical session**, start greetd if
+   stopped (restart only if already running and no session is active):
+
+   ```bash
+   sudo systemctl start greetd.service
+   ```
+
+   Verify login, logout, lock/unlock, Polkit and keyring behavior. If
+   appearance sync is incompatible, switch off Noctalia's Auto-Sync Greeter
+   setting. Check the installed CLI's help and, when supported, inspect
+   and optionally revoke only your managed appearance authorization:
+
+   ```bash
+   sudo noctalia-greeter passwordless-sync status "$USER"
+   sudo noctalia-greeter passwordless-sync disable "$USER"
+   ```
+
+   The second command is an optional change, not required for checking.
+   Do not relax PAM, general sudo, or Polkit policy. Re-enable this narrow
+   rule only after verifying the packaged constrained sync helper; see
+   [upstream authorization](https://docs.noctalia.dev/greeter/sync/#authorization).
+   Restore a verified snapshot or use recovery media if login remains broken.
+
+References: [Arch system maintenance](https://wiki.archlinux.org/title/System_maintenance),
+[systemd targets](https://wiki.archlinux.org/title/Systemd),
+[Noctalia greeter troubleshooting](https://docs.noctalia.dev/greeter/troubleshooting/).
 
 ### When to retire the custom greeter
 
@@ -319,7 +635,7 @@ for future versions. See the detailed [greeter update and recovery instructions]
 ## 4. Strata and LazyVim
 
 - **Strata:** use Settings > Updates for signed stable in-app updates. Review the release; verify file browsing, default applications and file chooser integration. Record the version. The installer uses signed stable metadata, not a permanently fixed release.
-- **LazyVim:** back up the local `~/.config/nvim/lazy-lock.json` (if present) and plugin settings. Review [LazyVim](https://www.lazyvim.org/) changes and update plugins from `:Lazy`; use `:Lazy update` when ready. If needed, restore the saved lockfile and use `:Lazy restore`. Check `:checkhealth` and your Markdown, Typst and RevealJS templates. The pinned starter is separate from installed plugins; do not reinstall the starter on an existing editor. Review `sources/lazyvim-starter.commit` for new installs separately. The optional reviewed `sources/lazyvim-lock.json` is not currently present. Full plugin/tool reproducibility remains unverified.
+- **LazyVim:** back up the local `~/.config/nvim/lazy-lock.json` (if present) and plugin settings. Review [LazyVim](https://www.lazyvim.org/) changes and update plugins from `:Lazy`; use `:Lazy update` when ready. If needed, restore the saved lockfile and use `:Lazy restore`. Check `:checkhealth` and your Markdown, Typst and RevealJS templates. The pinned starter is separate from installed plugins; do not reinstall the starter on an existing editor. Review `sources/lazyvim-starter.commit` for new installs separately. The reviewed `sources/lazyvim-lock.json` is required for fresh installs and is separate from the live editor lock; see [LazyVim lock maintenance](LAZYVIM.md). Native lock acceptance and full external tool reproducibility still need testing.
 
 ## 5. Manage your dotfiles (all Linux PCs)
 

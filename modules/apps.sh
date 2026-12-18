@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 apps_plan() {
     printf '\nApplications: Strata signed stable archive; Brave via Yay and reviewed LazyVim starter; MIME, native file chooser and keybindings.\n'
-    local value
-    printf '  AUR: automatic Yay bootstrap (yay-bin if absent); current recipes, no per-app pins.\n'
+    local value lockfile
+    printf '  AUR: automatic Yay bootstrap (yay-bin if absent); interactive review of downloaded recipes, no per-app pins.\n'
     if value=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit"); then
         printf '  lazyvim-starter: %s\n' "$value"
     else
         printf '  lazyvim-starter: REVIEW PIN REQUIRED\n'
+    fi
+    lockfile=$(lazyvim_lock_path)
+    if [[ -f $lockfile && ! -L $lockfile && -s $lockfile ]]; then
+        printf '  LazyVim plugin lock: present (restore and verify on fresh installs).\n'
+    else
+        printf '  LazyVim plugin lock: REVIEW LOCK REQUIRED before a fresh install.\n'
     fi
 }
 install_new() {
@@ -22,7 +28,7 @@ install_new() {
 apps_guard() {
     local path config=$HOME/.config share=$HOME/.local/share service
     [[ $HOME =~ ^/[a-zA-Z0-9_./-]+$ ]] || die 'Unsupported HOME path.'
-    [[ ${XDG_CONFIG_HOME:-$config} == "$config" && ${XDG_DATA_HOME:-$share} == "$share" && ${XDG_STATE_HOME:-$HOME/.local/state} == "$HOME/.local/state" && ${XDG_CACHE_HOME:-$HOME/.cache} == "$HOME/.cache" && -z ${NVIM_APPNAME:-} ]] || die 'Application installation requires standard XDG and Neovim paths.'
+    [[ ${XDG_CONFIG_HOME:-$config} == "$config" && ${XDG_DATA_HOME:-$share} == "$share" && ${XDG_STATE_HOME:-$HOME/.local/state} == "$HOME/.local/state" && ${XDG_CACHE_HOME:-$HOME/.cache} == "$HOME/.cache" && -z ${NVIM_APPNAME:-} && -z ${LAZY:-} ]] || die 'Application installation requires standard XDG and Neovim paths.'
     for path in "$config/nvim" "$share/nvim" "$HOME/.local/state/nvim" "$HOME/.cache/nvim" "$config/Strata" "$config/strata" "$config/BraveSoftware" "$HOME/.local/bin/strata" "$share/applications/io.github.lgse.Strata.desktop" "$share/dbus-1/services/io.github.lgse.Strata.FileManager1.service"; do
         [[ ! -e $path && ! -L $path ]] || die "Existing application data: $path. Use a fresh VM or restore its snapshot."
     done
@@ -43,6 +49,7 @@ apps_install() (
     local lazy_commit work tool keeper='' hypr=$HOME/.config/hypr/hyprland.lua
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Use a fresh Arch VM from a local text console.'
     lazy_commit=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit") || die 'Reviewed LazyVim starter pin required; see docs/APPLICATIONS.md.'
+    lazyvim_lock_guard
     apps_guard
     work=$(mktemp -d)
     trap 'if [[ -n $keeper ]]; then kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; fi; rm -rf -- "$work"' EXIT
@@ -53,11 +60,13 @@ apps_install() (
     cmp -s "$hypr" "$work/hyprland.lua" || die 'Generated desktop Hyprland config differs; refusing to modify.'
     if [[ $mode != defer-lazyvim ]]; then lazyvim_prepare "$work/lazyvim" "$lazy_commit"; fi
     sudo -v
-    (while sleep 30; do sudo -n -v || exit; done) &
+    local keeper_owner=$BASHPID
+    sudo_keepalive "$keeper_owner" &
     keeper=$!
     local package_mode=standalone
     if [[ $mode == defer-lazyvim ]]; then package_mode=prepared; fi
     required_package_stage "$package_mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" "$ROOT/packages/apps.txt" 2>&1 | tee -a "$LOG_FILE"
+    lazyvim_lock_validate || die 'Invalid reviewed LazyVim lock.'
     # Fail before downloading/building third-party applications if a tool is absent.
     for tool in xdg-mime update-desktop-database python3 openssl nvim; do
         command -v "$tool" >/dev/null || die "Missing application prerequisite: $tool"

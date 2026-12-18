@@ -37,25 +37,39 @@ Current source is a release candidate; consult [the audit](AUDIT.md),
    archcrafted-checkupdates
    ```
 
-   If using the signed archive path, see audit AC-01; this is not currently a
-   supported production path. The package checker covers official and managed
+   For signed archives built with the AC-01 fix, the updater uses the retained
+   versioned source and checks release metadata only. This path still needs
+   native signed-bootstrap acceptance before production support. The package
+   checker covers official and managed
    AUR targets, not every foreign package. A failed check isn't zero updates.
-4. Review any changed AUR recipes and source/install scripts separately. The
-   current automatic updater does **not** perform interactive recipe review.
-   Use the manual review workflow in [package maintenance](PACKAGE-MAINTENANCE.md)
-   until a review gate is implemented. Only proceed if the selected recipe
-   changes are trusted. Do not run competing package managers concurrently.
+4. Review downloaded AUR recipes and source/install scripts at the installer's
+   interactive Yay prompts. If the review output is unavailable or insufficient,
+   decline and follow [AUR maintenance](MAINTENANCE.md#2-aur-applications-and-yay).
+   This is not a sandbox or independent signature verification. A current
+   installed version skips the review because it skips the build. Do not run
+   competing package managers concurrently.
 5. Run the native updater from a terminal as your ordinary user:
 
    ```bash
+   archcrafted-update --status
    archcrafted-update
    ```
 
-   Do not prepend sudo. No partial Arch upgrades or automated unattended
+   Do not prepend sudo. The status command is read-only and the updater
+   excludes concurrent ArchCrafted package-writing workflows using the same
+   state directory. No partial Arch upgrades or automated unattended
    privileged upgrades. Read the actual result; exit 2 signals reported
    personal-package failures. If any required stage fails, the system may
-   already have been upgraded: inspect logs, don't blindly retry.
-6. Review errors, .pacnew/.pacsave hints, and any reboot requirement. After
+   already have been upgraded: inspect the journal with `archcrafted-update --status`.
+   A failed or interrupted previous update requires explicit retry approval;
+   this is not automatic rollback. See [update recovery](MAINTENANCE.md#update-records-and-recovery).
+6. Review errors, .pacnew/.pacsave hints, Brave policy warnings and any reboot requirement.
+   Local policy drift does not block a browser upgrade and is not overwritten;
+   [review it separately](MAINTENANCE.md#brave-managed-policy-check-and-explicit-migration). After
+   meaningful system library updates, `archcrafted-checkupdates --audit`
+   provides managed file metadata and foreign-package diagnostics; review
+   [AUR audit and selected rebuild](MAINTENANCE.md#read-only-aur-audit-and-selected-rebuild)
+   if an installed app requires repair. The widget is version-only. After
    kernel/session-critical updates, reboot when safe and repeat the checks
    below. Strata and LazyVim have separate reviewed update procedures in
    [Maintenance](MAINTENANCE.md).
@@ -88,10 +102,12 @@ done
 systemctl --user list-timers archcrafted-repository-check.timer
 ```
 
-For a security check, inspect the live firewall as administrator:
-`sudo nft list table inet arch_desktop`. Confirm the expected policy and the
-required VPN/local networking behavior. Validate firewall changes in a local
-console on a disposable test system rather than altering rules remotely.
+For a security check, use `bash scripts/localsend-firewall.sh --check` from
+the repository. It compares the whole managed live table with the saved
+reviewed policy. Confirm the required VPN/local networking behavior
+separately. LocalSend mode is persistent; close and disable it before using
+untrusted networks. See [Security](SECURITY.md) for packet tests, recovery,
+and [disk encryption readiness](SECURITY.md#disk-encryption-and-boot-trust).
 
 Don't post complete raw logs or credentials publicly. Share redacted excerpts
 only.
@@ -101,7 +117,7 @@ only.
 | Symptom | First action |
 | --- | --- |
 | Update aborts | Check the stage and private log in ~/.local/state/arch-desktop. Check pacman journal/log and database consistency. Do not assume an aborted command undid earlier transactions. |
-| Greeter or Hyprland broken | Use a local TTY (Ctrl+Alt+F2/F3 if available). Inspect greetd and compositor logs; verify package versions and known-good config. Follow the documented recovery path. |
+| Greeter or Hyprland broken | Use a local TTY (Ctrl+Alt+F2/F3 if available). Inspect greetd and compositor logs; verify package versions and known-good config. Follow [greeter recovery](MAINTENANCE.md#greeter-recovery-from-a-local-tty). |
 | Profile config broken | Use the existing profile backup list and rollback on a TTY, following [Dotfiles](DOTFILES.md) or [Maintenance](MAINTENANCE.md). Save local changes first. |
 | Firewall/VPN/network broken | Use a local console and inspect live rules/services. Follow [Security recovery](SECURITY.md); avoid flushing foreign rules or disabling all protection as a routine workaround. |
 | Disk approaching full | Inspect /var/cache/pacman/pkg, logs, old backups and cache. Keep known-good versions and backups. Use reviewed cache cleanup only, never blanket deletion. |
@@ -147,6 +163,7 @@ maintainer decision.
 - [Audit findings](AUDIT.md) — exact source paths, priorities, tests and
   proposed improvements.
 - [Smart updater](SMART-UPDATER.md) — updater behavior and widget setup.
+- [Noctalia plugin maintenance](NOCTALIA-PLUGINS.md) — deliberate plugin updates, lock capture, validation and rollback.
 - [Package maintenance](PACKAGE-MAINTENANCE.md) — review recipes, manage the
   custom greeter and upstream compatibility.
 - [Maintenance](MAINTENANCE.md) — everyday administration and known workarounds.
