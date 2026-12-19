@@ -15,3 +15,17 @@ if [[ ${1:-} == --personal ]]; then
     fi
 fi
 printf 'PASS: native cheatsheet binding and expected descriptions are registered.\n'
+
+# Unlike a binding-registration check, this exercises the actual plugin panel.
+# Plugin export is asynchronous, so allow it time to finish on a fresh login.
+panel=kenn/keybind-cheatsheet:cheatsheet
+for _ in {1..30}; do
+    if output=$(noctalia msg panel-open "$panel" 2>&1); then
+        noctalia msg panel-close "$panel" >/dev/null
+        printf 'PASS: Noctalia cheatsheet panel opens and closes.\n'
+        exit 0
+    fi
+    sleep 1
+done
+printf 'FAIL: Noctalia cheatsheet panel did not register: %s\n' "$output" >&2
+exit 1

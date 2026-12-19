@@ -14,6 +14,10 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 spec = importlib.util.spec_from_file_location('provision', ROOT / 'scripts/provision-updater-widget.py')
 p = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(p)
+helper_spec = importlib.util.spec_from_file_location(
+    'cheatsheet_first_login', ROOT / 'scripts/cheatsheet-first-login.py')
+helper = importlib.util.module_from_spec(helper_spec)
+helper_spec.loader.exec_module(helper)
 
 
 class FreshWidgetTests(unittest.TestCase):
@@ -39,6 +43,12 @@ class FreshWidgetTests(unittest.TestCase):
         })
         self.assertEqual(categories.read_bytes(), p.category_index(profile))
         self.assertEqual(categories.stat().st_mode & 0o777, 0o600)
+        self.assertEqual((self.home / p.CHEATSHEET_PENDING).read_bytes(), categories.read_bytes())
+        self.assertEqual((self.home / p.CHEATSHEET_HELPER).read_bytes(),
+                         (ROOT / 'scripts/cheatsheet-first-login.py').read_bytes())
+        self.assertEqual(p.CHEATSHEET_PENDING, helper.PENDING)
+        self.assertEqual(p.CHEATSHEET_HELPER, helper.HELPER)
+        self.assertEqual(p.CATEGORY_FILE, helper.CATEGORY)
 
     def test_personal_layout(self):
         self.personal()
@@ -127,6 +137,8 @@ class FreshWidgetTests(unittest.TestCase):
         self.assertEqual(self.config.read_bytes(), old)
         self.assertFalse(zones.exists())
         self.assertFalse((self.home / p.CATEGORY_FILE).exists())
+        self.assertFalse((self.home / p.CHEATSHEET_HELPER).exists())
+        self.assertFalse((self.home / p.CHEATSHEET_PENDING).exists())
 
     def test_existing_settings_not_overwritten(self):
         self.personal()
@@ -151,11 +163,15 @@ class FreshWidgetTests(unittest.TestCase):
         self.assertEqual(self.config.read_bytes(), old)
         self.assertFalse((self.home / p.WORLD_ZONES).exists())
         self.assertFalse((self.home / p.CATEGORY_FILE).exists())
+        self.assertFalse((self.home / p.CHEATSHEET_HELPER).exists())
+        self.assertFalse((self.home / p.CHEATSHEET_PENDING).exists())
         self.config.unlink()
         with self.assertRaises(subprocess.CalledProcessError):
             p.seed(self.home, 'vanilla', self.validate)
         self.assertFalse(self.config.exists())
         self.assertFalse((self.home / p.CATEGORY_FILE).exists())
+        self.assertFalse((self.home / p.CHEATSHEET_HELPER).exists())
+        self.assertFalse((self.home / p.CHEATSHEET_PENDING).exists())
 
     def test_existing_category_file_not_overwritten(self):
         categories = self.home / p.CATEGORY_FILE
@@ -179,6 +195,57 @@ class FreshWidgetTests(unittest.TestCase):
         self.assertEqual([x.args[0] for x in run.call_args_list], [
             ['systemctl', '--user', 'daemon-reload'],
             ['systemctl', '--user', 'enable', '--now', p.TIMER]])
+
+
+class CheatsheetFirstLoginTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        self.config = self.home / helper.CONFIG
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text('[plugins]\nenabled = ["kenn/keybind-cheatsheet"]\n')
+        self.pending = self.home / helper.PENDING
+        self.pending.parent.mkdir(parents=True)
+        self.pending.write_bytes(b'-- generated categories\n')
+        self.categories = self.home / helper.CATEGORY
+        self.sleep = Mock()
+
+    def test_wait_then_activate_and_restore_missing_categories(self):
+        ipc = Mock(side_effect=[None, Mock(returncode=0), Mock(returncode=0)])
+        self.assertTrue(helper.reconcile(self.home, ipc, self.sleep, attempts=3))
+        self.assertEqual([call.args for call in ipc.call_args_list], [
+            ('status',), ('status',), ('plugins', 'enable', helper.PLUGIN)])
+        self.assertEqual(self.categories.read_bytes(), b'-- generated categories\n')
+        self.assertEqual(self.categories.stat().st_mode & 0o777, 0o600)
+        self.assertFalse(self.pending.exists())
+        ipc.reset_mock()
+        self.assertTrue(helper.reconcile(self.home, ipc, self.sleep))
+        ipc.assert_not_called()
+
+    def test_failure_can_retry_at_next_login(self):
+        ipc = Mock(return_value=Mock(returncode=1))
+        self.assertFalse(helper.reconcile(self.home, ipc, self.sleep, attempts=2))
+        self.assertTrue(self.pending.exists())
+
+    def test_failed_enable_can_retry(self):
+        ipc = Mock(side_effect=[Mock(returncode=0), Mock(returncode=1)])
+        self.assertFalse(helper.reconcile(self.home, ipc, self.sleep, attempts=1))
+        self.assertTrue(self.pending.exists())
+
+    def test_preserve_existing_categories(self):
+        self.categories.write_bytes(b'user categories')
+        ipc = Mock(return_value=Mock(returncode=0))
+        self.assertTrue(helper.reconcile(self.home, ipc, self.sleep))
+        self.assertEqual(self.categories.read_bytes(), b'user categories')
+
+    def test_respect_removed_plugin(self):
+        self.config.write_text('[plugins]\nenabled = []\n')
+        ipc = Mock()
+        self.assertTrue(helper.reconcile(self.home, ipc, self.sleep))
+        ipc.assert_not_called()
+        self.assertFalse(self.pending.exists())
+        self.assertFalse(self.categories.exists())
 
 
 if __name__ == '__main__':

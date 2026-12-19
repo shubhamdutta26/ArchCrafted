@@ -23,6 +23,8 @@ HASS = 'pozzoo/hassio'
 TIMER = 'archcrafted-repository-check.timer'
 CONFIG = '.config/noctalia/config.toml'
 STATE = '.local/state/noctalia/settings.toml'
+CHEATSHEET_HELPER = '.local/share/archcrafted/cheatsheet-first-login.py'
+CHEATSHEET_PENDING = '.local/share/archcrafted/cheatsheet-first-login.lua'
 WORLD_ZONES = '.local/state/noctalia/plugins/data/noctalia/world_clock/zones.json'
 PERSONAL_ZONES = [{'id': 'Asia/Kolkata', 'label': '', 'on_bar': True}]
 CENTER = ['caffeine', 'nightlight', 'notifications', 'clock_gap', 'clock',
@@ -90,6 +92,17 @@ def seed(home, profile, validate):
     category_entry = (category_index(profile), 0o600)
     if old_categories is not None and old_categories != category_entry:
         raise ValueError('Existing cheatsheet category file; review manually.')
+    # Stage a one-time runtime activation plus a recovery copy of the compact
+    # category metadata. No checkout is needed after installation.
+    first_login = [
+        (safe_path(home, CHEATSHEET_HELPER),
+         (Path(__file__).with_name('cheatsheet-first-login.py').read_bytes(), 0o600)),
+        (safe_path(home, CHEATSHEET_PENDING), category_entry),
+    ]
+    first_login_old = {path: read_file(path) for path, _ in first_login}
+    for path, contents in first_login:
+        if first_login_old[path] not in (None, contents):
+            raise ValueError('Existing cheatsheet first-login file; review manually.')
     # The shell format works with both older and newer World Clock revisions.
     # Keep the independent bar clock widget settings unchanged.
     data.setdefault('shell', {})['time_format'] = '{:%I:%M %p}'
@@ -105,6 +118,12 @@ def seed(home, profile, validate):
             raise ValueError('Cheatsheet categories changed during setup.')
         if old_categories is None:
             atomic_file(categories, category_entry)
+        for path, contents in first_login:
+            if read_file(path) != first_login_old[path]:
+                raise ValueError('Cheatsheet first-login file changed during setup.')
+            if first_login_old[path] is None:
+                path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                atomic_file(path, contents)
         atomic_file(config, entry)
         validate()
         if seed_zones:
@@ -115,6 +134,9 @@ def seed(home, profile, validate):
     except BaseException:
         if read_file(config) == entry:
             atomic_file(config, old)
+        for path, contents in reversed(first_login):
+            if first_login_old[path] is None and read_file(path) == contents:
+                atomic_file(path, None)
         if old_categories is None and read_file(categories) == category_entry:
             atomic_file(categories, None)
         raise
@@ -145,7 +167,7 @@ def main():
         seed(home, args.profile, native_validate)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         raise SystemExit(f'Fresh widget configuration failed: {exc}') from exc
-    print('Noctalia plugin defaults staged; the shell materializes enabled plugins on first connected login.')
+    print('Noctalia plugin defaults staged; first-login cheatsheet activation is pending.')
     try:
         enable_timer()
     except (OSError, subprocess.SubprocessError) as exc:
