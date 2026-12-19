@@ -49,9 +49,10 @@ source "$ROOT/modules/update-state.sh"
 usage() {
     printf 'ArchCrafted Installer (%s)\n' "$(cat "$ROOT/VERSION")"
     cat <<'HELP'
-Usage: bash install.sh [--check | --doctor | --plan | --install | --update | --install-desktop | --install-apps | --install-personal-packages | --install-integration | --install-security | --install-updater | --configure-updater-widget | --help | --version]
+Usage: bash install.sh [--check | --doctor | --plan | --install | --retry-strata-download | --update | --install-desktop | --install-apps | --install-personal-packages | --install-integration | --install-security | --install-updater | --configure-updater-widget | --help | --version]
   --check    Validate manifests and local Arch prerequisites (default).
              Writes only a private user-state log; no sudo or network calls.
+  --retry-strata-download  Retry only a verified incomplete original Strata download failure from the same local TTY.
   --doctor   Local, read-only health report (no log, sudo, network checks, or repair).
   --plan     Display planned components and validate manifests; no log.
              Add --profile personal to preview the personal desktop.
@@ -189,6 +190,14 @@ main() {
         --configure-updater-widget)
             (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
             python3 "$ROOT/scripts/configure-updater-widget.py" --apply
+            ;;
+        --retry-strata-download)
+            prepare_mutation personal
+            security_package_policy
+            local previous
+            previous=$(workflow_strata_retry_record "$(dirname "$LOG_FILE")") || exit 1
+            profile=$(cat "$previous/desktop-profile")
+            workflow_install "$profile" "$previous"
             ;;
         --install)
             prepare_mutation

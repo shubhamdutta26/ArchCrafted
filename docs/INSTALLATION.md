@@ -164,11 +164,38 @@ commands and the R system dependency helper for this user/state directory,
 and is automatically released when the holders exit. Do not delete either
 file to bypass the safeguards. A `complete` file is written only after required stages succeed; optional
 package failures are recorded separately and yield status `2`. It is not
-an automatic rollback mechanism or a backup of your files. If anything fails,
-restore the pre-install VM snapshot, rather than deleting the lock or rerunning
-against a half-installed system. On real hardware take an independent verified
+an automatic rollback mechanism or a backup of your files. For arbitrary failures,
+restore the pre-install VM snapshot rather than deleting the lock or rerunning
+against a half-installed system. The narrow original Strata download case
+has the guarded retry below. On real hardware take an independent verified
 backup before any installation; consult the component recovery guides for
 local console access. Do not blindly downgrade Arch packages.
+
+### Retry only the original Strata download failure
+
+The original AC-13 installer could stop in Stage 3 with
+`ERROR: Pinned Strata metadata download failed.` or
+`ERROR: Pinned Strata archive download failed.` after Stage 2 completed,
+but before any application installation. Do not reboot into that partially
+configured desktop, delete the first-install marker, or create a completion
+file manually.
+
+If the original clean snapshot is available, restoring it is preferred.
+On the same unchanged local TTY, the narrowly guarded recovery path is:
+
+```bash
+bash install.sh --retry-strata-download
+```
+
+It checks the original incomplete run, final logged error, profile, version,
+pins, desktop config and existing guards, authenticates the exact archive
+before any writes, preserves the original record/lock, and starts a new
+guarded workflow using the previous profile. It refuses unrelated failures,
+completed installs, changed configs or pre-existing application files.
+The new record links to the old one. It is NOT generic resume/rollback.
+If it refuses, retain the logs and use a verified independent backup or
+clean test install. For inaccessible release CDN, transfer the verified
+candidate archive as documented in [Strata](STRATA.md).
 
 ## Updates
 

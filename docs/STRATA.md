@@ -23,8 +23,8 @@ in `modules/strata_verify.py`. Its key ID (SHA-256 of raw public-key bytes) is:
 ```
 
 Fresh applications/combined installation requires a reviewed lock. It
-downloads metadata only from the locked release tag, checks the raw manifest
-signature with the embedded key, validates repository/tag/target/schema
+uses the original signed metadata committed alongside the lock, checks the
+raw manifest signature with the embedded key, validates repository/tag/target/schema
 and exactly matches the lock **before** downloading the asset. It then checks
 the exact archive length/hash, extracts only the fixed integration files and
 `SOURCE_COMMIT` into a private staging directory, and confirms that source
@@ -32,9 +32,29 @@ commit equals the signed one. Duplicate, unsafe and oversized entries fail
 closed. No moving `latest` URL, unchecked checksum, downloaded installer,
 automatically imported trust key, or substituted release is permitted.
 The install record retains the selected lock. A missing or invalid lock
-blocks fresh installation; do not substitute an invented lock. On a minimal
-Arch system without Python yet, its existence is checked before package
-transactions and the full check follows prerequisite installation.
+blocks fresh installation; do not substitute an invented lock. On minimal Arch, install Python and OpenSSL with the base system
+(`archinstall` additional packages: `git curl sudo python openssl`).
+The combined installer downloads, authenticates and stages the exact archive
+before creating the persistent installation marker or requesting sudo.
+A network refusal at this step leaves the system unchanged, except for the
+private diagnostic log and advisory lock file. Retry normally when online.
+The archive and extracted files are temporary; no permanent binary cache
+or background service is added.
+
+If GitHub's release CDN is unreachable on the test PC, retrieve the exact
+locked archive from the official release on another computer and transfer it
+privately. Supply the absolute path when running the installer:
+
+```bash
+ARCHCRAFTED_STRATA_ARCHIVE="$HOME/Downloads/strata-1.4.0-x86_64-unknown-linux-gnu.tar.gz" \
+    bash install.sh --install --profile personal
+```
+
+The same signature, exact length, SHA-256 and SOURCE_COMMIT checks apply;
+there is no unverified fallback. Substitute the exact locked archive name
+on a future release. Other installers may still need Internet access.
+For the original AC-13 metadata-download failure, see
+[installation recovery](INSTALLATION.md#retry-only-the-original-strata-download-failure).
 
 The lock identifies the reviewed application asset, not a frozen Arch
 environment or proof of safety. A valid signature establishes authenticity
@@ -44,7 +64,7 @@ with your currently installed shared libraries.
 
 The initial candidate is Strata **1.4.0**. Its original manifest,
 signature envelope and tag key list are retained in
-`tests/fixtures/strata-release/` (public metadata only). The signature
+`sources/strata-release-evidence/` (public metadata only). The signature
 validates under the existing embedded key and the signed asset hashes
 match the upstream published release metadata. The supplied tag key list
 matches the embedded key but is not independent maintainer confirmation.
@@ -94,7 +114,7 @@ old pin forever, and do not automatically replace it with the newest release.
    release's public key list with the embedded key, and independently verify
    source/asset metadata. Only after review and successful native acceptance
    promote `candidate-lock.json` to `sources/strata-release.json` in a
-   reviewed commit. Refresh `tests/fixtures/strata-release/manifest.json`,
+   reviewed commit. Refresh `sources/strata-release-evidence/manifest.json`,
    `signatures.json` (exact original bytes) and `update-keys.json` from
    the reviewed capture (`upstream-update-keys.json` in the ZIP) alongside
    the lock. Do not commit executables, personal settings, authentication

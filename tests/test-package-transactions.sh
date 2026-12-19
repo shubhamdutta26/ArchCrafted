@@ -118,6 +118,10 @@ workflow_guard() { :; }
 strata_lock_path() { printf '%s\n' "$HOME/fixture-strata-lock.json"; }
 printf '{}\n' > "$HOME/fixture-strata-lock.json"
 workflow_inventory() { :; }
+strata_prepare() {
+    if [[ $FIXTURE == download ]]; then die 'mock network failure'; fi
+    mkdir -p "$1/files"
+}
 sudo() { :; }
 workflow_steps() {
     if [[ $FIXTURE == fatal ]]; then die 'mock required failure'; fi
@@ -136,9 +140,13 @@ required_package_stage() {
 pacman() { :; }
 workflow_install personal
 MOCK
-for fixture in success fallback optional fatal; do
+for fixture in success fallback optional fatal download; do
     status=0
     FIXTURE=$fixture bash "$TMP/completion-fixture" "$ROOT" "$TMP/$fixture" > "$TMP/result-$fixture" 2>&1 || status=$?
+    if [[ $fixture == download ]]; then
+        [[ $status == 1 && ! -e $TMP/$fixture/install.lock ]]
+        continue
+    fi
     run=$(cat "$TMP/$fixture/install.lock/run")
     [[ $(cat "$run/log-path") == "$TMP/$fixture/check.log" ]]
     case "$fixture" in
@@ -149,3 +157,35 @@ for fixture in success fallback optional fatal; do
     esac
 done
 printf '%s\n' 'PASS: complete, optional failure, and fatal installation status fixtures'
+# Old Stage 3 network failure is eligible; unrelated/incomplete evidence is not.
+cat > "$TMP/retry-record-fixture" <<'MOCK'
+set -Eeuo pipefail
+ROOT=$1
+state=$2
+source "$ROOT/modules/common.sh"
+source "$ROOT/modules/strata.sh"
+source "$ROOT/modules/workflow.sh"
+mkdir -p "$state/install.lock" "$state/install.12345678"
+run="$state/install.12345678"
+oldlog="$state/check.12345678.log"
+printf '%s\n' "$run" > "$state/install.lock/run"
+printf '%s\n' "$oldlog" > "$run/log-path"
+printf '%s\n' personal > "$run/desktop-profile"
+cp "$ROOT/VERSION" "$run/installer-version"
+cp "$ROOT/sources/strata-release.json" "$run/"
+cp "$ROOT/sources/lazyvim-starter.commit" "$run/"
+printf '%s\n' 'Graphical desktop installed. No live session was started.' \
+    'Stage 3: applications and reviewed packages.' \
+    '2026-12-18T00:00:00Z ERROR: Pinned Strata metadata download failed.' > "$oldlog"
+[[ $(workflow_strata_retry_record "$state") == "$run" ]]
+touch "$run/complete"
+if (workflow_strata_retry_record "$state") >/dev/null 2>&1; then exit 1; fi
+rm "$run/complete"
+printf '%s\n' 'ERROR: Something else failed.' >> "$oldlog"
+if (workflow_strata_retry_record "$state") >/dev/null 2>&1; then exit 1; fi
+sed -i '$d' "$oldlog"
+printf '%s\n' '{}' > "$run/strata-release.json"
+if (workflow_strata_retry_record "$state") >/dev/null 2>&1; then exit 1; fi
+MOCK
+bash "$TMP/retry-record-fixture" "$ROOT" "$TMP/retry-state"
+printf '%s\n' 'PASS: original Strata download retry record and rejection guards'

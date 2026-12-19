@@ -13,6 +13,7 @@ strata_lock_guard() {
 strata_fetch() {
     # Ignore user curlrc. No trust/key downloads or HTTP fallback in install.
     curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+        --connect-timeout 15 --retry 2 --retry-delay 2 --retry-max-time "$2" \
         --max-filesize "$1" --max-time "$2" "$3" -o "$4"
 }
 strata_fetch_metadata() {
@@ -32,13 +33,27 @@ strata_fetch_archive() {
     strata_fetch "$size" 600 "https://github.com/lgse/strata/releases/download/$tag/$name" "$work/$name"
 }
 strata_prepare() {
-    local work=$1 lock tag metadata name size
+    local work=$1 lock tag metadata name size evidence="$ROOT/sources/strata-release-evidence" archive=${ARCHCRAFTED_STRATA_ARCHIVE:-}
     lock=$(strata_lock_path)
     tag=$(python3 -I "$ROOT/modules/strata_verify.py" tag --lock "$lock") || die 'Reviewed Strata lock missing or invalid.'
-    strata_fetch_metadata "$work" "$tag" || die 'Pinned Strata metadata download failed.'
+    # Exact signed public metadata is already committed with the lock.
+    # Verify the original bytes again; do not depend on two more CDN requests.
+    mkdir -p -- "$work" || die 'Cannot create Strata staging directory.'
+    for name in manifest.json signatures.json; do
+        [[ -f $evidence/$name && ! -L $evidence/$name ]] || die 'Missing reviewed Strata signature evidence.'
+        cp -- "$evidence/$name" "$work/$name" || die 'Cannot stage Strata signature evidence.'
+    done
     metadata=$(python3 -I "$ROOT/modules/strata_verify.py" asset "$work" --lock "$lock") || die 'Strata metadata does not match the reviewed signature and lock.'
     read -r name size <<< "$metadata"
-    strata_fetch_archive "$work" "$tag" "$name" "$size" || die 'Pinned Strata archive download failed.'
+    if [[ -n $archive ]]; then
+        [[ -f $archive && ! -L $archive && $(stat -c %s -- "$archive") == "$size" ]] ||
+            die 'Local Strata archive is missing or has the wrong size.'
+        cp -- "$archive" "$work/$name" || die 'Cannot stage local Strata archive.'
+    else
+        log "Downloading locked Strata $tag archive (bounded retries)."
+        strata_fetch_archive "$work" "$tag" "$name" "$size" ||
+            die 'Pinned Strata archive download failed. Retry when online or supply ARCHCRAFTED_STRATA_ARCHIVE; see docs/STRATA.md.'
+    fi
     python3 -I "$ROOT/modules/strata_verify.py" extract "$work" --lock "$lock" || die 'Pinned Strata archive verification failed.'
     log "Verified exact reviewed Strata archive: $name"
 }

@@ -41,7 +41,7 @@ and [archinstall guide](https://wiki.archlinux.org/title/archinstall).
 
 Choose a minimal installation, the standard `linux` kernel, NetworkManager,
 a bootloader appropriate for your machine and a normal user with sudo access.
-Include `git`, `curl`, `sudo` and the appropriate firmware. Configure disk
+Include `git`, `curl`, `sudo`, `python`, `openssl` and the appropriate firmware. Configure disk
 layout, LUKS encryption and Secure Boot separately if desired. Do not choose
 another desktop environment. Reboot into the new Arch text console (TTY).
 

@@ -11,7 +11,7 @@ preflight() {
     [[ $(cat /proc/1/comm) == systemd ]] || die 'systemd must be PID 1; exit the chroot/container.'
     [[ -d $HOME && -w $HOME ]] || die 'A writable user home is required.'
     log 'PASS: Arch Linux x86_64, booted systemd session, writable home.'
-    for tool in pacman sudo systemctl git curl; do
+    for tool in pacman sudo systemctl git curl python3 openssl; do
         if command -v "$tool" >/dev/null 2>&1; then
             log "PASS: $tool available."
         else

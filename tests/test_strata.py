@@ -88,7 +88,7 @@ class Verification(unittest.TestCase):
         # Exact original upstream bytes; never reserialize the signed manifest.
         # The source key list is corroboration, not a new trust anchor.
         evidence = self.work / 'reviewed-release'
-        shutil.copytree(ROOT / 'tests/fixtures/strata-release', evidence)
+        shutil.copytree(ROOT / 'sources/strata-release-evidence', evidence)
         lock = strata.load_lock()
         self.assertEqual(strata.require_release(evidence, lock), lock)
         keys = strata.unique_json((evidence / 'update-keys.json').read_bytes())
@@ -240,6 +240,10 @@ esac
             shutil.copy2(ROOT / 'modules' / name, fixture / 'modules' / name)
         pin = fixture / 'sources/strata-release.json'
         pin.write_text(json.dumps(lock))
+        evidence = fixture / 'sources/strata-release-evidence'
+        evidence.mkdir()
+        for name in ('manifest.json', 'signatures.json'):
+            shutil.copy2(self.work / name, evidence / name)
         command = r'''
 set -Eeuo pipefail
 ROOT=$1
@@ -263,17 +267,32 @@ strata_prepare "$3"
         success = run(self.work / 'first')
         self.assertEqual(success.returncode, 0, success.stderr)
         requests = (self.work / 'requests').read_text().splitlines()
-        self.assertEqual(len(requests), 3)
+        self.assertEqual(len(requests), 1)
         self.assertTrue(requests[-1].startswith(str(lock['artifact']['size']) + ' '))
         self.assertTrue(all('/download/v1.2.3/' in req for req in requests))
         (self.work / 'requests').unlink()
+        local_env = dict(os.environ, ARCHCRAFTED_STRATA_ARCHIVE=str(self.work / NAME))
+        local = subprocess.run(['bash', '-c', command, '_', str(fixture), str(self.work),
+                                str(self.work / 'local')], env=local_env,
+                               capture_output=True, text=True, timeout=30)
+        self.assertEqual(local.returncode, 0, local.stderr)
+        self.assertFalse((self.work / 'requests').exists())
+        bad = self.work / 'corrupt.tar.gz'
+        original = (self.work / NAME).read_bytes()
+        bad.write_bytes(b'x' + original[1:])
+        local_env['ARCHCRAFTED_STRATA_ARCHIVE'] = str(bad)
+        rejected = subprocess.run(['bash', '-c', command, '_', str(fixture), str(self.work),
+                                   str(self.work / 'corrupt')], env=local_env,
+                                  capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertFalse((self.work / 'requests').exists())
+        self.assertFalse((self.work / 'corrupt/files').exists())
         lock['manifest_sha256'] = 'a' * 64
         pin.write_text(json.dumps(lock))
         failure = run(self.work / 'second')
         self.assertNotEqual(failure.returncode, 0)
-        self.assertEqual(len((self.work / 'requests').read_text().splitlines()), 2)
+        self.assertFalse((self.work / 'requests').exists())
         self.assertFalse((self.work / 'second' / NAME).exists())
-        (self.work / 'requests').unlink()
         pin.unlink()
         failure = run(self.work / 'third')
         self.assertNotEqual(failure.returncode, 0)

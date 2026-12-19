@@ -58,7 +58,7 @@ Start with a fresh x86_64 Arch installation, the standard `linux` kernel,
 a working NetworkManager connection and an ordinary sudo-capable user.
 Use a local TTY, not SSH or an existing graphical session. Take a VM snapshot
 or a verified independent backup before installation. In archinstall choose
-Minimal, standard `linux`, NetworkManager and a sudo-capable user; add `git sudo curl`.
+Minimal, standard `linux`, NetworkManager and a sudo-capable user; add `git sudo curl python openssl`.
 Clone the reviewed branch/tag of this repository before proceeding (see the
 [beginner guide](docs/START-HERE.md#2-first-installation-fresh-test-pc-only)).
 From the repository:
@@ -138,7 +138,7 @@ For staged debugging on a fresh test system only, run these in order before rebo
 The combined install is the recommended path; do not mix it with the individual
 commands or blindly retry a partial installation. Restore the clean snapshot
 or backup if installation fails. Mutating commands check effective official
-repository signature policy. If Git/curl/sudo are missing, provision them during
+repository signature policy. If Git/curl/sudo/Python/OpenSSL are missing, provision them during
 base installation or use a full upgrade (`pacman -Syu --needed`).
 For update progress and recovery, run `archcrafted-update --status` to inspect the last private stage journal. [Update records and recovery](docs/MAINTENANCE.md#update-records-and-recovery). Strata and LazyVim updates are separate. Yay is bootstrapped for Brave and the personal AUR apps if needed. Review the complete bootstrap recipe and the diffs for downloaded AUR packages before approving installation. Matching installed versions still skip redundant Yay transactions in routine updates. For an opt-in read-only audit run `archcrafted-checkupdates --audit`; use `archcrafted-update --rebuild-aur PACKAGE` only when a specific installed managed package needs a reviewed rebuild/reinstall. See [AUR maintenance](docs/MAINTENANCE.md#2-aur-applications-and-yay).
 

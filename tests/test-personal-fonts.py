@@ -80,13 +80,19 @@ class FontTests(unittest.TestCase):
         target = self.home / 'fontconfig/conf.d'
         target.mkdir(parents=True)
         shutil.copyfile(CONF, target / CONF.name)
-        env = dict(os.environ, XDG_CONFIG_HOME=str(self.home))
+        # Parse only the tracked rules, not the host's distribution/user
+        # aliases. This tests substitution, not whether a font is installed.
+        env = dict(os.environ, HOME=str(self.home), XDG_CONFIG_HOME=str(self.home),
+                   XDG_CACHE_HOME=str(self.home / 'cache'),
+                   FONTCONFIG_FILE=str(target / CONF.name), FONTCONFIG_PATH=str(target))
+        env.pop('FONTCONFIG_SYSROOT', None)
         for generic, expected in [('sans-serif', 'Noto Sans'), ('monospace', fonts.FAMILY),
                                   ('system-ui', 'Noto Sans'), ('system', 'Noto Sans'), ('serif', 'Noto Serif'), ('emoji', 'Noto Color Emoji')]:
-            result = subprocess.run(['fc-pattern', '-c', '-f', '%{family}', generic], env=env,
-                                    capture_output=True, text=True, check=True)
+            # An explicit family field preserves hyphens in generic names.
+            result = subprocess.run(['fc-pattern', '-c', '-f', '%{family}', f':family={generic}'],
+                                    env=env, capture_output=True, text=True, check=True)
             self.assertFalse(result.stderr, result.stderr)
-            self.assertIn(expected, result.stdout.split(',')[:3])
+            self.assertEqual(result.stdout.split(',')[0], expected)
 
 
 if __name__ == '__main__':

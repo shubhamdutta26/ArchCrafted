@@ -51,7 +51,7 @@ apps_guard() {
     [[ ! -e /etc/brave/policies/managed/arch-desktop.json && ! -L /etc/brave/policies/managed/arch-desktop.json ]] || die 'Existing managed Brave policy.'
 }
 apps_install() (
-    local mode=${1:-standalone}
+    local mode=${1:-standalone} staged=${2:-}
     local lazy_commit work tool keeper='' hypr=$HOME/.config/hypr/hyprland.lua
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Use a fresh Arch VM from a local text console.'
     lazy_commit=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit") || die 'Reviewed LazyVim starter pin required; see docs/APPLICATIONS.md.'
@@ -78,14 +78,19 @@ apps_install() (
     for tool in xdg-mime update-desktop-database python3 openssl nvim; do
         command -v "$tool" >/dev/null || die "Missing application prerequisite: $tool"
     done
-    strata_prepare "$work/strata"
+    if [[ $mode == defer-lazyvim ]]; then
+        [[ -n $staged && -d $staged/files && ! -L $staged/files ]] || die 'Missing verified Strata preflight stage.'
+    else
+        strata_prepare "$work/strata"
+        staged="$work/strata"
+    fi
     brave_install
     # End timestamp maintenance before running upstream user applications.
     kill "$keeper" 2>/dev/null || true
     wait "$keeper" 2>/dev/null || true
     keeper=''
     if [[ $mode != defer-lazyvim ]]; then sudo -k; fi
-    strata_install "$work/strata/files"
+    strata_install "$staged/files"
     python3 "$ROOT/scripts/setup-user-path.py"
     python3 "$ROOT/scripts/setup-strata-preferences.py"
     if [[ $mode != defer-lazyvim ]]; then

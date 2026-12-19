@@ -21,7 +21,7 @@ https://wiki.archlinux.org/title/Installation_guide and
 https://wiki.archlinux.org/title/archinstall. On the guest, run `archinstall`.
 Select minimal/no desktop, standard `linux` kernel, a suitable bootloader,
 NetworkManager, and a normal sudo-enabled user. Install `linux-firmware`,
-`git`, `curl`, `sudo`, `networkmanager`, `shellcheck` as needed. Choose the VM's
+`git`, `curl`, `sudo`, `python`, `openssl`, `networkmanager`, `shellcheck` as needed. Choose the VM's
 virtual disk only; the base installation erases selected partitions. Do not
 select a desktop profile, greeter, alternate network service, or audio setup.
 ShellCheck is a development testing dependency, not a desktop requirement.
@@ -32,7 +32,7 @@ Reboot the guest, detach the ISO, and log in on its local text console.
 systemctl is-active NetworkManager
 nmcli device status
 sudo -v
-pacman -Q linux git curl sudo networkmanager
+pacman -Q linux git curl sudo python openssl networkmanager
 curl -fsSI https://archlinux.org/ >/dev/null
 ```
 

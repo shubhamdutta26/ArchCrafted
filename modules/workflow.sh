@@ -52,7 +52,7 @@ workflow_required_packages() (
     lazyvim_lock_validate || die 'Invalid reviewed LazyVim lock.'
 )
 workflow_steps() {
-    local profile=${1:-vanilla} repo installed
+    local profile=${1:-vanilla} staged=${2:-} repo installed
     WORKFLOW_GREETER_MODE=official
     workflow_required_packages "$profile"
     if [[ $profile == personal ]]; then
@@ -69,7 +69,7 @@ workflow_steps() {
     log 'Stage 2: desktop configuration.'
     desktop_install prepared
     log 'Stage 3: applications and reviewed packages.'
-    apps_install defer-lazyvim
+    apps_install defer-lazyvim "$staged"
     if [[ $profile == personal ]]; then
         personal_packages_install prepared
         if ! sudo -n /usr/bin/python3 -B "$ROOT/scripts/setup-greetd-keyring.py"; then
@@ -111,20 +111,75 @@ workflow_user_setup() {
     fi
     python3 "$ROOT/scripts/provision-updater-widget.py" "$profile"
 }
+# A narrow recovery for the old installer: only the exact pre-application
+# Strata download failure, on the unchanged TTY and reviewed profile.
+workflow_strata_retry_record() {
+    local state=$1 lock="$1/install.lock" run oldlog profile
+    [[ -d $lock && ! -L $lock && -O $lock && -f $lock/run && ! -L $lock/run ]] || die 'No safe incomplete installation record.'
+    run=$(cat "$lock/run")
+    [[ $run == "$state"/install.???????? && -d $run && ! -L $run && -O $run && ! -e $run/complete && ! -L $run/complete ]] ||
+        die 'Not an eligible incomplete installation.'
+    [[ -f $run/log-path && ! -L $run/log-path && -f $run/desktop-profile && ! -L $run/desktop-profile ]] ||
+        die 'Incomplete recovery evidence.'
+    oldlog=$(cat "$run/log-path")
+    [[ $oldlog == "$state"/check.????????.log && -f $oldlog && ! -L $oldlog && -O $oldlog ]] || die 'Unsafe previous log.'
+    grep -Fq 'Graphical desktop installed. No live session was started.' "$oldlog" || die 'Desktop stage did not finish.'
+    grep -Fq 'Stage 3: applications and reviewed packages.' "$oldlog" || die 'Not a Strata preparation failure.'
+    [[ $(tail -n 1 -- "$oldlog") == *'ERROR: Pinned Strata metadata download failed.' ||
+       $(tail -n 1 -- "$oldlog") == *'ERROR: Pinned Strata archive download failed.' ]] ||
+        die 'Previous failure was not the original Strata download error; no automatic retry.'
+    if ! cmp -s "$run/installer-version" "$ROOT/VERSION" ||
+        ! cmp -s "$run/strata-release.json" "$(strata_lock_path)" ||
+        ! cmp -s "$run/lazyvim-starter.commit" "$ROOT/sources/lazyvim-starter.commit"; then
+        die 'Previous installer version or reviewed pins differ.'
+    fi
+    profile=$(cat "$run/desktop-profile")
+    case "$profile" in personal|vanilla) ;; *) die 'Invalid previous profile.' ;; esac
+    printf '%s\n' "$run"
+}
+
 workflow_install() (
-    local run keeper='' work='' lock lazy_commit profile=$1
+    local run='' keeper='' work='' lock lazy_commit profile=$1 previous=${2:-}
     local WORKFLOW_GREETER_MODE=official
     workflow_guard "$profile"
     lock="$(dirname "$LOG_FILE")/install.lock"
-    # Persistent lock on failure: a partial package transaction is not safe to retry blindly.
-    mkdir -- "$lock" || die 'Previous or concurrent installation detected; restore clean snapshot before retrying.'
-    run=$(mktemp -d -- "$(dirname "$LOG_FILE")/install.XXXXXXXX")
-    printf '%s\n' "$run" > "$lock/run"
-    # Keep the diagnostic log discoverable even when installation fails.
-    printf '%s\n' "$LOG_FILE" > "$run/log-path"
-    trap 'if [[ -n $keeper ]]; then kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; fi; if [[ -n $work ]]; then rm -rf -- "$work"; fi; sudo -k >/dev/null 2>&1 || true; if [[ ! -f $run/complete ]]; then printf "Incomplete install: %s. Restore the pre-install snapshot.\n" "$run" >&2; fi' EXIT
+    if [[ -z $previous ]]; then
+        [[ ! -e $lock && ! -L $lock ]] || die 'Previous installation detected; inspect the record and recovery guide.'
+    else
+        [[ $(workflow_strata_retry_record "$(dirname "$LOG_FILE")") == "$previous" ]] ||
+            die 'Previous install record changed.'
+    fi
+    # Download and authenticate Strata before the persistent install marker,
+    # sudo, package transactions, greeter or user-configuration writes.
+    if ! command -v python3 >/dev/null || ! command -v openssl >/dev/null; then
+        die 'Strata preflight needs python and openssl installed on minimal Arch.'
+    fi
+    work=$(mktemp -d)
+    trap 'if [[ -n $keeper ]]; then kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; fi; if [[ -n $run ]]; then sudo -k >/dev/null 2>&1 || true; fi; rm -rf -- "$work"; if [[ -n $run && ! -f $run/complete ]]; then printf "Incomplete install: %s. Restore the pre-install snapshot or consult the recovery guide.\n" "$run" >&2; fi' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
+    log 'Preflight: authenticating the locked Strata archive before system changes.'
+    if [[ -n $previous ]]; then
+        render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/integration.lua" "$work/expected-hyprland.lua" ||
+            die 'Cannot validate previous desktop stage.'
+        if ! cmp -s "$work/expected-hyprland.lua" "$HOME/.config/hypr/hyprland.lua" ||
+            ! cmp -s "$ROOT/config/greetd/config.toml" /etc/greetd/config.toml; then
+            die 'Previous desktop configuration changed; refusing automated recovery.'
+        fi
+    fi
+    strata_prepare "$work/strata"
+    if [[ -n $previous ]]; then
+        # Preserve the original evidence. Desktop stage allows only the
+        # reviewed managed files; applications must still be absent.
+        [[ ! -e $previous/original-install.lock && ! -L $previous/original-install.lock ]] ||
+            die 'Previous recovery marker already exists.'
+        mv -T -- "$lock" "$previous/original-install.lock" || die 'Cannot preserve original install lock.'
+    fi
+    mkdir -- "$lock" || die 'Previous or concurrent installation detected.'
+    run=$(mktemp -d -- "$(dirname "$LOG_FILE")/install.XXXXXXXX")
+    printf '%s\n' "$run" > "$lock/run"
+    printf '%s\n' "$LOG_FILE" > "$run/log-path"
+    if [[ -n $previous ]]; then printf '%s\n' "$previous" > "$run/retry-of"; fi
     workflow_inventory "$run" before
     cp -- "$ROOT/VERSION" "$run/installer-version"
     printf '%s\n' "$profile" > "$run/desktop-profile"
@@ -135,7 +190,7 @@ workflow_install() (
     local keeper_owner=$BASHPID
     sudo_keepalive "$keeper_owner" &
     keeper=$!
-    workflow_steps "$profile"
+    workflow_steps "$profile" "$work/strata"
     # No sudo timestamp while executing the LazyVim bootstrap or its plugins.
     kill "$keeper" 2>/dev/null || true
     wait "$keeper" 2>/dev/null || true
@@ -144,7 +199,6 @@ workflow_install() (
     log 'Stage 5: unprivileged editor and desktop profile setup.'
     strata_configure_portal
     lazy_commit=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit") || die 'Missing LazyVim pin.'
-    work=$(mktemp -d)
     lazyvim_prepare "$work/lazyvim" "$lazy_commit"
     lazyvim_install "$work/lazyvim" "$profile"
     cp -- "$HOME/.config/nvim/lazy-lock.json" "$run/lazy-lock.json"
