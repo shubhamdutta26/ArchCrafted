@@ -108,7 +108,8 @@
 "expand" = false
 
 ["widget"."network"]
-"peek" = true
+"peek" = false
+"show_label" = false
 
 ["widget"."tray"]
 "drawer" = true
@@ -139,6 +140,13 @@
 ["widget"."notifications"."actions"]
 "left" = "notification-dnd-toggle"
 "right" = "panel-toggle control-center notifications"
+
+["widget"."weather"]
+"peek" = false
+"show_condition" = false
+
+["widget"."davemhammer/tailscale:status"]
+"show_counts" = false
 
 ["wallpaper"]
 "directory" = "~/Pictures/Wallpapers"
