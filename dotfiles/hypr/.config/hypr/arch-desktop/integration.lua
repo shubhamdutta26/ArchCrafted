@@ -5,6 +5,8 @@ hl.config({ ecosystem = { no_update_news = true } })
 hl.env("TERMINAL", "kitty")
 hl.on("hyprland.start", function()
     hl.exec_cmd("noctalia")
+    -- First-login only: no service or recurring plugin re-enable.
+    hl.exec_cmd([[sh -c 'if [ -f "$HOME/.local/share/archcrafted/cheatsheet-first-login.lua" ] && [ -f "$HOME/.local/share/archcrafted/cheatsheet-first-login.py" ]; then exec python3 "$HOME/.local/share/archcrafted/cheatsheet-first-login.py"; fi']])
 end)
 -- 1. Menus and session
 hl.bind("SUPER + Space", hl.dsp.exec_cmd("noctalia msg panel-toggle launcher"), { description = "Open application launcher" })
