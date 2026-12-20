@@ -54,6 +54,11 @@ hl.window_rule({
     name = "scratchpad-border",
     match = { workspace = "special:magic" },
 
-    border_color = "rgb(EE0000)",
-    border_size = 3,
+    border_color = "rgb(EE0000)"
+})
+
+-- Scratchpad window dimensions
+hl.workspace_rule({
+    workspace = "special:magic",
+    gaps_out = 120,
 })
