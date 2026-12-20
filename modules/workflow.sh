@@ -82,6 +82,8 @@ workflow_steps() {
         # Official constrained appearance-sync authorization for this login user only.
         sudo -n /usr/bin/noctalia-greeter passwordless-sync enable "$(id -un)"
     fi
+    # Last privileged setup: no authentication changes during package/greeter transactions.
+    security_configure_fingerprint
 }
 workflow_user_setup() {
     local profile=$1

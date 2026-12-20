@@ -32,6 +32,8 @@ security_plan() {
     if [[ ${1:-vanilla} == personal ]]; then
         printf '  LocalSend: TCP/UDP 53317 from private/link-local IPv4 peers on Ethernet/Wi-Fi; no trusted-network detection.\n'
     fi
+    printf '  Fingerprint: fprintd, Noctalia lock, sudo and Polkit with password fallback; login and LUKS unchanged.\n'
+    printf '  Administrative biometric authentication carries fingerprint-hijacking risk. Enrollment is manual and root-only.\n'
     printf '  No sudoers, bootloader, disk encryption or Secure Boot changes.\n'
 }
 security_guard_config() {
@@ -94,6 +96,9 @@ security_activate_firewall() {
     security_verify_live_firewall
     log 'Firewall loaded and verified in the kernel; NetworkManager requires the firewall loader at startup.'
 }
+security_configure_fingerprint() {
+    sudo -n /usr/bin/python3 -B "$ROOT/scripts/setup-fingerprint.py" || die 'Fingerprint PAM setup failed; inspect the error before retrying.'
+}
 security_install() (
     local keeper='' backup rules units expected
     expected=$(security_rules_file "${1:-vanilla}") || die 'Invalid firewall profile.'
@@ -134,5 +139,6 @@ security_install() (
     units=$(systemctl list-unit-files --type=service --state=enabled --no-legend --plain) || die 'Cannot audit enabled system services.'
     log 'Enabled system services (review; no unrelated services changed):'
     log "$units"
+    if [[ ${2:-standalone} != prepared ]]; then security_configure_fingerprint; fi
     log 'Security configured; firewall active now, sysctl settings deferred until reboot. Verify after reboot.'
 )

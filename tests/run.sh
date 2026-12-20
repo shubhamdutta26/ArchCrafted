@@ -334,6 +334,8 @@ if (security_guard_config "$TMP/security" config/security/90-arch-desktop.conf) 
 ln -s "$TMP/security" "$TMP/security-link"
 if (security_guard_config "$TMP/security-link" config/security/90-arch-desktop.conf) >"$TMP/failure.out" 2>&1; then fail 'symlink accepted'; fi
 pass 'security configuration protection'
+python3 tests/test-fingerprint.py
+pass 'fingerprint PAM integration, conflict guards, idempotence and recovery'
 grep -Fq 'hook input priority filter; policy drop;' config/security/nftables.conf
 grep -Fq 'hook forward priority filter; policy drop;' config/security/nftables.conf
 grep -Fq 'hook output priority filter; policy accept;' config/security/nftables.conf
@@ -370,9 +372,10 @@ source "$ROOT/modules/workflow.sh"
     apps_install() { printf 'apps:%s\n' "$1"; }
     integration_install() { printf 'integration:%s\n' "$1"; }
     security_install() { printf 'security:%s:%s\n' "$1" "$2"; }
+    security_configure_fingerprint() { printf 'fingerprint\n'; }
     workflow_steps
 ) > "$TMP/stages"
-printf '%s\n' 'required:vanilla' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:vanilla:prepared' > "$TMP/expected-stages"
+printf '%s\n' 'required:vanilla' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:vanilla:prepared' 'fingerprint' > "$TMP/expected-stages"
 cmp -s "$TMP/stages" "$TMP/expected-stages"
 pass 'combined workflow order and deferred plugin bootstrap'
 (
@@ -381,6 +384,7 @@ pass 'combined workflow order and deferred plugin bootstrap'
     apps_install() { printf 'apps:%s\n' "$1"; }
     integration_install() { printf 'integration:%s\n' "$1"; }
     security_install() { printf 'security:%s:%s\n' "$1" "$2"; }
+    security_configure_fingerprint() { printf 'fingerprint\n'; }
     sudo() { printf '%s\n' "$*"; }
     greeter_repository_version() { printf '1.7.3-1\n'; }
     greeter_version_supported() { [[ $1 == 1.7.3-1 ]]; }
@@ -392,7 +396,7 @@ pass 'combined workflow order and deferred plugin bootstrap'
     personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
     workflow_steps personal
 ) > "$TMP/personal-stages"
-printf '%s\n' 'required:personal' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'personal-packages:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/setup-greetd-keyring.py" 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:personal:prepared' 'custom-greeter:install:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/install-personal-greeter.py" "-n /usr/bin/noctalia-greeter passwordless-sync enable $(id -un)" > "$TMP/expected-personal-stages"
+printf '%s\n' 'required:personal' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'personal-packages:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/setup-greetd-keyring.py" 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:personal:prepared' 'custom-greeter:install:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/install-personal-greeter.py" "-n /usr/bin/noctalia-greeter passwordless-sync enable $(id -un)" 'fingerprint' > "$TMP/expected-personal-stages"
 cmp -s "$TMP/personal-stages" "$TMP/expected-personal-stages"
 pass 'personal workflow uses prepared packages and preserves configuration ordering'
 (
@@ -401,6 +405,7 @@ pass 'personal workflow uses prepared packages and preserves configuration order
     apps_install() { printf 'apps:%s\n' "$1"; }
     integration_install() { printf 'integration:%s\n' "$1"; }
     security_install() { printf 'security:%s:%s\n' "$1" "$2"; }
+    security_configure_fingerprint() { printf 'fingerprint\n'; }
     personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
     greeter_repository_version() { printf '1.7.4-1\n'; }
     pacman() { [[ $* == '-Q noctalia-greeter' ]] || return 1; printf 'noctalia-greeter 1.7.4-1\n'; }

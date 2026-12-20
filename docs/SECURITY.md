@@ -26,6 +26,74 @@ existing desktop, remote SSH session, router, container host or VPN gateway.
 - Record enabled system services in the private installation log; never stop
   unrelated services or alter sudoers. Audit and remove unneeded services manually.
 
+## Fingerprint authentication
+
+Both profiles install the official `fprintd` package (which pulls in
+`libfprint`) unconditionally. No hardware probing, enrollment prompt, extra
+screen locker or explicitly enabled background service is required during
+installation. Noctalia handles the lock screen; its default fingerprint
+support remains enabled. The installer configures only sudo and Polkit PAM,
+using a shared three-attempt, ten-second timeout policy with password
+fallback. Account, session, and password PAM checks are retained; the shared
+fingerprint flow checks existing account lockout rules. It does not modify
+greetd, TTY login, global system-auth or LUKS. No fingerprints are stored in
+the repository.
+
+**Security trade-off:** fingerprint-only authorization for sudo/Polkit can
+authorize an unintended concurrent request (fingerprint hijacking;
+[CVE-2024-37408](https://wiki.archlinux.org/title/Fprint)).
+Password fallback and root-only enrollment do not eliminate this risk.
+Prefer password-only administrative authentication on security-sensitive
+systems. Never scan a finger without a visible, understood request.
+Enrollment/deletion is restricted to root; existing sudo authorization can
+still authorize enrollment. Biometric data is local to fprintd.
+
+After installation, enroll manually (only on supported hardware):
+
+```bash
+sudo fprintd-enroll -f right-index-finger "$USER"
+fprintd-verify
+```
+
+Test Noctalia lock with fingerprint and password, including suspend/resume.
+Test sudo with `sudo -k; sudo whoami` and Polkit with
+`pkexec --disable-internal-agent /usr/bin/id -u`, both with successful
+fingerprint and timeout/password fallback. A machine with no sensor or
+enrollment must still authenticate with the password. Check logout/login
+and any LUKS unlock remain passphrase-only. Verify the normal installed
+desktop update flow and its noninteractive sudo calls. A failed fingerprint
+authentication does not itself count as a failed password attempt.
+
+For existing installations, do not rerun the full installer. Review the
+security trade-off, ensure packages are present via a full upgrade if
+needed, and run:
+
+```bash
+sudo pacman -Syu --needed fprintd
+sudo /usr/bin/python3 -B scripts/setup-fingerprint.py
+```
+
+Routine updates do not automatically migrate an existing PAM configuration.
+The setup helper accepts the reviewed stock Arch sudo/Polkit stack or the
+tested managed stack; local custom PAM files and symlinks are refused.
+If upstream changes the defaults, review them rather than forcing a write.
+
+To restore password-only sudo and Polkit, keep a root recovery terminal
+open and run from the repository:
+
+```bash
+sudo /usr/bin/python3 -B scripts/setup-fingerprint.py --remove
+```
+
+This restores the reviewed stock sudo auth include and removes the managed
+Polkit override, fingerprint stack and enrollment restriction. It leaves
+the installed packages and enrolled fingerprints intact for screen unlocking.
+If the standard PAM stack was customized after installation, the helper
+refuses to overwrite it; restore the original configuration manually.
+To remove enrolled fingerprints, use `sudo fprintd-delete "$USER"` before
+removing the enrollment restriction, if desired. Keep the local recovery
+terminal available until password authentication is verified.
+
 ## Before reboot
 
 ```bash

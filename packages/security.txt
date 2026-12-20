@@ -1,2 +1,3 @@
-# Firewall package configured by the security component.
+# Firewall and fingerprint packages configured by the security component.
 nftables
+fprintd

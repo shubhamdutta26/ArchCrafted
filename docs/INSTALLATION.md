@@ -30,6 +30,10 @@ no sudoers changes. Under Arch's normal sudo timestamp policy initial sudo
 authentication should suffice, but a local custom policy can require another
 prompt or cause a noninteractive operation to fail. The installer invalidates
 its sudo timestamp before configuring the Strata file chooser and executing LazyVim plugins. No automatic reboot.
+Fingerprint packages are included in both profiles; enrollment is manual.
+The dedicated sudo/Polkit PAM configuration is installed after privileged setup,
+without changing login or LUKS. See [SECURITY.md](SECURITY.md#fingerprint-authentication)
+for the administrative authentication risk, tests and removal.
 The first boot and login are still manual. For a full personal install, the
 profile apply step requires the two offline LazyVim fallback files after the
 base editor bootstrap, even before LazyVim creates `lazyvim.json`. The files
