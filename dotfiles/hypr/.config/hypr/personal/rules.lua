@@ -48,3 +48,12 @@ hl.window_rule({
     move  = "20 monitor_h-120",
     float = true,
 })
+
+-- Scratchpad border (independent of theme)
+hl.window_rule({
+    name = "scratchpad-border",
+    match = { workspace = "special:magic" },
+
+    border_color = "rgb(EE0000)",
+    border_size = 3,
+})
