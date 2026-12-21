@@ -130,7 +130,7 @@ bindings. The vanilla keymap is unchanged.
 ## Top bar (Phase 3.1)
 
 The initial personal design uses a floating 34 logical-pixel top bar with square
-corners, no bar shadow, 8 px edge inset, 10 px end inset, 12 px padding, 6 px widget
+corners, bar shadow enabled, 8 px edge inset, 10 px end inset, 12 px padding, 6 px widget
 spacing and 96% opacity. The left lane shows workspaces only; the clock remains centered. The right
 lane retains the existing tray filters, status icons and session menu, but
 omits the control-center owl. Battery and volume show icons without numeric
