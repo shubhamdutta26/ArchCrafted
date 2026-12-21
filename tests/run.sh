@@ -345,6 +345,7 @@ ln -s "$TMP/security" "$TMP/security-link"
 if (security_guard_config "$TMP/security-link" config/security/90-arch-desktop.conf) >"$TMP/failure.out" 2>&1; then fail 'symlink accepted'; fi
 pass 'security configuration protection'
 python3 tests/test-fingerprint.py
+python3 tests/test-fingerprint-docked.py
 pass 'fingerprint PAM integration, conflict guards, idempotence and recovery'
 grep -Fq 'hook input priority filter; policy drop;' config/security/nftables.conf
 grep -Fq 'hook forward priority filter; policy drop;' config/security/nftables.conf

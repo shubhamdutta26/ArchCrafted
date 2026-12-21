@@ -39,6 +39,25 @@ fingerprint flow checks existing account lockout rules. It does not modify
 greetd, TTY login, global system-auth or LUKS. No fingerprints are stored in
 the repository.
 
+**Docked laptop behavior:** on each sudo/Polkit authentication the shared
+stack checks the ACPI lid state and DRM connector status. With the lid closed
+and a connected DP/HDMI/DVI/VGA/USB display, it skips fingerprint verification
+and immediately enters the existing password stack. Reopening the lid restores
+fingerprint-first authentication automatically. Internal eDP/LVDS/DSI panels
+and virtual outputs do not count as external displays. Desktop systems with
+no ACPI lid interface retain the original behavior, as do closed laptops
+without a detected external display. Actual hardware read errors or helper
+failures fall back to the password stack. Existing cached authorizations
+remain governed by sudo/Polkit. Noctalia's lock-screen fingerprint handling is
+independent and unchanged.
+
+The helper is installed as
+`/usr/local/lib/archcrafted-fingerprint-available.py` (root-owned, mode 0644)
+and invoked with the isolated system Python interpreter; it is not executed
+from the user-writable checkout. It reads kernel state only, never receives
+password tokens, and does not run a daemon or change PAM files when docking.
+The pre-authentication lockout check and password path remain in place.
+
 **Security trade-off:** fingerprint-only authorization for sudo/Polkit can
 authorize an unintended concurrent request (fingerprint hijacking;
 [CVE-2024-37408](https://wiki.archlinux.org/title/Fprint)).
@@ -74,8 +93,17 @@ sudo /usr/bin/python3 -B scripts/setup-fingerprint.py
 ```
 
 Routine updates do not automatically migrate an existing PAM configuration.
-The setup helper accepts the reviewed stock Arch sudo/Polkit stack or the
-tested managed stack; local custom PAM files and symlinks are refused.
+The setup helper accepts the reviewed stock Arch sudo/Polkit stack, the
+previous unconditional fingerprint stack and the new dock-aware stack.
+It installs the helper before switching the shared stack; local custom PAM
+files, unknown helper contents and unsafe ownership/symlinks are refused.
+No biometric re-enrollment is needed. Before migration, run
+`python3 tests/test-fingerprint.py` and
+`python3 tests/test-fingerprint-docked.py` without sudo. Keep a root recovery
+shell open while applying the change. With the lid closed and an external
+display connected, `sudo -k; sudo whoami` must request a password immediately.
+Reopen the lid and repeat to verify fingerprint authentication, then verify
+Polkit with `pkexec --disable-internal-agent /usr/bin/id -u` in each state.
 If upstream changes the defaults, review them rather than forcing a write.
 
 To restore password-only sudo and Polkit, keep a root recovery terminal
@@ -86,7 +114,7 @@ sudo /usr/bin/python3 -B scripts/setup-fingerprint.py --remove
 ```
 
 This restores the reviewed stock sudo auth include and removes the managed
-Polkit override, fingerprint stack and enrollment restriction. It leaves
+Polkit override, fingerprint stack, availability helper and enrollment restriction. It leaves
 the installed packages and enrolled fingerprints intact for screen unlocking.
 If the standard PAM stack was customized after installation, the helper
 refuses to overwrite it; restore the original configuration manually.

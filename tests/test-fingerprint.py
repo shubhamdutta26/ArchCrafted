@@ -16,7 +16,8 @@ with tempfile.TemporaryDirectory() as temp:
     etc = root / 'etc/pam.d'
     vendor = root / 'usr/lib/pam.d'
     polrules = root / 'etc/polkit-1/rules.d'
-    for directory in (etc, vendor, polrules, root / 'usr/lib/security'):
+    helper = root / fp.HELPER_REL
+    for directory in (etc, vendor, polrules, root / 'usr/lib/security', helper.parent):
         directory.mkdir(parents=True)
     (etc / 'sudo').write_text(fp.SUDO)
     (vendor / 'polkit-1').write_text(fp.POLKIT)
@@ -33,13 +34,15 @@ with tempfile.TemporaryDirectory() as temp:
     assert (etc / 'sudo').read_text() == fp.managed(fp.SUDO)
     assert (etc / 'polkit-1').read_text() == fp.managed(fp.POLKIT)
     assert (etc / 'archcrafted-fingerprint').read_text() == fp.PAM
+    assert helper.read_text() == fp.HELPER
+    assert helper.stat().st_mode & 0o777 == 0o644
     rule = polrules / '00-archcrafted-fingerprint-enroll.rules'
     assert rule.read_text() == fp.RULE
     assert 'max-tries=3 timeout=10' in fp.PAM
     assert fp.PAM.endswith('auth include system-auth\n')
     assert (vendor / 'polkit-1').read_text() == fp.POLKIT
     assert all(p.read_bytes() == content for p, content in login.items())
-    inodes = {p: p.stat().st_ino for p in (etc / 'sudo', etc / 'polkit-1', rule)}
+    inodes = {p: p.stat().st_ino for p in (etc / 'sudo', etc / 'polkit-1', rule, helper)}
     fp.apply(root, uid)
     assert all(p.stat().st_ino == ino for p, ino in inodes.items())
     fp.apply(root, uid, remove=True)
@@ -47,6 +50,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert not (etc / 'polkit-1').exists()
     assert not (etc / 'archcrafted-fingerprint').exists()
     assert not rule.exists()
+    assert not helper.exists()
     fp.apply(root, uid, remove=True)
     assert all(p.read_bytes() == content for p, content in login.items())
 
@@ -60,6 +64,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert (etc / 'sudo').read_text() == fp.SUDO
         assert not (etc / 'archcrafted-fingerprint').exists()
         assert not rule.exists()
+        assert not helper.exists()
 
     (etc / 'polkit-1').write_text('auth required pam_unix.so\n')
     refused()
@@ -83,6 +88,58 @@ with tempfile.TemporaryDirectory() as temp:
     fp.write = original_write
     fp.apply(root, uid)
     fp.apply(root, uid, remove=True)
+
+    # Explicit migration from the prior managed stack, without --remove or re-enrollment.
+    (etc / 'sudo').write_text(fp.managed(fp.SUDO))
+    (etc / 'polkit-1').write_text(fp.managed(fp.POLKIT))
+    shared = etc / 'archcrafted-fingerprint'
+    shared.write_text(fp.PAM_V1)
+    rule.write_text(fp.RULE)
+    legacy = {p: p.read_bytes() for p in (etc / 'sudo', etc / 'polkit-1', shared, rule)}
+
+    def broken_migration(path, text, owner):
+        if path == shared:
+            raise OSError('simulated shared-stack write failure')
+        original_write(path, text, owner)
+
+    fp.write = broken_migration
+    try:
+        fp.apply(root, uid)
+    except OSError:
+        pass
+    else:
+        raise AssertionError('Migration write failure ignored')
+    finally:
+        fp.write = original_write
+    assert all(p.read_bytes() == content for p, content in legacy.items())
+    assert not helper.exists()
+
+    # An unknown helper must be preserved; never let PAM invoke a foreign file.
+    helper.write_text('unmanaged helper')
+    try:
+        fp.apply(root, uid)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Unmanaged helper accepted')
+    assert helper.read_text() == 'unmanaged helper'
+    assert all(p.read_bytes() == content for p, content in legacy.items())
+    helper.unlink()
+    helper.symlink_to(shared)
+    try:
+        fp.apply(root, uid)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Symlink helper accepted')
+    assert helper.is_symlink()
+    helper.unlink()
+    fp.apply(root, uid)
+    assert shared.read_text() == fp.PAM
+    assert helper.read_text() == fp.HELPER
+    assert all(p.read_bytes() == content for p, content in legacy.items() if p != shared)
+    fp.apply(root, uid, remove=True)
+    assert not shared.exists() and not helper.exists() and not rule.exists()
 
 assert 'fprintd' in (ROOT / 'packages/security.txt').read_text().splitlines()
 print('Fingerprint fixture tests passed.')

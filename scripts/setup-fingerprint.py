@@ -6,7 +6,7 @@ import stat
 import sys
 import tempfile
 
-PAM = """#%PAM-1.0
+PAM_V1 = """#%PAM-1.0
 
 auth requisite pam_faillock.so preauth
 auth [success=ok default=2] pam_fprintd.so max-tries=3 timeout=10
@@ -14,6 +14,14 @@ auth required pam_env.so
 auth [success=done default=die] pam_faillock.so authsucc
 auth include system-auth
 """
+HELPER_REL = 'usr/local/lib/archcrafted-fingerprint-available.py'
+HELPER = Path(__file__).with_name('fingerprint-available.py').read_text()
+# The gate is NOT authentication: success is ignored, and any other result
+# jumps over exactly the three fingerprint-only lines to system-auth.
+PAM = PAM_V1.replace(
+    'auth [success=ok default=2]',
+    f'auth [success=ignore default=3] pam_exec.so quiet quiet_log /usr/bin/python3 -I -B /{HELPER_REL}\n'
+    'auth [success=ok default=2]', 1)
 RULE = """polkit.addRule(function(action, subject) {
     if (action.id == "net.reactivated.fprint.device.enroll") {
         return subject.user == "root"
@@ -83,12 +91,16 @@ def apply(root=Path('/'), uid=0, remove=False):
     etc = root / 'etc/pam.d'
     vendor = root / 'usr/lib/pam.d'
     polrules = root / 'etc/polkit-1/rules.d'
-    for directory in (etc, vendor, polrules):
+    helper = root / HELPER_REL
+    # Check every directory on the installed helper's path, not only its
+    # immediate parent. Never execute a helper from the user checkout in PAM.
+    for directory in (etc, vendor, polrules, root / 'usr',
+                      root / 'usr/local', helper.parent):
         checked(directory, uid, directory=True)
     sudo, polkit = etc / 'sudo', etc / 'polkit-1'
     shared = etc / 'archcrafted-fingerprint'
     rule = polrules / '00-archcrafted-fingerprint-enroll.rules'
-    old = {p: read(p, uid) for p in (sudo, polkit, shared, rule)}
+    old = {p: read(p, uid) for p in (sudo, polkit, shared, rule, helper)}
     vendor_text = read(vendor / 'polkit-1', uid)
     if vendor_text is None or rules(vendor_text) != rules(POLKIT):
         raise ValueError('Unreviewed vendor Polkit PAM stack; review manually.')
@@ -96,10 +108,12 @@ def apply(root=Path('/'), uid=0, remove=False):
         raise ValueError('Unreviewed sudo PAM stack; review manually.')
     if old[polkit] is not None and rules(old[polkit]) != rules(managed(POLKIT)):
         raise ValueError('Existing unmanaged Polkit PAM override; review manually.')
-    if old[shared] is not None and rules(old[shared]) != rules(PAM):
+    if old[shared] is not None and rules(old[shared]) not in (rules(PAM_V1), rules(PAM)):
         raise ValueError('Existing unmanaged fingerprint PAM stack; review manually.')
     if old[rule] is not None and old[rule].split() != RULE.split():
         raise ValueError('Existing unmanaged fingerprint enrollment rule; review manually.')
+    if old[helper] is not None and old[helper] != HELPER:
+        raise ValueError('Existing unmanaged fingerprint availability helper; review manually.')
     if not remove:
         checked(root / 'usr/lib/security/pam_fprintd.so', uid)
         # Do not silently enable biometric login through shared/login PAM stacks.
@@ -119,18 +133,19 @@ def apply(root=Path('/'), uid=0, remove=False):
                          ['auth', 'required', 'pam_faillock.so', 'authsucc']):
             if required not in auth:
                 raise ValueError('Unreviewed system-auth lockout/environment rules.')
-        # Enrollment restriction and shared stack must exist before either consumer.
-        targets = {rule: RULE, shared: PAM, polkit: managed(POLKIT), sudo: managed(SUDO)}
+        # Install the helper and enrollment restriction before enabling the new stack.
+        targets = {rule: RULE, helper: HELPER, shared: PAM,
+                   polkit: managed(POLKIT), sudo: managed(SUDO)}
     else:
         # Detach consumers first; never leave a PAM include pointing at a removed file.
-        targets = {sudo: SUDO, polkit: None, shared: None, rule: None}
+        targets = {sudo: SUDO, polkit: None, shared: None, helper: None, rule: None}
 
     changed = []
     try:
         for path, content in targets.items():
             before = old[path]
             # Preserve original formatting for reviewed semantically identical files.
-            if before == content or (before is not None and content is not None
+            if before == content or (path != helper and before is not None and content is not None
                     and (before.split() == content.split() if path == rule
                          else rules(before) == rules(content))):
                 continue
