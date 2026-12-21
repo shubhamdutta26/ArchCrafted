@@ -40,29 +40,28 @@ greeter_prepare_build_dependencies() {
 # track every installed package (including foreign packages), conservatively.
 # A failed or incomplete tree must never be mistaken for an unchanged ABI.
 greeter_dependency_inventory() {
-    local target tree names='' inventory
-    local -a roots=(noctalia-greeter base-devel git "$@") dependencies=()
-    if command -v pactree >/dev/null 2>&1; then
-        for target in "${roots[@]}"; do
-            if ! tree=$(pactree -lu -- "$target") || [[ -z $tree ]]; then
-                names=''
-                break
-            fi
-            names+="$tree"$'\n'
-        done
-        if [[ -n ${names:-} ]]; then
-            mapfile -t dependencies < <(printf '%s' "$names" | LC_ALL=C sort -u)
-            if inventory=$(pacman -Q -- "${dependencies[@]}") && [[ -n $inventory ]]; then
-                printf 'dependency-tree\n'
-                printf '%s\n' "$inventory" | LC_ALL=C sort -u | awk '$1 != "noctalia-greeter"'
-                return
-            fi
-        fi
-    fi
-    inventory=$(pacman -Q) || return 1
+    local tree inventory
+    local -a dependencies=()
+
+    tree=$(pactree -lu -- noctalia-greeter) || {
+        echo "Cannot resolve greeter runtime dependencies." >&2
+        return 1
+    }
+
+    [[ -n $tree ]] || return 1
+
+    mapfile -t dependencies < <(
+        printf '%s\n' "$tree" base-devel git "$@" |
+            LC_ALL=C sort -u
+    )
+
+    inventory=$(pacman -Q -- "${dependencies[@]}") || return 1
     [[ -n $inventory ]] || return 1
-    printf 'all-packages\n'
-    printf '%s\n' "$inventory" | LC_ALL=C sort -u | awk '$1 != "noctalia-greeter"'
+
+    printf 'greeter-runtime-and-build-packages\n'
+    printf '%s\n' "$inventory" |
+        LC_ALL=C sort -u |
+        awk '$1 != "noctalia-greeter"'
 }
 
 # Version alone cannot distinguish two builds of the same custom package.
