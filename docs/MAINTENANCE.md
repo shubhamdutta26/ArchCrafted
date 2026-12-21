@@ -283,6 +283,37 @@ rebuild for troubleshooting, remove only the fingerprint with
 `sudo rm -f -- /var/lib/archcrafted-greeter.fingerprint` and run the normal
 updater. Never remove the installed greeter to force a rebuild.
 
+### Nouveau hardware cursor compatibility
+
+On a hybrid Intel/NVIDIA laptop, external DP/HDMI outputs driven by Nouveau
+showed a flickering cursor that disappeared when stationary; the Intel eDP
+panel was unaffected. Forcing software cursors resolved it.
+
+The shared `dotfiles/hypr/.config/hypr/arch-desktop/integration.lua` checks
+`/sys/class/drm/card0...card63/device/uevent` for an exact
+`DRIVER=nouveau` line on config load. It sets
+`cursor.no_hardware_cursors = 1` only on machines with a Nouveau-bound DRM
+GPU, even when undocked. Other driver configurations retain their defaults.
+The setting is global to the Hyprland session (including Intel outputs on a
+hybrid laptop); software cursor rendering may incur a small overhead. No
+driver changes, packages, timers or background processes are introduced.
+
+To diagnose or retest after a Hyprland/Nouveau update:
+
+```bash
+grep -H '^DRIVER=' /sys/class/drm/card[0-9]*/device/uevent 2>/dev/null
+hyprctl eval 'hl.config({cursor = {no_hardware_cursors = 2}})'
+# Check stationary and moving cursors on external and internal displays.
+hyprctl reload   # restore the configured behavior
+hyprctl configerrors
+```
+
+If the defect is resolved upstream, test docking, undocking and suspend/resume
+on a Nouveau machine before retiring the workaround. An individual personal
+profile can override the setting later in its existing `~/.config/hypr/local.lua`
+without changing the repository. Use the normal local Stow/reviewed profile
+deployment workflow; do not rerun the installer to deploy this change.
+
 ### When to retire the custom greeter
 
 Prefer the official package once it meets the full personal-profile acceptance

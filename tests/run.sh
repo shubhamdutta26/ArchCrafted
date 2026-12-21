@@ -220,6 +220,16 @@ elif command -v texlua >/dev/null 2>&1; then
 else
     printf 'SKIP: Lua interpreter unavailable for Nord fallback test\n'
 fi
+# The shared module is used by both vanilla and personal profiles.
+if command -v nvim >/dev/null 2>&1; then
+    nvim --headless -u NONE -l tests/test-nouveau-cursor.lua
+elif command -v lua >/dev/null 2>&1; then
+    lua tests/test-nouveau-cursor.lua
+elif command -v texlua >/dev/null 2>&1; then
+    texlua tests/test-nouveau-cursor.lua
+else
+    printf 'SKIP: Lua interpreter unavailable for Nouveau cursor test\n'
+fi
 python3 tests/test-proton-startup.py
 python3 tests/test-greetd-keyring.py
 pass 'Proton VPN graphical environment and Secret Service readiness'

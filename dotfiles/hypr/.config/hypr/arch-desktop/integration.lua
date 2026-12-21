@@ -2,6 +2,24 @@
 -- arch-desktop: phase 2 integration
 -- Suppress only the upstream release-news dialog; updates remain enabled.
 hl.config({ ecosystem = { no_update_news = true } })
+
+-- Nouveau can lose the hardware cursor on external outputs of hybrid GPUs.
+-- Inspect bound DRM primary-device drivers once per config load, regardless
+-- of whether the external monitor is connected yet. Leave other GPUs alone.
+do
+    for card = 0, 63 do
+        local file = io.open("/sys/class/drm/card" .. card .. "/device/uevent", "r")
+        if file then
+            local device = file:read("*a")
+            file:close()
+            if device and ("\n" .. device .. "\n"):find("\nDRIVER=nouveau\n", 1, true) then
+                hl.config({ cursor = { no_hardware_cursors = 1 } })
+                break
+            end
+        end
+    end
+end
+
 hl.env("TERMINAL", "kitty")
 hl.on("hyprland.start", function()
     hl.exec_cmd("noctalia")
