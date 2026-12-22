@@ -23,15 +23,14 @@ glibc 2-1
 libgcc 1-1
 brave-bin 1-1
 PACKAGES
-# shellcheck disable=SC2317,SC2329
-command() {
-    if [[ $* == '-v pactree' ]]; then [[ ${TREE_MODE:-yes} != no ]]; else builtin command "$@"; fi
-}
 pactree() {
-    [[ $* == '-lu -- '* ]] || return 1
-    [[ ${TREE_MODE:-yes} != broken ]] || return 1
-    printf '%s\n' "${@: -1}"
-    if [[ ${*: -1} == noctalia-greeter ]]; then printf '%s\n' glibc libgcc; fi
+    [[ $* == '-lu -- noctalia-greeter' ]] || return 1
+    case ${TREE_MODE:-yes} in
+        no) return 127 ;;
+        broken) return 1 ;;
+        empty) return 0 ;;
+    esac
+    printf '%s\n' noctalia-greeter glibc libgcc
 }
 # Direct pacman calls are mocked here; privileged calls use the separate sudo mock.
 # shellcheck disable=SC2032
@@ -39,7 +38,7 @@ pacman() {
     [[ $1 == -Q ]] || return 99
     [[ ${INVENTORY_FAILURE:-no} != yes ]] || return 1
     shift
-    if (( $# == 0 )); then cat "$TMP/inventory"; return; fi
+    if (( $# == 0 )); then return 99; fi
     if [[ $1 == -- ]]; then shift; fi
     local target
     for target in "$@"; do
@@ -56,19 +55,13 @@ sed -i 's/glibc 3-1/glibc 2-1/' "$TMP/inventory"
 [[ $(greeter_build_fingerprint meson) == "$base" ]]
 printf '\n# fixture change\n' >> "$ROOT/packages/custom/noctalia-greeter/noctalia-greeter-square-corners.patch"
 [[ $(greeter_build_fingerprint meson) != "$base" ]]
-# The build is conservative without a complete dependency tree.
-TREE_MODE=no
-all=$(greeter_build_fingerprint meson)
-sed -i 's/brave-bin 2-1/brave-bin 3-1/' "$TMP/inventory"
-[[ $(greeter_build_fingerprint meson) != "$all" ]]
-TREE_MODE=broken
-[[ $(greeter_dependency_inventory meson) == all-packages$'\n'* ]]
-TREE_MODE=yes
-[[ $(greeter_dependency_inventory absent-tool) == all-packages$'\n'* ]]
-INVENTORY_FAILURE=yes
-if greeter_build_fingerprint meson; then exit 1; fi
-INVENTORY_FAILURE=no
-printf '%s\n' 'PASS: recipe, dependency-tree, unrelated package and conservative fallback fingerprints'
+# An incomplete dependency inventory must not authorize a skip.
+for mode in no broken empty; do
+    if TREE_MODE=$mode greeter_build_fingerprint meson >/dev/null 2>&1; then exit 1; fi
+done
+if greeter_dependency_inventory absent-tool >/dev/null 2>&1; then exit 1; fi
+if INVENTORY_FAILURE=yes greeter_build_fingerprint meson >/dev/null 2>&1; then exit 1; fi
+printf '%s\n' 'PASS: recipe, runtime dependency, unrelated package and fail-closed inventory fingerprints'
 
 # Mock root ownership while using real isolated files for atomic record tests.
 # shellcheck disable=SC2317,SC2329
