@@ -1,4 +1,9 @@
 -- Copy to ~/.config/hypr/local.lua on the target PC, if needed.
 -- The portable monitor fallback works without this file.
 -- hl.monitor({ output = "DP-1", mode = "preferred", position = "auto", scale = 1 })
+-- HiDPI laptop panel: set both, so the scale also survives lid close/reload.
+-- hl.monitor({ output = "eDP-1", mode = "preferred", position = "auto", scale = 1.5 })
+-- ARCH_DESKTOP_PANEL_SCALE = 1.5
+-- Prefer rounded corners? Uncomment (the bar/shell radius is set in Noctalia).
+-- hl.config({ decoration = { rounding = 10 } })
 -- hl.device({ name = "your-mouse-name", sensitivity = -0.5 })

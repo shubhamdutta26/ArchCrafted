@@ -37,6 +37,9 @@ local function lid_closed()
     return nil
 end
 
+-- Scale each panel had when it was disabled, so reopening the lid restores it.
+local panel_scales = {}
+
 local function sync_laptop_panel()
     -- Optional opt-out in machine-specific local.lua.
     if ARCH_DESKTOP_AUTO_LID == false then return end
@@ -47,7 +50,7 @@ local function sync_laptop_panel()
         local hardware = monitor.hardware_details
         if name and hardware and hardware.backend == "drm" then
             if name:match("^eDP%-") or name:match("^LVDS%-") or name:match("^DSI%-") then
-                panels[#panels + 1] = { name = name, enabled = monitor.enabled }
+                panels[#panels + 1] = { name = name, enabled = monitor.enabled, scale = monitor.scale }
             elseif monitor.enabled and not monitor.is_mirror then
                 external = true
             end
@@ -58,8 +61,12 @@ local function sync_laptop_panel()
     local disable = closed == true and external
     for _, panel in ipairs(panels) do
         if panel.enabled == disable then
+            if disable then panel_scales[panel.name] = panel.scale end
+            -- A config reload forgets the saved value; set this in local.lua
+            -- for a HiDPI panel, for example ARCH_DESKTOP_PANEL_SCALE = 1.5.
             hl.monitor({ output = panel.name, disabled = disable,
-                         mode = "preferred", position = "auto", scale = 1 })
+                         mode = "preferred", position = "auto",
+                         scale = panel_scales[panel.name] or ARCH_DESKTOP_PANEL_SCALE or 1 })
         end
     end
 end

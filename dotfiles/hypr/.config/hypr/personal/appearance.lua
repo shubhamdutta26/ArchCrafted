@@ -5,7 +5,7 @@ hl.config({
 		gaps_in = 5,
 		gaps_out = 10,
 
-		border_size = 1,
+		border_size = 2,
 
 		col = {
 			active_border = { colors = { "rgba(33ccffee)", "rgba(00ff99ee)" }, angle = 45 },
@@ -28,6 +28,10 @@ hl.config({
 		-- Change transparency of focused and unfocused windows
 		active_opacity = 1.0,
 		inactive_opacity = 1.0,
+
+		-- A faint dim makes the focused window easy to find.
+		dim_inactive = true,
+		dim_strength = 0.03,
 
 		shadow = {
 			enabled = true,

@@ -18,8 +18,16 @@ for file in "$name" "$name.sig"; do
 done
 # The keyring must be provisioned independently and contain only trusted release keys.
 gpgv --keyring "$keyring" "$work/$name.sig" "$work/$name"
-mkdir "$work/src"
-tar --extract --gzip --file "$work/$name" --directory "$work/src" --no-same-owner --no-same-permissions
-[[ -f $work/src/$layout/install.sh && ! -L $work/src/$layout/install.sh ]] || { echo 'Invalid release layout.' >&2; exit 1; }
-[[ $(cat "$work/src/$layout/VERSION") == "${tag#v}" ]] || { echo 'Signed release version mismatch.' >&2; exit 1; }
-bash "$work/src/$layout/install.sh" --install
+# The installed updater commands link into this checkout, so it must persist.
+releases=${XDG_DATA_HOME:-$HOME/.local/share}/archcrafted-releases
+[[ $releases == /* ]] || { echo 'XDG_DATA_HOME must be an absolute path.' >&2; exit 1; }
+mkdir -p -- "$releases"
+src=$(mktemp -d -- "$releases/$tag.XXXXXXXX")
+keep=''
+trap 'rm -rf -- "$work"; if [[ -z $keep ]]; then rm -rf -- "$src"; fi' EXIT
+tar --extract --gzip --file "$work/$name" --directory "$src" --no-same-owner --no-same-permissions
+[[ -f $src/$layout/install.sh && ! -L $src/$layout/install.sh ]] || { echo 'Invalid release layout.' >&2; exit 1; }
+[[ $(cat "$src/$layout/VERSION") == "${tag#v}" ]] || { echo 'Signed release version mismatch.' >&2; exit 1; }
+keep=1
+echo "Release checkout (keep it): $src/$layout"
+bash "$src/$layout/install.sh" --install

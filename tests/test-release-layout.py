@@ -21,7 +21,8 @@ class ReleaseLayout(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(prefix='archcrafted-release-')
         cls.addClassCleanup(tmp.cleanup)
         cls.work = Path(tmp.name)
-        cls.env = dict(os.environ, GNUPGHOME=str(cls.work / 'gnupg'))
+        cls.env = dict(os.environ, GNUPGHOME=str(cls.work / 'gnupg'),
+                       XDG_DATA_HOME=str(cls.work / 'data'))
         Path(cls.env['GNUPGHOME']).mkdir(mode=0o700)
         cls.run_cmd('gpg', '--batch', '--passphrase', '', '--quick-generate-key',
                     'Release Fixture <fixture@example.invalid>', 'ed25519', 'sign', '0')
@@ -111,6 +112,9 @@ cp -- "$FIXTURE_ASSETS/${url##*/}" "${@: -1}"
                 result = self.bootstrap(*flags)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn('fixture installer invoked', result.stdout)
+                checkout = next(line.split(': ', 1)[1] for line in result.stdout.splitlines()
+                                if line.startswith('Release checkout'))
+                self.assertTrue(Path(checkout, 'install.sh').is_file(), 'checkout was removed')
 
     def test_no_fallback_if_new_asset_missing(self):
         path = self.assets / f'archcrafted-{self.TAG}.tar.gz'

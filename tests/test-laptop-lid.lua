@@ -75,6 +75,11 @@ monitors[2].enabled = true; tick(); expect(1, "eDP-2", true)
 ARCH_DESKTOP_AUTO_LID = false; state = "open"; tick(); expect(1, "eDP-2", true)
 load_module(nil, {panel("DP-3", true)}); assert(not tick); expect(0)
 load_module("open", {panel("eDP-1", true), panel("HDMI-A-1", true)}); tick(); expect(0)
+-- Reopening the lid restores the panel's previous scale, not 1.
+load_module("open", {panel("eDP-1", true), panel("DP-3", true)})
+monitors[1].scale = 1.5
+state = "closed"; tick(); state = "open"; tick()
+assert(calls[#calls].disabled == false and calls[#calls].scale == 1.5)
 load_module("closed", {panel("eDP-1", true), panel("DP-3", true)}, true)
 assert(not tick and not unload); expect(0) -- verifier must not register timer or cleanup
 load_module("closed", {panel("eDP-1", true), panel("DP-3", true)})
