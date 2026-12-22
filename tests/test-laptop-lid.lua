@@ -53,9 +53,10 @@ local function expect(n, name, disabled, parse_rule)
     if n > 0 then
         assert(calls[n].output == name and calls[n].disabled == disabled)
         if parse_rule then
-            assert(calls[n].scale == nil and calls[n].position == nil)
+            assert(calls[n].scale == 1)
         else
-            assert(calls[n].scale == 1 and calls[n].position == "auto")
+            -- Never overwrite a user's mode/position from local.lua.
+            assert(calls[n].mode == nil and calls[n].position == nil)
         end
     end
 end

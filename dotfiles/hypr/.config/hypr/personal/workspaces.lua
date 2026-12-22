@@ -22,8 +22,9 @@ local function internal(name)
 end
 
 local function priority(m)
-    if internal(m.name) then return 2 end
+    -- An explicit choice wins, including the laptop panel.
     if primary and (m.name == primary or m.description == primary) then return 0 end
+    if internal(m.name) then return 2 end
     return 1
 end
 
@@ -116,6 +117,7 @@ local function sync()
     -- Wait for topology changes to settle, including the lid controller.
     if signature ~= observed then
         observed = signature
+        pending = true -- Reconcile even if the previous topology comes back.
         return
     end
     local target, first, total = allocation(names)

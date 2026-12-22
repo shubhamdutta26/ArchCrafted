@@ -62,11 +62,14 @@ local function sync_laptop_panel()
     for _, panel in ipairs(panels) do
         if panel.enabled == disable then
             if disable then panel_scales[panel.name] = panel.scale end
-            -- A config reload forgets the saved value; set this in local.lua
-            -- for a HiDPI panel, for example ARCH_DESKTOP_PANEL_SCALE = 1.5.
-            hl.monitor({ output = panel.name, disabled = disable,
-                         mode = "preferred", position = "auto",
-                         scale = panel_scales[panel.name] or ARCH_DESKTOP_PANEL_SCALE or 1 })
+            -- Hyprland merges this into the output's existing rule, so mode,
+            -- position and transform from local.lua survive. Omitted when
+            -- disabling; a nil scale keeps the rule's current value.
+            local scale
+            if not disable then
+                scale = panel_scales[panel.name] or ARCH_DESKTOP_PANEL_SCALE
+            end
+            hl.monitor({ output = panel.name, disabled = disable, scale = scale })
         end
     end
 end
@@ -91,7 +94,8 @@ if #lid_paths > 0 and os.getenv("ARCH_DESKTOP_VERIFY_CONFIG") ~= "1"
     end
     if external then
         for _, name in ipairs(panels) do
-            hl.monitor({ output = name, disabled = true })
+            -- Default scale for reopening; a rule in local.lua overrides it.
+            hl.monitor({ output = name, disabled = true, scale = 1 })
         end
     end
 end

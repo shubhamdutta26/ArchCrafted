@@ -368,12 +368,14 @@ else
 fi
 if command -v lua >/dev/null 2>&1; then
     lua "$ROOT/tests/test-laptop-lid.lua" "$stage/hypr/personal/monitors.lua"
+    lua "$ROOT/tests/test-workspaces.lua" "$stage/hypr/personal/workspaces.lua"
     lua "$ROOT/tests/test-screen-controls.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/monitors.lua"
     lua "$ROOT/tests/test-window-animations.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/animations.lua"
     lua "$ROOT/tests/test-terminal-clipboard.lua" "$stage/hypr/personal/keybindings.lua"
     lua "$ROOT/tests/test-keybind-cheatsheet.lua" "$stage/hypr"
 elif command -v texlua >/dev/null 2>&1; then
     texlua "$ROOT/tests/test-laptop-lid.lua" "$stage/hypr/personal/monitors.lua"
+    texlua "$ROOT/tests/test-workspaces.lua" "$stage/hypr/personal/workspaces.lua"
     texlua "$ROOT/tests/test-screen-controls.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/monitors.lua"
     texlua "$ROOT/tests/test-window-animations.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/animations.lua"
     texlua "$ROOT/tests/test-terminal-clipboard.lua" "$stage/hypr/personal/keybindings.lua"
