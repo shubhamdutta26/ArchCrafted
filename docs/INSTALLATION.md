@@ -218,18 +218,54 @@ The full personal desktop still installs. Failed package writes, invalid version
 metadata and custom build/provisioning failures remain fatal. On fallback the
 user profile is applied with `--no-greeter-sync`; use that flag if manually
 reapplying the profile until greeter provisioning and authorization are completed.
-On `--update`, normal Arch
-upgrades take priority: if the official version is still reviewed, the custom
-package is rebuilt when the recipe, dependency versions, installed executables
-or package integrity change, or when no trusted build fingerprint exists. A
-successful verified build records a root-owned fingerprint at
-`/var/lib/archcrafted-greeter.fingerprint`. The first update of an existing
-installation without that record builds once; unchanged subsequent updates skip
-compilation. If `pactree` (from `pacman-contrib`) is already installed, the updater
-tracks the installed greeter and build-tool dependency trees; otherwise it
-conservatively tracks all installed package versions, so unrelated upgrades can
-also trigger a rebuild. A failed fingerprint check never authorizes a skip.
-Builds still use synchronized databases for missing tools (no second refresh).
+On `--update`, normal Arch upgrades take priority. If the official version is
+still reviewed, the custom greeter is rebuilt only when the reviewed version,
+PKGBUILD or patches, tracked dependency versions, installed executables, or
+package integrity change; when the trusted record is missing or invalid; or
+when explicitly requested with `archcrafted-update --rebuild-greeter`.
+
+The tracked dependencies are the greeter's installed runtime dependency tree
+(queried with `pactree` from `pacman-contrib`) and the reviewed compiled-in
+inputs `nlohmann-json`, `stb` and `wayland-protocols`. Runtime dependency
+version changes remain a conservative rebuild trigger. Updating build-only
+tools such as Meson, Ninja, Git, GnuPG or `base-devel` alone does not trigger a
+rebuild. Those tools are still installed and checked when a build is actually
+required. Keep `GREETER_COMPILED_INPUTS` in `modules/greeter.sh` aligned with
+the relevant recipe inputs when reviewing a new upstream version. Bump the
+fingerprint schema when changes to the build procedure alter compilation
+inputs not represented by the PKGBUILD or patches.
+
+A successful verified build atomically records a root-owned fingerprint and
+its input snapshot at `/var/lib/archcrafted-greeter.fingerprint`. The first
+update with the new fingerprint format (including existing installations)
+rebuilds once; unchanged subsequent updates skip compilation, including after
+a reboot. The updater logs the reason for a rebuild and, for changed tracked
+inputs, a before/after diff of the previous verified and current inputs.
+A missing or incomplete dependency inventory never authorizes a skip, and
+the updater does not fall back to fingerprinting unrelated installed packages.
+Source signatures, checksums, installed-executable hashing, package integrity
+and downgrade protection remain required. Builds still use synchronized
+databases for missing tools (no second refresh).
+
+On an existing installation, recent updater logs are stored under
+`${XDG_STATE_HOME:-$HOME/.local/state}/arch-desktop/check.*.log`. To inspect
+the current record without starting another package transaction, run from the
+reviewed checkout:
+
+```bash
+sudo -v
+(
+    ROOT="$PWD"
+    source modules/common.sh
+    source modules/greeter.sh
+    inputs=$(greeter_build_inputs) || exit 1
+    record=$(greeter_installed_record "$inputs") || exit 1
+    greeter_fingerprint_matches "$record" && greeter_package_intact
+)
+```
+
+A successful check exits zero. For mismatches, the diagnostic explains the
+reason without rebuilding or writing to the package database.
 Otherwise, when the official version is unreviewed, the official upgrade
 is retained and a warning reports that custom appearance features may be
 unavailable. Do not use IgnorePkg or downgrade to preserve visual effects.

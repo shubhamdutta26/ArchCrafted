@@ -1,4 +1,7 @@
-# Additional reviewed greeter build tools (base-devel and git are core).
+# Additional reviewed greeter build requirements (base-devel and git are core).
+# nlohmann-json, stb and wayland-protocols are compiled inputs; the other
+# entries are build-only tools. Keep GREETER_COMPILED_INPUTS in modules/greeter.sh
+# aligned with the recipe. Do not fingerprint all build-tool versions.
 meson
 ninja
 nlohmann-json
