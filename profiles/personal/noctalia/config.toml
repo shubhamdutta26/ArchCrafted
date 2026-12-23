@@ -147,6 +147,7 @@
 
 ["widget"."davemhammer/tailscale:status"]
 "show_counts" = false
+"icon_color" = "primary"
 
 ["wallpaper"]
 "directory" = "~/Pictures/Wallpapers"
