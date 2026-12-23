@@ -59,6 +59,7 @@ Usage: bash install.sh [--check | --plan | --install | --update | --install-desk
   --install-security  Configure security after hardware and services, before reboot.
   --update   Full Arch upgrade, managed AUR apps and reviewed custom greeter; installed systems only.
              Add --full to recheck all managed targets, or --rebuild-greeter to force a reviewed personal rebuild.
+             Holds a temporary systemd idle/sleep inhibitor during the update.
   --install-updater  Link updater commands and install inactive repository notification units (no sudo).
   --configure-updater-widget  Opt in to Noctalia Arch Updater integration (graphical terminal, no sudo).
   --help     Show this help.
@@ -164,8 +165,17 @@ main() {
             security_install
             ;;
         --update)
-            prepare_action
-            workflow_update "$update_mode"
+            (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
+            [[ -t 0 ]] || die 'Run updates in an interactive terminal.'
+            command -v systemd-inhibit >/dev/null 2>&1 || die 'systemd-inhibit is required for safe updates.'
+            # Both the native launcher (including the widget) and direct
+            # install.sh --update use this one lock. Fail closed if logind
+            # refuses it; do not start the update without protection.
+            # shellcheck disable=SC2016
+            exec systemd-inhibit --what=idle:sleep --mode=block \
+                --who=ArchCrafted --why='ArchCrafted update' \
+                bash -c 'source "$1"; prepare_action; workflow_update "$2"' \
+                archcrafted-update "$ROOT/install.sh" "$update_mode"
             ;;
         --install-updater)
             (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
@@ -186,4 +196,8 @@ main() {
         *) die 'Unknown argument. Use --help.' ;;
     esac
 }
-main "$@"
+# The inhibited child sources this file to reuse setup and workflow functions
+# without running main again or taking a second inhibitor.
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    main "$@"
+fi

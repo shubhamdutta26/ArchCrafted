@@ -36,7 +36,10 @@ exit 1 means a failed/incomplete check (stderr diagnostic). It does not detect
 missing official optional packages, greeter fingerprint changes, unmanaged AUR
 packages or GitHub releases; those are separate from this package check. Fresh full
 installations enable read-only repository notifications; no unattended upgrades are installed. Continue reviewing Arch
-news, local repository changes and backups before updating.
+news, local repository changes and backups before updating. All update modes
+acquire a temporary systemd idle/sleep inhibitor, including direct
+`install.sh --update`; if it cannot be acquired, the update stops. See the
+[short-timeout acceptance test](SMART-UPDATER.md#suspend-protection-during-updates).
 
 ## Noctalia Arch Updater widget
 

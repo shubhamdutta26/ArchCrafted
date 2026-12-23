@@ -9,7 +9,7 @@ All filenames are relative to `scripts/`. Preview commands do not change live co
 | Script | Purpose | When / effects | Usage or options |
 |---|---|---|---|
 | `bootstrap.sh` | Downloads a tagged source release and signature, verifies with an independently trusted keyring, checks the version and launches the full installer. | Fresh installation; downloads and installs. | `bash scripts/bootstrap.sh OWNER/REPO TAG /absolute/keyring.gpg`; optional `--legacy-layout` |
-| `archcrafted-update.sh` | Invokes the full official upgrade, managed AUR upgrades and conditional reviewed greeter rebuild through `install.sh --update`. | Interactive user; privileged package changes. | `archcrafted-update`; `--full`; `--rebuild-greeter` |
+| `archcrafted-update.sh` | Invokes the full official upgrade, managed AUR upgrades and conditional reviewed greeter rebuild through `install.sh --update` (shared systemd idle/sleep inhibitor). | Interactive user; privileged package changes. | `archcrafted-update`; `--full`; `--rebuild-greeter` |
 | `archcrafted-checkupdates.sh` | Lists official and managed AUR package updates for the installed profile. | Read-only package check. | `archcrafted-checkupdates`; `--official`; `--aur` |
 | `archcrafted-checkrepo.sh` | Shell wrapper for the upstream repository status checker, used by the installed command and notification timer. | Read-only by default. | `archcrafted-checkrepo`; `--json`; `--notify` |
 | `repository_updates.py` | Compares local history/version with upstream main and published releases; optionally sends deduplicated notifications. Never pulls or merges. | Internal checker; notification mode writes user state. | Normally use `archcrafted-checkrepo`. |

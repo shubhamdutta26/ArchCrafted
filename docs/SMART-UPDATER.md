@@ -41,6 +41,65 @@ not necessarily newer versions. The checker does not detect missing optional
 changes. The system updater uses exit 2 for optional package failures; any
 nonzero status requires review. Some packages may already have changed.
 
+### Suspend protection during updates
+
+All three updater modes, including direct `bash install.sh --update` and the
+Noctalia widget, acquire an `idle:sleep` block inhibitor through the existing
+systemd-logind service before running the update workflow. If the inhibitor
+cannot be acquired, the update stops rather than proceeding unprotected.
+The lock is released when the inhibited command ends, including a nonzero exit.
+No new package, daemon, privilege rule or desktop preference is required.
+Read-only checks, help, installation and other maintenance actions are not
+inhibited.
+
+The inhibitor is intended to prevent automatic suspend through logind. It does
+not disable the lock screen or display blanking, and does not block shutdown,
+forced sleep, low-level lid-switch handling that ignores inhibitors, or power
+loss. Keep the laptop open/on reliable power and do not manually suspend or
+reboot during an update. See [systemd-inhibit(1)](https://www.freedesktop.org/software/systemd/man/latest/systemd-inhibit.html).
+
+**Safe native acceptance test (no package changes):**
+
+1. Save open work, confirm no update is running, connect AC power, and make sure
+   Noctalia caffeine and unrelated sleep inhibitors are off. In Noctalia's Idle
+   settings, temporarily set the suspend behavior timeout to 60 seconds (or the
+   shortest available value). Record the original setting first; the tracked
+   personal profile uses 900 seconds. With no inhibitor, confirm the test PC
+   really suspends after that timeout, then wake and unlock it.
+2. In a terminal run the same inhibitor used by the updater, with a harmless
+   command instead of a package transaction:
+
+   ```bash
+   systemd-inhibit --what=idle:sleep --mode=block \
+       --who=ArchCrafted --why='ArchCrafted update' sleep 180
+   ```
+
+3. While the sleep command runs, check from a second terminal:
+
+   ```bash
+   systemd-inhibit --list --no-pager
+   ```
+
+   Confirm `ArchCrafted`, `idle:sleep`, `ArchCrafted update`, and `block` are
+   listed together. Leave the computer untouched for longer than the configured
+   suspend timeout but less than 180 seconds. The display may lock or turn off,
+   but the machine must remain awake. Wake the display, not the computer, and
+   inspect `journalctl -b -u systemd-suspend.service --no-pager` for any suspend
+   during the test interval.
+4. Let the dummy command finish (or interrupt only that dummy with Ctrl+C).
+   Confirm the ArchCrafted entry is gone, and confirm idle suspend works again
+   after fresh user activity and another idle interval. Restore the original
+   Noctalia timeout even if any check fails.
+5. On the next planned real update, confirm the same lock appears for the
+   whole update and disappears afterward. Do not deliberately interrupt a
+   package transaction to test failure handling.
+
+If the desktop still suspends with the lock held, do not mark native acceptance
+as passed. Investigate the installed Noctalia/logind versions and sleep path
+before relying on unattended updates. Offline tests verify routing, arguments,
+failure behavior and status propagation with a mock inhibitor; they do not
+exercise real logind or Noctalia.
+
 ### Greeter behavior
 
 The first update without a trusted fingerprint builds the custom greeter;
@@ -163,6 +222,7 @@ Then verify in the installed graphical session:
 | --- | --- |
 | CLI launchers from home | All three resolve to this checkout; help/status commands work. |
 | Read-only checks | Official, AUR and combined commands exit 0 with consistent results when repository state is unchanged; failures return nonzero, not a successful empty list. |
+| Suspend protection | Pass the harmless short-timeout inhibitor test above, then check the inhibitor during the next planned real update. |
 | Routine update | After review, `sudo -v; time archcrafted-update`; no unexpected greeter rebuild on unchanged inputs, no redundant managed package transactions. |
 | Widget setup | Preview is non-mutating; apply only after confirmation; run twice and verify idempotence. Existing bar layout and other settings remain intact. |
 | Widget check | Refresh from UI; compare official and managed AUR rows with CLI. Allow for metadata changes between checks. |

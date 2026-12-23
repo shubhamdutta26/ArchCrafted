@@ -13,4 +13,5 @@ esac
 [[ -t 0 ]] || { printf '%s\n' 'Run in an interactive terminal.' >&2; exit 1; }
 script=$(realpath -e -- "${BASH_SOURCE[0]}")
 ROOT=$(cd -- "$(dirname -- "$script")/.." && pwd -P)
+# The shared --update entry point acquires the idle/sleep inhibitor.
 exec bash "$ROOT/install.sh" "${args[@]}"

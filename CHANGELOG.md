@@ -2,6 +2,8 @@
 
 ## 0.8.0-rc.1
 
+- Protect interactive system updates with a temporary systemd idle/sleep block inhibitor at the shared installer entry point. Abort if the inhibitor is unavailable; keep read-only checks and Noctalia preferences unchanged. Add offline routing/failure fixtures and a short-timeout native acceptance test.
+
 - Seed the Noctalia Arch Updater, Weather and World Clock on fresh installs; the personal profile adds Tailscale and Home Assistant in the right lane. Enable the repository-check timer, keep upgrades interactive and preserve user plugin choices on later profile application.
 
 - Consolidate smart updater setup, scope, recovery and native acceptance documentation; record staged test evidence separately from final widget and release gates.
