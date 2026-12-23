@@ -247,6 +247,19 @@ Source signatures, checksums, installed-executable hashing, package integrity
 and downgrade protection remain required. Builds still use synchronized
 databases for missing tools (no second refresh).
 
+If a custom rebuild fails during an update (dependency downloads, the isolated
+build, or validation of its output before installation), the updater checks
+the package database, clears the old fingerprint, and reinstalls the signed
+official `noctalia-greeter` from the already synchronized repositories. The
+only permitted downgrade is the reviewed custom release to its matching
+official base release. If the official version and package integrity verify,
+the updater warns that custom appearance may be unavailable and continues
+with Yay, Brave and personal AUR updates. Later updates retry the reviewed
+custom build. Failed package writes, invalid versions, explicitly interrupted
+builds, unsafe build state or a failed official recovery stop the updater instead.
+No desktop preferences, login services or authentication settings are changed
+by this fallback; the original clean-install record is not rewritten.
+
 On an existing installation, recent updater logs are stored under
 `${XDG_STATE_HOME:-$HOME/.local/state}/arch-desktop/check.*.log`. To inspect
 the current record without starting another package transaction, run from the
@@ -276,11 +289,22 @@ fallback installation or update its original mode record; verify that transition
 separately before enabling custom sync. A manual `pacman -Syu` can also replace
 the customized package when the official version increases.
 
-From a TTY, after confirming the local package databases and installed libraries
-are consistent with a completed full upgrade, the matching signed official
-package can be reinstalled with `sudo pacman -S extra/noctalia-greeter`
-(review any downgrade prompt). Do not refresh the database alone or install an
-incompatible version. Restore a snapshot if consistency cannot be established.
+**Manual recovery if the graphical login fails:** press **Ctrl+Alt+F2** to
+open a text console (TTY) and log in with your normal username and password.
+After confirming that no other package manager is running and the local
+databases and libraries are consistent with a completed full upgrade, run:
+
+```bash
+sudo pacman -S noctalia-greeter
+pacman -Q noctalia-greeter
+sudo pacman -Qkk noctalia-greeter
+```
+
+Review any downgrade prompt (from the custom release to its matching official
+release). Reboot manually only after a successful recovery. If the upgrade
+was interrupted, or reinstalling/verifying the package fails, stop and
+inspect the package manager log rather than rebooting or refreshing the
+database alone. Restore a snapshot if consistency cannot be established.
 For the originally tested version, a cached signed official package can be
 restored with `sudo pacman -U /var/cache/pacman/pkg/noctalia-greeter-1.7.3-1-x86_64.pkg.tar.zst`
 only when compatible with installed libraries. Keep a VM snapshot. No login

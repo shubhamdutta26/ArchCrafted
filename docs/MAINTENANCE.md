@@ -197,7 +197,7 @@ or unmanaged launcher/unit files are rejected rather than overwritten.
 
    | Exit/result | Response |
    | --- | --- |
-   | 0 | Review warnings too; an unsupported custom greeter can fall back to official. |
+   | 0 | Review warnings too; an unsupported or failed custom greeter build can fall back to official. |
    | 2 | Required update completed but optional packages failed. Read the report and correct the cause. |
    | Other nonzero | Stop and inspect the log. Some changes may already be installed. |
 
@@ -277,6 +277,13 @@ new official package and warns that custom appearance can be missing. A fresh
 personal installation also retains the official package, skips custom greeter
 provisioning, disables automatic greeter sync and records the fallback. Do not freeze or
 blindly downgrade the greeter. Do not restart greetd from an active session.
+
+If a reviewed custom rebuild fails before its package is installed during an
+update, the updater restores and verifies the matching official package and
+continues AUR updates. If Pacman fails or verification fails, stop and inspect
+the log. If graphical login is unavailable, use Ctrl+Alt+F2 and
+`sudo pacman -S noctalia-greeter` after a consistent full upgrade; see the
+[manual recovery steps](INSTALLATION.md#personal-greeter-package-maintenance).
 
 Routine updates skip rebuilding a current custom greeter only if its root-owned
 build fingerprint and package integrity match. A missing fingerprint triggers
