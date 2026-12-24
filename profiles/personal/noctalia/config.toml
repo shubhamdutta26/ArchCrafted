@@ -16,7 +16,7 @@
 "shadow" = true
 "start" = ["workspaces"]
 "thickness" = 34
-"widget_spacing" = 6
+"widget_spacing" = 10
 "capsule_radius" = 6.0
 
 ["control_center"]
@@ -116,15 +116,15 @@
 "hidden" = ["nm-applet", "blueman"]
 
 ["widget"."workspaces"]
-"style" = "regular"
+"style" = "minimal"
 "hide_when_empty" = false
 "empty_color" = "surface_container"
-"capsule_radius" = 6.0
+"capsule_radius" = 0.0
 "active_pill_size" = 1.0
 "inactive_pill_size" = 1.0
 
 ["widget"."active_window"]
-"capsule_radius" = 6.0
+"capsule_radius" = 0.0
 "max_length" = 180
 "title_scroll" = "on_hover"
 
@@ -147,6 +147,7 @@
 
 ["widget"."davemhammer/tailscale:status"]
 "show_counts" = false
+"icon_color" = "primary"
 
 ["wallpaper"]
 "directory" = "~/Pictures/Wallpapers"

@@ -181,6 +181,28 @@ workflow_installed_profile() {
     fi
     case $profile in personal|vanilla) printf '%s\n' "$profile" ;; *) die 'Invalid installed profile.' ;; esac
 }
+workflow_news_review() {
+    # Keep the review before any package writes or sudo prompt. A declined
+    # review stops the update; read-only CLI commands never call this helper.
+    python3 "$ROOT/scripts/review-arch-news.py" "$(dirname "$LOG_FILE")" 2>&1 | tee -a "$LOG_FILE"
+}
+
+workflow_pacdiff_report() {
+    local pending
+    # The full upgrade installs pacman-contrib if necessary. Output-only mode
+    # lists config files without launching an editor or modifying anything.
+    if ! pending=$(sudo -n pacdiff -o --nocolor 2>&1); then
+        log 'WARNING: Could not check pending package configuration files. Run sudo pacdiff -o manually.'
+        [[ -z $pending ]] || log "$pending"
+    elif [[ -n $pending ]]; then
+        log 'WARNING: Package configuration files need review (no changes made):'
+        log "$pending"
+        log 'Compare and merge manually; see docs/MAINTENANCE.md.'
+    else
+        log 'No pending .pacnew, .pacsave or .pacorig files reported by pacdiff.'
+    fi
+}
+
 workflow_update() (
     local keeper='' personal=false profile mode=${1:-routine} package_mode=update greeter_mode=''
     local -a upgrade_targets=()
@@ -200,6 +222,7 @@ workflow_update() (
     fi
     # Migrate existing installs during the full transaction, never with a partial upgrade.
     if ! pacman -Q -- pacman-contrib >/dev/null 2>&1; then upgrade_targets+=(pacman-contrib); fi
+    workflow_news_review || die 'Arch news review incomplete; update stopped before package changes.'
     sudo -v
     (while sleep 30; do sudo -n -v || exit; done) &
     keeper=$!
@@ -209,7 +232,7 @@ workflow_update() (
     if [[ $personal == true ]]; then
         personal_reset_failures
         personal_official_install "$package_mode" "${upgrade_targets[@]}"
-        greeter_install_custom update "$greeter_mode" 2>&1 | tee -a "$LOG_FILE"
+        greeter_update "$greeter_mode" 2>&1 | tee -a "$LOG_FILE"
     else
         sudo -n pacman -Syu --needed --noconfirm -- "${upgrade_targets[@]}" 2>&1 | tee -a "$LOG_FILE"
     fi
@@ -226,6 +249,7 @@ workflow_update() (
         personal_aur_install
         personal_report "${LOG_FILE}.optional-failures.txt"
     fi
+    workflow_pacdiff_report
     if (( ${#PERSONAL_FAILURES[@]} )); then
         log 'System update completed with personal package failures; see the optional failure report.'
         exit 2

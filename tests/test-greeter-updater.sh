@@ -158,6 +158,7 @@ printf '%s\n' 'PASS: root-owned atomic stamp, missing/unsafe record and altered 
 # mocked; the sudo pacman mock stops before the first build transaction.
 # shellcheck disable=SC2317,SC2329
 greeter_repository_version() { printf '%s\n' "${REPO_VERSION:-$GREETER_BASE_VERSION}"; }
+personal_official_download() { :; }
 vercmp() { printf '%s\n' "${COMPARISON:-0}"; }
 greeter_installed_stamp() {
     [[ ${STAMP_FAILURE:-no} != yes ]] || return 1
@@ -168,7 +169,7 @@ greeter_record_fingerprint "$record"
 : > "$TMP/build-calls"
 # Test the exact Meson update that caused unnecessary compilation.
 sed -i 's/^meson 1-1$/meson 2-1/' "$TMP/inventory"
-greeter_install_custom update > "$TMP/result"
+greeter_update > "$TMP/result"
 grep -Fq 'skipping rebuild' "$TMP/result"
 [[ ! -s $TMP/build-calls ]]
 for scenario in missing changed binary damaged inventory executable legacy version; do
@@ -210,7 +211,7 @@ grep -Fq 'explicitly requested' "$TMP/result"
 grep -Fq 'fixture reached build dependency transaction' "$TMP/result"
 [[ $(wc -l < "$TMP/build-calls") == 1 ]]
 : > "$TMP/build-calls"
-REPO_VERSION=1.7.4-1 greeter_install_custom update force > "$TMP/result"
+REPO_VERSION=1.7.4-1 greeter_update force > "$TMP/result"
 grep -Fq 'retaining the official upgrade' "$TMP/result"
 [[ ! -s $TMP/build-calls ]]
 if (COMPARISON=-1; greeter_install_custom update force) > "$TMP/result" 2>&1; then exit 1; fi

@@ -32,6 +32,14 @@ See [release readiness](docs/RELEASE.md) for evidence and remaining gates and
 
 Keep vanilla appearance defaults unchanged except for the shared terminal migration and complete native acceptance before marking a phase done.
 
+## Deferred security improvements
+
+- [ ] **AUR recipe review (deferred):** Show the PKGBUILD diff and other changed
+  AUR build/install files before building or updating a changed recipe. Require
+  explicit approval before executing it; do not silently approve new or
+  changed recipes. Preserve normal official Pacman updates and unchanged AUR
+  recipe handling. Test declined reviews and dependency recipes.
+
 ## After release
 
 - Maintain reviewed upstream pins and verify compatibility after Arch updates.

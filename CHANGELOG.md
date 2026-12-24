@@ -2,6 +2,12 @@
 
 ## 0.8.0-rc.1
 
+- Add opt-in, guarded Snapper setup for the reviewed single-device Btrfs @ layout with a separate systemd-boot ESP. Pair native snap-pac hooks with verified EFI copies and a sibling @snapshots mount; preserve home, logs and cache subvolumes. Document live-USB recovery, independent backups, retention and offline test coverage; native installation and rollback acceptance pending.
+
+- Review recent official Arch news before update transactions, prompting only on the first or changed feed (or unavailable news). List pending package configuration files with output-only pacdiff after updates, preserving the package result and leaving AUR recipe approval unchanged. Add offline tests; live feed and native update acceptance pending.
+
+- Restore and verify the matching official Noctalia greeter when a reviewed custom rebuild fails before installation during an update; warn and continue AUR updates. Keep package-write failures and unsafe recovery fatal, preserve custom-build retries, and document TTY recovery. Add offline failure-path fixtures; native login acceptance pending.
+
 - Protect interactive system updates with a temporary systemd idle/sleep block inhibitor at the shared installer entry point. Abort if the inhibitor is unavailable; keep read-only checks and Noctalia preferences unchanged. Add offline routing/failure fixtures and a short-timeout native acceptance test.
 
 - Seed the Noctalia Arch Updater, Weather and World Clock on fresh installs; the personal profile adds Tailscale and Home Assistant in the right lane. Enable the repository-check timer, keep upgrades interactive and preserve user plugin choices on later profile application.

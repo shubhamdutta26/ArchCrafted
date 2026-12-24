@@ -4,6 +4,8 @@ ArchCrafted manages official Arch packages, selected AUR targets and the
 reviewed personal Noctalia Greeter. The optional Noctalia Arch Updater plugin
 is a front end, not a separate package manager. Repository notifications are
 independent of package updates. Nothing installs automatically in the background.
+Optional [Snapper setup](SNAPSHOTS.md) uses native Pacman hooks, so snapshots
+and EFI backup protection also cover direct Pacman transactions.
 
 ## Existing installation
 
@@ -40,6 +42,26 @@ not necessarily newer versions. The checker does not detect missing optional
 *official* packages, all unmanaged AUR packages, greeter rebuild needs or Git
 changes. The system updater uses exit 2 for optional package failures; any
 nonzero status requires review. Some packages may already have changed.
+
+### Update hygiene
+
+All three update modes fetch recent headlines and article links from the
+[official Arch news RSS feed](https://archlinux.org/feeds/news/) before sudo
+authorization or package transactions. The first run and any changed feed
+require one explicit acknowledgement after review; an unchanged, previously
+acknowledged feed does not prompt again. The newest headline is still shown.
+If the fetch fails, review [Arch news](https://archlinux.org/news/) manually
+and explicitly choose whether to continue. Declining stops before package
+changes; a failed fetch is never cached as reviewed. The feed covers recent
+news only, so check older announcements after extended gaps between updates.
+The acknowledgement is private per user, not a guarantee that manual steps
+were completed. No AUR recipe approval behavior is changed.
+
+After official, greeter and AUR operations complete, including reported
+optional AUR failures, `sudo pacdiff -o --nocolor` lists pending .pacnew,
+.pacsave and .pacorig files. It never merges files. If the scan fails, the
+updater warns and preserves the package-update result. Consult
+[maintenance](MAINTENANCE.md) to reconcile configuration changes manually.
 
 ### Suspend protection during updates
 
@@ -108,10 +130,19 @@ trigger another one-time rebuild. A subsequent unchanged run should report
 `Reviewed personal greeter ... is current; skipping rebuild.` The fingerprint
 is root-owned at `/var/lib/archcrafted-greeter.fingerprint` (mode 0600).
 Changes to reviewed build inputs, tracked dependency versions, installed
-executables or failed integrity checks can trigger rebuilding. Without
-`pactree`, all installed versions are conservatively tracked. Unreviewed
+executables or failed integrity checks can trigger rebuilding. An incomplete
+`pactree` inventory cannot authorize a skip. Unreviewed
 upstream greeter versions retain the official fallback; do not downgrade or
 bypass the guard to keep appearance features. See [package maintenance](PACKAGE-MAINTENANCE.md).
+
+If a reviewed build fails before installing the custom package, the updater
+reinstalls and verifies the matching official greeter using the existing
+repository databases, warns about lost custom features and continues the AUR
+updates. A subsequent update retries the custom build. If package writes or
+fallback verification fail, it stops rather than reporting success. If the
+graphical login is unavailable, press Ctrl+Alt+F2, log in and use
+`sudo pacman -S noctalia-greeter` after confirming a consistent completed
+official upgrade. See [manual recovery](INSTALLATION.md#personal-greeter-package-maintenance).
 
 ## Noctalia widget on fresh installations
 

@@ -1,6 +1,6 @@
 # ArchCrafted script reference
 
-Source: ArchCrafted 0.8.0-rc.1 repository archive supplied December 20, 2026, plus the subsequent fingerprint patch. This covers all 40 scripts (39 original plus `setup-fingerprint.py`), excluding generated caches.
+Reference for the tracked ArchCrafted scripts, excluding generated caches.
 
 All filenames are relative to `scripts/`. Preview commands do not change live configuration or packages, but may perform network reads or create temporary files. Run from a trusted checkout.
 
@@ -10,6 +10,7 @@ All filenames are relative to `scripts/`. Preview commands do not change live co
 |---|---|---|---|
 | `bootstrap.sh` | Downloads a tagged source release and signature, verifies with an independently trusted keyring, checks the version and launches the full installer. | Fresh installation; downloads and installs. | `bash scripts/bootstrap.sh OWNER/REPO TAG /absolute/keyring.gpg`; optional `--legacy-layout` |
 | `archcrafted-update.sh` | Invokes the full official upgrade, managed AUR upgrades and conditional reviewed greeter rebuild through `install.sh --update` (shared systemd idle/sleep inhibitor). | Interactive user; privileged package changes. | `archcrafted-update`; `--full`; `--rebuild-greeter` |
+| `review-arch-news.py` | Fetches official news and requests acknowledgement only when needed before package updates. | Private per-user state; called interactively by the updater. | Normally use `archcrafted-update`. |
 | `archcrafted-checkupdates.sh` | Lists official and managed AUR package updates for the installed profile. | Read-only package check. | `archcrafted-checkupdates`; `--official`; `--aur` |
 | `archcrafted-checkrepo.sh` | Shell wrapper for the upstream repository status checker, used by the installed command and notification timer. | Read-only by default. | `archcrafted-checkrepo`; `--json`; `--notify` |
 | `repository_updates.py` | Compares local history/version with upstream main and published releases; optionally sends deduplicated notifications. Never pulls or merges. | Internal checker; notification mode writes user state. | Normally use `archcrafted-checkrepo`. |
@@ -62,6 +63,8 @@ All filenames are relative to `scripts/`. Preview commands do not change live co
 | `setup-greetd-keyring.py` | Adds optional GNOME Keyring PAM hooks to standard greetd, backs up prior config and refuses nonstandard stacks. Unlocks keyring on password login; does not enable fingerprint login. | Privileged optional personal installer step. | Installer-managed. |
 | `enable-localsend-firewall.sh` | Migrates the reviewed managed vanilla nftables config to the personal LocalSend policy, validates it and activates it. | Manual user with sudo; changes live firewall. | `bash scripts/enable-localsend-firewall.sh` |
 | `r-system-dependencies.sh` | Installs optional system libraries used to compile native R packages; separate from full-install manifests. | User preview/check; install performs full upgrade. | `--plan` (default); `--check`; `--install` |
+| `setup-snapshots.py` | Opt-in Snapper setup for the reviewed Btrfs @ layout and separate systemd-boot FAT32 ESP; refuses conflicting setups. | Root; read-only check by default, apply changes fstab and creates independent snapshot storage and hooks. | `sudo /usr/bin/python3 -I -B scripts/setup-snapshots.py --check`; `--apply` |
+| `archcrafted-boot-backup.py` | Root-owned Pacman hook helper; copies only the mounted ESP into protected Btrfs storage, with phase and checksum verification. | Internal helper installed by snapshot setup; read-only verification of selected snapshot backup. | Refer to [SNAPSHOTS.md](SNAPSHOTS.md); do not run copy manually without understanding its snapshot phase. |
 
 ## Release engineering
 
