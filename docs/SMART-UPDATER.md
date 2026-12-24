@@ -4,6 +4,8 @@ ArchCrafted manages official Arch packages, selected AUR targets and the
 reviewed personal Noctalia Greeter. The optional Noctalia Arch Updater plugin
 is a front end, not a separate package manager. Repository notifications are
 independent of package updates. Nothing installs automatically in the background.
+Optional [Snapper setup](SNAPSHOTS.md) uses native Pacman hooks, so snapshots
+and EFI backup protection also cover direct Pacman transactions.
 
 ## Existing installation
 

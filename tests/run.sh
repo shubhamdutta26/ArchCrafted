@@ -547,6 +547,8 @@ bash tests/test-greeter-fallback.sh
 pass 'failed custom greeter rebuild recovery and AUR continuation'
 python3 tests/test-arch-news.py
 pass 'official news review, acknowledgement and config-file reporting'
+python3 tests/test-snapshot-setup.py
+pass 'opt-in snapshot layout, boot backup and guarded fstab fixtures'
 
 if (( EUID != 0 )); then
     python3 tests/test-greeter-theme-handoff.py

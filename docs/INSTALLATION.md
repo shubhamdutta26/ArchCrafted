@@ -5,6 +5,8 @@ install on your existing workstation. Take a snapshot of a fresh x86-64 Arch
 VM with the standard kernel, working NetworkManager, a normal sudo user and
 local TTY. On physical hardware, Btrfs and systemd-boot are acceptable base-install
 choices; the installer does not modify the bootloader or partition layout.
+For a separate, explicit physical-PC snapshot setup after a successful
+installation, see [Snapper and recovery](SNAPSHOTS.md).
 Do not use an SSH session. Use standard XDG paths. The component
 acceptance guides remain relevant. LUKS2/Secure Boot belong to base install.
 
