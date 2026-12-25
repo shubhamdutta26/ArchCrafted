@@ -107,12 +107,18 @@ The third command shows the version reviewed in the current checkout.
 
 At the time of this guide, the checked-in recipe is based on official
 `1.7.3-1`, with custom `1.7.3-1.2`. These are examples from the repository,
-not promises about the latest release.
+not promises about the latest release. Ordinary integer Arch pkgrel bumps
+of the same reviewed upstream tag are supported: 1.7.3-2 becomes custom
+1.7.3-2.2. Only the isolated build copy gets the derived pkgrel. Review the
+Arch packaging changes (including dependency/flag/security fixes) even for
+same-tag rebuilds: the fixed custom recipe still does not automatically
+incorporate changes in Arch's PKGBUILD. Epochs and fractional releases are
+deliberately unsupported pending review.
 
 | Situation | What to do |
 | --- | --- |
-| Official version matches reviewed base | Run normal updater; custom greeter is rebuilt when its verified build fingerprint or integrity changes; unchanged builds are skipped. |
-| Official version differs | Allow official upgrade/fallback; review recipe before trying to restore custom appearance. |
+| Official version uses reviewed upstream tag and integer pkgrel | Run normal updater; custom greeter is rebuilt when its verified build fingerprint or integrity changes; unchanged builds are skipped. |
+| Official upstream tag, epoch or fractional release differs | Allow official upgrade/fallback; review recipe before trying to restore custom appearance. |
 | New version has equivalent upstream features | Test equivalence and plan removal of redundant patches. |
 | Build or source verification fails | Stop and investigate; do not bypass signatures/checksums or force a downgrade. |
 
@@ -166,7 +172,7 @@ if you are unfamiliar with patch rebasing or upstream signing.
 | --- | --- |
 | `packages/custom/noctalia-greeter/PKGBUILD` | New upstream version, dependencies, license, build/test/package functions, signed source and all integrity hashes |
 | Three `*.patch` files in that directory | Rebase against the exact verified upstream tag, in the existing order; retain only needed changes |
-| `modules/greeter.sh` | `GREETER_BASE_VERSION`, `GREETER_CUSTOM_VERSION`, artifact name, supported version and isolated signer import |
+| `modules/greeter.sh` | `GREETER_BASE_VERSION`, `GREETER_CUSTOM_VERSION`, supported version and isolated signer import |
 | `profiles/personal/packages/greeter-build.txt` | New build dependencies, if any |
 | `tests/run.sh`, greeter fixture tests and docs | Version examples, guards, new behavior and relevant assumptions |
 

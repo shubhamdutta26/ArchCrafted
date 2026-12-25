@@ -17,7 +17,15 @@ greeter_checked_repository_version() {
 }
 
 greeter_version_supported() {
-    [[ $1 == "$GREETER_BASE_VERSION" ]]
+    # Accept only ordinary integer Arch pkgrel bumps for the reviewed tag.
+    # Reject upstream changes, epochs and fractional releases (which could
+    # collide with our custom pkgrel or require a different release scheme).
+    [[ ${1%-*} == "${GREETER_BASE_VERSION%-*}" && ${1##*-} =~ ^[1-9][0-9]*$ ]]
+}
+
+greeter_custom_version() {
+    greeter_version_supported "$1" || return 1
+    printf '%s.%s\n' "$1" "${GREETER_CUSTOM_VERSION##*.}"
 }
 
 # Build tools are optional for a fresh personal install. Only a failed
@@ -68,7 +76,7 @@ greeter_dependency_inventory() {
 # or tool manifest. Bump the schema if build semantics change outside PKGBUILD.
 # Retain a canonical snapshot so the next update can explain what changed.
 greeter_build_inputs() (
-    local recipe inventory
+    local recipe inventory base=${1:-$GREETER_BASE_VERSION} custom=${2:-$GREETER_CUSTOM_VERSION}
     recipe=$(cd -- "$ROOT" && sha256sum -- \
         packages/custom/noctalia-greeter/PKGBUILD \
         packages/custom/noctalia-greeter/noctalia-greeter-square-corners.patch \
@@ -77,7 +85,7 @@ greeter_build_inputs() (
     inventory=$(greeter_dependency_inventory) || return 1
     [[ -n $inventory ]] || return 1
     printf '%s\n' 'archcrafted-greeter-fingerprint-v2' \
-        "reviewed $GREETER_BASE_VERSION $GREETER_CUSTOM_VERSION" "$recipe" "$inventory"
+        "reviewed $base $custom" "$recipe" "$inventory"
 )
 
 greeter_input_digest() (
@@ -89,7 +97,7 @@ greeter_input_digest() (
 # Read-only diagnostic; no build-tool arguments are required.
 greeter_build_fingerprint() (
     local inputs
-    inputs=$(greeter_build_inputs) || return 1
+    inputs=$(greeter_build_inputs "$@") || return 1
     greeter_input_digest "$inputs"
 )
 
@@ -198,14 +206,15 @@ greeter_build_failed() {
 }
 
 greeter_install_custom() (
-    local mode=$1 repo installed id state recipe artifact candidate item comparison status inputs='' after='' record=''
+    local mode=$1 repo custom installed id state recipe artifact candidate item comparison status inputs='' after='' record=''
     repo=$(greeter_checked_repository_version) || exit 1
-    if ! greeter_version_supported "$repo"; then
+    [[ -z ${3:-} || $repo == "$3" ]] || die 'Official greeter version changed; stop and inspect.'
+    if ! custom=$(greeter_custom_version "$repo"); then
         if [[ $mode == update ]]; then
             log "WARNING: Official greeter $repo is outside the reviewed custom recipe; retaining the official upgrade. Custom appearance features may be unavailable. Review and rebase the recipe."
             return 0
         fi
-        die "Official greeter $repo differs from reviewed $GREETER_BASE_VERSION. Update the custom recipe before installing the personal profile."
+        die "Official greeter $repo is outside the reviewed upstream version ${GREETER_BASE_VERSION%-*}. Update the custom recipe before installing the personal profile."
     fi
     # The full upgrade has already completed in the combined/update workflow.
     # Never refresh databases again while compiling against those libraries.
@@ -215,24 +224,24 @@ greeter_install_custom() (
     [[ -n $entries ]] || die 'Missing greeter build tools.'
     mapfile -t build_packages <<< "$entries"
     installed=$(pacman -Q noctalia-greeter) || die 'Official greeter must be installed first.'
-    comparison=$(vercmp "$GREETER_CUSTOM_VERSION" "${installed#* }") || die 'Cannot compare greeter versions.'
+    comparison=$(vercmp "$custom" "${installed#* }") || die 'Cannot compare greeter versions.'
     [[ $comparison == 0 || $comparison == 1 ]] || die 'Refusing greeter downgrade.'
-    if [[ $mode == update && ${2:-} != force && $installed == "noctalia-greeter $GREETER_CUSTOM_VERSION" ]]; then
-        if ! inputs=$(greeter_build_inputs); then
+    if [[ $mode == update && ${2:-} != force && $installed == "noctalia-greeter $custom" ]]; then
+        if ! inputs=$(greeter_build_inputs "$repo" "$custom"); then
             log 'Greeter recipe or tracked dependency inventory unavailable; rebuilding.'
         elif ! record=$(greeter_installed_record "$inputs"); then
             log 'Greeter installed executable fingerprint unavailable; rebuilding.'
         elif ! greeter_package_intact; then
             log 'Greeter package integrity check failed; rebuilding.'
         elif greeter_fingerprint_matches "$record"; then
-            log "Reviewed personal greeter $GREETER_CUSTOM_VERSION is current; skipping rebuild."
+            log "Reviewed personal greeter $custom is current; skipping rebuild."
             return 0
         fi
     elif [[ $mode == update ]]; then
         if [[ ${2:-} == force ]]; then
             log 'Greeter rebuild explicitly requested; rebuilding.'
         else
-            log "Installed greeter does not match reviewed custom version $GREETER_CUSTOM_VERSION; rebuilding."
+            log "Installed greeter does not match reviewed custom version $custom; rebuilding."
         fi
     fi
     if [[ ${2:-} == prepared ]]; then
@@ -250,7 +259,7 @@ greeter_install_custom() (
     fi
     # Record the inputs after any build dependency installation. If either
     # snapshot fails, keep rebuilding on later updates rather than assume safety.
-    inputs=$(greeter_build_inputs) || inputs=''
+    inputs=$(greeter_build_inputs "$repo" "$custom") || inputs=''
     # Invalidate any earlier success before starting a replacement build.
     sudo -n rm -f -- "$GREETER_FINGERPRINT_FILE" || die 'Cannot invalidate previous greeter build fingerprint.'
     id=$(cut -c1-18 /proc/sys/kernel/random/uuid) || die 'Cannot generate greeter build account ID.'
@@ -290,30 +299,40 @@ greeter_install_custom() (
             mkdir -m 700 "$GNUPGHOME" "$PKGDEST" "$STATE_DIRECTORY/recipe"
             cd "$STATE_DIRECTORY/recipe"
             cp -- "$1/PKGBUILD" "$1/"*.patch .
+            # Derive only pkgrel in the private copy of the reviewed recipe;
+            # no executable input is taken from repository version metadata.
+            [[ $2 =~ ^[1-9][0-9]*[.][0-9]+$ ]]
+            [[ $(grep -c "^pkgrel=" PKGBUILD) == 1 ]]
+            grep -Fxq "pkgrel=$3" PKGBUILD
+            sed -i "s/^pkgrel=.*/pkgrel=$2/" PKGBUILD
+            grep -Fxq "pkgrel=$2" PKGBUILD
             curl --fail --silent --show-error --location --proto "=https" --proto-redir "=https" --max-time 90 --max-filesize 1048576 https://github.com/ly-sec.gpg -o "$STATE_DIRECTORY/signer.gpg"
             gpg --batch --import "$STATE_DIRECTORY/signer.gpg"
             gpg --batch --list-keys 5ED4FA03AA76CA17D2D50CEC19AE90196D0BA986 >/dev/null
             # makepkg checks the full fingerprint against validpgpkeys and all source hashes.
             makepkg --verifysource --noconfirm
             makepkg --cleanbuild --noconfirm
-        ' _ "$recipe" </dev/null || {
+        ' _ "$recipe" "${custom##*-}" "${GREETER_CUSTOM_VERSION##*-}" </dev/null || {
             status=$?
             # An explicit interruption is not permission to start a new transaction.
             if [[ $status == 130 || $status == 143 ]]; then exit "$status"; fi
             greeter_build_failed "$mode" "Isolated custom greeter build failed (status $status)."
         }
-    artifact="$state/out/noctalia-greeter-$GREETER_CUSTOM_VERSION-x86_64.pkg.tar.zst"
+    artifact="$state/out/noctalia-greeter-$custom-x86_64.pkg.tar.zst"
     if ! sudo -n test -f "$artifact" || ! sudo -n test ! -L "$artifact"; then
         greeter_build_failed "$mode" 'Missing or unsafe greeter package.'
     fi
     candidate=$(sudo -n pacman -Qp -- "$artifact") || greeter_build_failed "$mode" 'Cannot read built greeter package.'
-    [[ $candidate == "noctalia-greeter $GREETER_CUSTOM_VERSION" ]] || greeter_build_failed "$mode" 'Unexpected greeter package name/version.'
+    [[ $candidate == "noctalia-greeter $custom" ]] || greeter_build_failed "$mode" 'Unexpected greeter package name/version.'
+    # Do not install an artifact for stale sync metadata if a competing update
+    # changed the selected official release during the isolated build.
+    [[ $(greeter_checked_repository_version) == "$repo" ]] || die 'Official greeter version changed; stop and inspect.'
     # A changed fingerprint may require reinstalling the same version for ABI compatibility.
     package_pacman -U --noconfirm -- "$artifact" ||
         die 'Custom greeter package transaction failed; stop and inspect.'
     [[ $(pacman -Q noctalia-greeter) == "$candidate" ]] || die 'Custom greeter installation failed.'
     greeter_package_intact || die 'Custom greeter package integrity check failed.'
-    after=$(greeter_build_inputs) || after=''
+    after=$(greeter_build_inputs "$repo" "$custom") || after=''
     if [[ -z $inputs || -z $after ]]; then
         log 'WARNING: Greeter input inventory unavailable; verified fingerprint not recorded.'
     elif [[ $inputs != "$after" ]]; then
@@ -327,20 +346,21 @@ greeter_install_custom() (
     else
         log 'Recorded verified greeter build fingerprint.'
     fi
-    log "Installed reviewed personal greeter $GREETER_CUSTOM_VERSION."
+    log "Installed reviewed personal greeter $custom."
 )
 
 # The required full upgrade has already succeeded. Restore only the signed
 # official version from the existing sync databases; never refresh them here.
 greeter_restore_official() {
-    local repo installed
+    local repo custom installed
     personal_check_database
     repo=$(greeter_checked_repository_version) || die 'Cannot determine fallback greeter version.'
-    greeter_version_supported "$repo" || die 'Official greeter version changed; stop and inspect.'
+    [[ -z ${1:-} || $repo == "$1" ]] || die 'Official greeter version changed; stop and inspect.'
+    custom=$(greeter_custom_version "$repo") || die 'Official greeter version changed; stop and inspect.'
     installed=$(pacman -Q noctalia-greeter) || die 'Cannot determine installed greeter version.'
     # The one allowed downgrade is the reviewed custom pkgrel to its official
     # base. Do not replace an unrelated or newer installed greeter.
-    [[ $installed == "noctalia-greeter $GREETER_CUSTOM_VERSION" ||
+    [[ $installed == "noctalia-greeter $custom" ||
        $installed == "noctalia-greeter $repo" ]] || die 'Unexpected installed greeter version; refusing fallback.'
     sudo -n rm -f -- "$GREETER_FINGERPRINT_FILE" || die 'Cannot invalidate previous greeter build fingerprint.'
     log "WARNING: Reinstalling signed official noctalia-greeter $repo after failed custom build."
@@ -355,14 +375,15 @@ greeter_restore_official() {
 }
 
 greeter_update() {
-    local status
+    local status repo
+    repo=$(greeter_checked_repository_version) || return 1
     # Testing a shell function in a conditional disables implicit errexit even
     # inside its subshell; greeter_install_custom explicitly guards each write.
-    if greeter_install_custom update "${1:-}"; then
+    if greeter_install_custom update "${1:-}" "$repo"; then
         return 0
     else
         status=$?
     fi
     if [[ $status != 10 ]]; then return "$status"; fi
-    greeter_restore_official
+    greeter_restore_official "$repo"
 }

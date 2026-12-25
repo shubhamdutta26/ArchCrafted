@@ -59,6 +59,8 @@ Usage: bash install.sh [--check | --plan | --install | --update | --install-desk
   --install-security  Configure security after hardware and services, before reboot.
   --update   Full Arch upgrade, managed and interactive additional AUR updates, reviewed custom greeter; installed systems only.
              Add --full to recheck all managed targets, or --rebuild-greeter to force a reviewed personal rebuild.
+             Validates Noctalia configuration and updates official plugins in a running session.
+             Add --community-plugins instead of other update options to include community plugins.
              Holds a temporary systemd idle/sleep inhibitor during the update.
   --install-updater  Link updater commands and install inactive repository notification units (no sudo).
   --configure-updater-widget  Opt in to Noctalia Arch Updater integration (graphical terminal, no sudo).
@@ -87,7 +89,7 @@ prepare_action() {
 main() {
     local action=${1:---check} profile=vanilla update_mode=routine
     if (( $# > 1 )); then
-        if [[ $action == --update && $# == 2 && ( $2 == --full || $2 == --rebuild-greeter ) ]]; then
+        if [[ $action == --update && $# == 2 && ( $2 == --full || $2 == --rebuild-greeter || $2 == --community-plugins ) ]]; then
             update_mode=${2#--}
         else
             if (( $# != 3 )) || [[ $action != --install && $action != --plan ]] || [[ $2 != --profile || $3 != personal ]]; then

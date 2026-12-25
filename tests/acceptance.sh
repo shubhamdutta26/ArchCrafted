@@ -145,18 +145,21 @@ if [[ $(installed_profile) == personal ]]; then
     check 'R responds' R --version
     # shellcheck source=modules/greeter.sh
     source "$ROOT/modules/greeter.sh"
-    expected="noctalia-greeter $GREETER_CUSTOM_VERSION"
+    repo=$(greeter_repository_version) || repo=''
+    # Derive the expected custom version from current synchronized metadata.
+    # If unavailable or unreviewed, keep the checked-in baseline check.
+    custom=$(greeter_custom_version "$repo") || custom=$GREETER_CUSTOM_VERSION
+    expected="noctalia-greeter $custom"
     if value_is pacman -Q noctalia-greeter; then
         check 'reviewed custom greeter version installed' value_is pacman -Q noctalia-greeter
         check 'greeter session handoff helper installed' test -x /usr/bin/arch-desktop-greeter-apply-theme
     else
-        repo=$(greeter_repository_version) || repo=''
         expected="noctalia-greeter $repo"
         if [[ -n $repo && $repo != *$'\n'* ]] && value_is pacman -Q noctalia-greeter; then
             check 'official fallback greeter version installed' value_is pacman -Q noctalia-greeter
             skip 'custom greeter appearance and session handoff (official package; review installer/updater warnings)'
         else
-            expected="noctalia-greeter $GREETER_CUSTOM_VERSION"
+            expected="noctalia-greeter $custom"
             check 'reviewed custom greeter version installed' value_is pacman -Q noctalia-greeter
         fi
     fi

@@ -24,6 +24,7 @@ If moving the checkout, inspect/remove only the old updater symlinks and rerun s
 | `archcrafted-update` | Full official upgrade, optimized managed package maintenance and interactive additional AUR upgrades. |
 | `archcrafted-update --full` | Full official upgrade and recheck every managed optional/AUR package, retaining greeter fingerprint checks. |
 | `archcrafted-update --rebuild-greeter` | Full upgrade, then force a reviewed personal greeter rebuild; version and downgrade guards still apply. Vanilla profile is rejected; an unreviewed upstream version retains the official fallback. |
+| `archcrafted-update --community-plugins` | Routine system update plus explicit community plugin updates in a running Noctalia session. |
 | `archcrafted-checkupdates` | Official and AUR updates, including missing managed AUR packages. |
 | `archcrafted-checkupdates --official` | Official installed package updates only. |
 | `archcrafted-checkupdates --aur` | Managed AUR version differences and newer additional installed AUR versions. |
@@ -307,7 +308,12 @@ on the test PC before rolling out a significant desktop upgrade.
 
 The current custom greeter is based on official `1.7.3-1`, custom `1.7.3-1.2`.
 These are the reviewed recipe versions, not claims about the current upstream
-version. Check the installed and locally synchronized repository versions:
+version. Integer Arch rebuilds of that tag derive a matching custom release
+(e.g. `1.7.3-2.2` from official `1.7.3-2`); epochs, fractional releases
+and new upstream tags require review. Check packaging changes even on Arch
+rebuilds because the custom PKGBUILD is not fetched or amended automatically.
+The updater validates Noctalia and requests official plugin updates when
+reachable, without restarting it. See [Noctalia maintenance](SMART-UPDATER.md#noctalia-maintenance-after-updates). Check the installed and locally synchronized repository versions:
 
 ```bash
 pacman -Q noctalia-greeter

@@ -2,6 +2,9 @@
 
 ## 0.8.0-rc.1
 
+- Derive the reviewed personal Noctalia greeter custom pkgrel from ordinary integer Arch rebuilds of the pinned upstream version (for example, official 1.7.3-2 becomes custom 1.7.3-2.2). Version-specific fingerprints, isolated signed-source and patch checks, downgrade protection and matching official fallback remain mandatory; new upstream versions, epochs and fractional releases require review.
+- Validate the effective Noctalia configuration after system updates and request official plugin updates in a running graphical session. Keep background auto-updates off; opt in to community sources per run with `archcrafted-update --community-plugins`. Warn without changing the package result on maintenance errors; do not restart the shell. Offline fixtures cover failure and routing; native acceptance pending.
+
 - Enable and verify the packaged Pacman cache cleanup timer for fresh vanilla and personal installations with upstream scheduling and retention unchanged. Document one-time enablement on existing PCs; test both installer plans and failed timer verification.
 
 - Enable and verify the packaged periodic TRIM timer for fresh vanilla and personal installations. Preserve deferred service activation; document one-time enablement on existing PCs and cover both plans and service verification in offline fixtures.

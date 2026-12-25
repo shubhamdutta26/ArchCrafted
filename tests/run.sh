@@ -427,11 +427,11 @@ pass 'combined workflow order and deferred plugin bootstrap'
     # shellcheck disable=SC2032
     pacman() { printf 'noctalia-greeter 1.7.3-1\n'; }
     greeter_prepare_build_dependencies() { :; }
-    greeter_install_custom() { printf 'custom-greeter:%s:%s\n' "$1" "$2"; }
+    greeter_install_custom() { printf 'custom-greeter:%s:%s:%s\n' "$1" "$2" "$3"; }
     personal_packages_install() { printf 'personal-packages:%s\n' "$1"; }
     workflow_steps personal
 ) > "$TMP/personal-stages"
-printf '%s\n' 'required:personal' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'personal-packages:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/setup-greetd-keyring.py" 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:personal:prepared' 'custom-greeter:install:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/install-personal-greeter.py" "-n /usr/bin/noctalia-greeter passwordless-sync enable $(id -un)" 'fingerprint' > "$TMP/expected-personal-stages"
+printf '%s\n' 'required:personal' 'Stage 2: desktop configuration.' 'desktop:prepared' 'Stage 3: applications and reviewed packages.' 'apps:defer-lazyvim' 'personal-packages:prepared' "-n /usr/bin/python3 -B $ROOT/scripts/setup-greetd-keyring.py" 'Stage 4: hardware, services and security.' 'integration:prepared' 'security:personal:prepared' 'custom-greeter:install:prepared:1.7.3-1' "-n /usr/bin/python3 -B $ROOT/scripts/install-personal-greeter.py" "-n /usr/bin/noctalia-greeter passwordless-sync enable $(id -un)" 'fingerprint' > "$TMP/expected-personal-stages"
 cmp -s "$TMP/personal-stages" "$TMP/expected-personal-stages"
 pass 'personal workflow uses prepared packages and preserves configuration ordering'
 (
@@ -537,7 +537,14 @@ bash -n packages/custom/noctalia-greeter/PKGBUILD
 greeter_version_supported 1.7.3-1
 expect_failure greeter_version_supported 1.7.4-1
 expect_failure greeter_version_supported 1.7.2-2
-expect_failure greeter_version_supported 1.7.3-2
+greeter_version_supported 1.7.3-2
+[[ $(greeter_custom_version 1.7.3-2) == 1.7.3-2.2 ]]
+[[ $(greeter_custom_version 1.7.3-12) == 1.7.3-12.2 ]]
+expect_failure greeter_version_supported 1.7.3-2.1
+expect_failure greeter_version_supported 1:1.7.3-2
+expect_failure greeter_version_supported 1.7.3-0
+expect_failure greeter_version_supported 1.7.3-02
+expect_failure greeter_version_supported '1.7.3-2; echo unsafe'
 expect_failure greeter_version_supported "$GREETER_CUSTOM_VERSION"
 (
     LOG_FILE=''
@@ -569,6 +576,7 @@ pass 'shared greeter repository version validation'
 bash tests/test-greeter-updater.sh
 pass 'smart greeter build fingerprints and rebuild decisions'
 bash tests/test-greeter-fallback.sh
+bash tests/test-noctalia-maintenance.sh
 pass 'failed custom greeter rebuild recovery and AUR continuation'
 python3 tests/test-arch-news.py
 pass 'official news review, acknowledgement and config-file reporting'

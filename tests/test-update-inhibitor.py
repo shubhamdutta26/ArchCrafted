@@ -102,7 +102,8 @@ trap 'rm -f "$FIXTURE_LOCK"; printf "released\\n" >> "$FIXTURE_TRACE"' EXIT
 
     def test_direct_and_symlinked_launcher_all_modes(self):
         for option, mode in (([], 'routine'), (['--full'], 'full'),
-                             (['--rebuild-greeter'], 'rebuild-greeter')):
+                             (['--rebuild-greeter'], 'rebuild-greeter'),
+                             (['--community-plugins'], 'community-plugins')):
             for args in (self.direct('--update', *option), [str(self.launcher), *option]):
                 with self.subTest(mode=mode, args=args):
                     self.trace.unlink(missing_ok=True)

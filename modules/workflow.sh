@@ -85,7 +85,7 @@ workflow_steps() {
     integration_install prepared
     security_install "$profile" prepared
     if [[ $WORKFLOW_GREETER_MODE == custom ]]; then
-        greeter_install_custom install prepared
+        greeter_install_custom install prepared "$repo"
         sudo -n /usr/bin/python3 -B "$ROOT/scripts/install-personal-greeter.py"
         # Official constrained appearance-sync authorization for this login user only.
         sudo -n /usr/bin/noctalia-greeter passwordless-sync enable "$(id -un)"
@@ -210,9 +210,48 @@ workflow_pacdiff_report() {
     fi
 }
 
+# The shell belongs to the desktop user, not root. Validation also works in
+# a TTY; plugin IPC requires the user's running graphical session.
+workflow_noctalia_maintenance() {
+    local community=${1:-false}
+    if ! command -v noctalia >/dev/null 2>&1; then
+        log 'WARNING: Noctalia command unavailable; skipping config and plugin maintenance.'
+        return 0
+    fi
+    log 'Validating Noctalia configuration.'
+    if ! run_logged timeout --kill-after=5s 60s noctalia config validate; then
+        log 'WARNING: Noctalia configuration validation failed; review the output. Plugin updates skipped; package update result unchanged.'
+        return 0
+    fi
+    if [[ -z ${WAYLAND_DISPLAY:-} ]] ||
+       ! timeout --kill-after=5s 10s noctalia msg status >/dev/null 2>&1; then
+        log 'Noctalia graphical session unavailable; plugin updates skipped. Retry from the desktop or use Noctalia Settings.'
+        return 0
+    fi
+    # All package operations (including pacdiff) have finished. Do not run
+    # newly fetched plugin code with an updater-maintained sudo ticket.
+    if ! sudo -k; then
+        log 'WARNING: Could not invalidate sudo authorization; skipping Noctalia plugin updates.'
+        return 0
+    fi
+    log 'Updating Noctalia official plugins.'
+    if ! run_logged timeout --kill-after=5s 120s noctalia msg plugins update official; then
+        log 'WARNING: Noctalia official plugin update failed or timed out; retry in Noctalia Settings.'
+    fi
+    if [[ $community == true ]]; then
+        log 'Updating Noctalia community plugins (explicitly requested).'
+        if ! run_logged timeout --kill-after=5s 120s noctalia msg plugins update community; then
+            log 'WARNING: Noctalia community plugin update failed or timed out; retry in Noctalia Settings.'
+        fi
+    else
+        log 'Noctalia community plugins unchanged; use archcrafted-update --community-plugins or update manually.'
+    fi
+    return 0
+}
+
 workflow_update() (
     # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
-    local keeper='' personal=false profile mode=${1:-routine} package_mode=update greeter_mode=''
+    local keeper='' personal=false profile mode=${1:-routine} package_mode=update greeter_mode='' community_plugins=false
     local unmanaged rows unmanaged_failed=false
     local -a candidates=()
     local -a upgrade_targets=()
@@ -220,6 +259,7 @@ workflow_update() (
     [[ -t 0 ]] || die 'Run updates in an interactive terminal.'
     case $mode in
         routine) ;;
+        community-plugins) community_plugins=true ;;
         full) package_mode=full ;;
         rebuild-greeter) [[ $profile == personal ]] || die 'Custom greeter rebuild requires the personal profile.'; greeter_mode=force ;;
         *) die 'Invalid update mode.' ;;
@@ -286,6 +326,7 @@ workflow_update() (
         personal_report "${LOG_FILE}.optional-failures.txt"
     fi
     workflow_pacdiff_report
+    workflow_noctalia_maintenance "$community_plugins"
     if (( ${#PERSONAL_FAILURES[@]} )) || [[ $unmanaged_failed == true ]]; then
         log 'System update completed with optional package failures; inspect the log and any optional failure report.'
         exit 2

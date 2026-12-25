@@ -27,9 +27,10 @@ point to the checkout, so moving or deleting it breaks the commands. Follow
 
 | Command | Use |
 | --- | --- |
-| `archcrafted-update` | Full official upgrade; managed AUR and interactive additional AUR updates; conditional greeter rebuild. |
+| `archcrafted-update` | Full official upgrade; managed AUR and interactive additional AUR updates; conditional greeter rebuild; validate Noctalia and update official plugins in a running session. |
 | `archcrafted-update --full` | Recheck all managed optional and AUR targets; retain fingerprint checks. |
 | `archcrafted-update --rebuild-greeter` | Explicitly rebuild the reviewed personal greeter; not for vanilla. |
+| `archcrafted-update --community-plugins` | Routine system update plus explicit opt-in to community plugin updates. |
 | `archcrafted-checkupdates` | List official and AUR package version differences (including missing managed targets). |
 | `archcrafted-checkupdates --official` | Official installed packages only. |
 | `archcrafted-checkupdates --aur` | Managed and additional installed AUR only. |
@@ -140,7 +141,7 @@ package-write failure policies are unchanged.
 
 ### Update hygiene
 
-All three update modes fetch recent headlines and article links from the
+All update modes fetch recent headlines and article links from the
 [official Arch news RSS feed](https://archlinux.org/feeds/news/) before sudo
 authorization or package transactions. The first run and any changed feed
 require one explicit acknowledgement after review; an unchanged, previously
@@ -158,9 +159,50 @@ optional AUR failures, `sudo pacdiff -o --nocolor` lists pending .pacnew,
 updater warns and preserves the package-update result. Consult
 [maintenance](MAINTENANCE.md) to reconcile configuration changes manually.
 
+### Noctalia maintenance after updates
+
+After Pacman, AUR and the read-only pacdiff scan, the updater runs
+`noctalia config validate` as the normal desktop user even from a TTY. This
+validates the merged effective configuration without changing it. Diagnostics
+are logged. Validation errors skip plugin updates; fix the configuration and
+validate again. Plugin IPC is used only when a Wayland session is present and
+Noctalia answers its status request. After clearing cached sudo authorization,
+routine updates request official source updates and let Noctalia hot-reload
+compatible enabled plugins. Community sources are opt-in per run:
+
+```bash
+archcrafted-update --community-plugins
+```
+
+This is a routine full system update, not a separate plugin-only operation.
+The launcher accepts only one update option. To update just the plugins,
+review their changes and run these commands in a graphical terminal without sudo:
+
+```bash
+noctalia config validate
+noctalia msg plugins update official
+noctalia msg plugins update community
+```
+
+Validation and IPC timeouts/failures are warnings, not package failures.
+Noctalia itself checks the running shell's plugin API compatibility; a
+successful update request does not guarantee that every plugin was upgraded.
+If a new shell package was installed, log out/in or reboot when convenient
+and rerun plugin updates if needed. The updater never kills or restarts
+Noctalia. Background updates remain disabled for fresh profiles; existing
+user preferences are not overwritten. Plugins under the home directory are
+separate from Pacman transactions and root snapshots; back up user state
+separately. See [Noctalia plugin documentation](https://docs.noctalia.dev/noctalia/plugins/).
+
+Native acceptance: from a graphical terminal run a normal update and check
+validation and official source status; verify community is unchanged. Run the
+opt-in mode and confirm the selected community widgets still work. Separately
+run from a local TTY and confirm plugin IPC is skipped. Do not introduce an
+invalid live config just to test the failure path; offline fixtures cover that.
+
 ### Suspend protection during updates
 
-All three updater modes, including direct `bash install.sh --update` and the
+All updater modes, including direct `bash install.sh --update` and the
 Noctalia widget, acquire an `idle:sleep` block inhibitor through the existing
 systemd-logind service before running the update workflow. If the inhibitor
 cannot be acquired, the update stops rather than proceeding unprotected.
@@ -228,7 +270,11 @@ Changes to reviewed build inputs, tracked dependency versions, installed
 executables or failed integrity checks can trigger rebuilding. An incomplete
 `pactree` inventory cannot authorize a skip. Unreviewed
 upstream greeter versions retain the official fallback; do not downgrade or
-bypass the guard to keep appearance features. See [package maintenance](PACKAGE-MAINTENANCE.md).
+bypass the guard to keep appearance features. Ordinary integer Arch package
+release bumps of the reviewed upstream tag are supported (e.g. 1.7.3-2
+produces 1.7.3-2.2). Only the isolated recipe copy's pkgrel changes; the
+fingerprint and artifact verification use the derived pair. Epoch and
+fractional-release changes require manual review, as do new upstream tags. See [package maintenance](PACKAGE-MAINTENANCE.md).
 
 If a reviewed build fails before installing the custom package, the updater
 reinstalls and verifies the matching official greeter using the existing
@@ -249,8 +295,10 @@ and keeps the clock spacer and the existing left-side widgets. The vanilla
 profile retains its upstream start/end lanes and does not add personal services.
 The shell fetches the selected plugins from its built-in official and community
 sources on first connected login; no local plugin fork or copied credentials.
-Plugin updates are manual (`plugins.auto_update = "none"`) so new third-party
-revisions can be reviewed; initial downloads are not pinned by ArchCrafted.
+Background plugin updates remain disabled (`plugins.auto_update = "none"`).
+The user-initiated system updater requests official source updates; community
+revisions require an explicit opt-in or manual update after review. Initial
+downloads are not pinned by ArchCrafted.
 If a plugin cannot be materialized (offline or incompatible API), review the
 Noctalia plugin list and retry from Settings when connected. Weather location,
 World Clock timezones, Home Assistant URL/token, and Tailscale login are local

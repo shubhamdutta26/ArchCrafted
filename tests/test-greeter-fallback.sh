@@ -20,6 +20,10 @@ cases = {
     'wrong-artifact': (0, True, True),
     'already-official': (0, True, True),
     'success': (0, False, True),
+    'release-success': (0, False, True),
+    'release-fallback': (0, True, True),
+    'release-change-during-build': (1, False, False),
+    'release-change-before-install': (1, False, False),
     'unsupported': (0, False, True),
     'news-declined': (1, False, False),
     'pacdiff-fail': (0, True, True),
@@ -39,7 +43,7 @@ cases = {
 }
 for scenario, (status, fallback, continued) in cases.items():
     # Use every public update mode for successful fallback.
-    modes = ('routine', 'full', 'rebuild-greeter') if scenario == 'build' else ('routine',)
+    modes = ('routine', 'full', 'rebuild-greeter', 'community-plugins') if scenario == 'build' else ('routine',)
     for mode in modes:
         with tempfile.TemporaryDirectory() as tmp:
             result = run_pty(['bash', script, '--fixture', scenario, mode, tmp])
@@ -52,6 +56,10 @@ for scenario, (status, fallback, continued) in cases.items():
             assert ('brave' in trace) == continued, detail
             assert trace[0] == 'news', detail
             assert ('pacdiff' in trace) == continued, detail
+            expected_maintenance = 'noctalia:true' if mode == 'community-plugins' else 'noctalia:false'
+            assert (expected_maintenance in trace) == continued, detail
+            if continued:
+                assert trace.index('pacdiff') < trace.index(expected_maintenance), detail
             if scenario == 'news-declined':
                 assert 'upgrade' not in trace and 'sudo-auth' not in trace, detail
             else:
@@ -72,8 +80,15 @@ for scenario, (status, fallback, continued) in cases.items():
                 if continued:
                     assert trace.index('official-install') < trace.index('yay'), detail
                     assert trace.count('db-check') == 2, detail
-                    assert 'Official greeter 1.7.3-1 restored' in result.stdout, detail
-            if scenario not in ('success', 'custom-write'):
+                    expected = '1.7.3-2' if scenario == 'release-fallback' else '1.7.3-1'
+                    assert f'Official greeter {expected} restored' in result.stdout, detail
+            if scenario == 'release-success':
+                assert 'Installed reviewed personal greeter 1.7.3-2.2' in result.stdout, detail
+                assert (pathlib.Path(tmp) / 'installed').read_text().strip() == '1.7.3-2.2', detail
+                assert 'pkgrel=2.2' in (pathlib.Path(tmp) / 'isolated/recipe/PKGBUILD').read_text().splitlines(), detail
+                assert (pathlib.Path(tmp) / 'makepkg-calls').read_text().splitlines() == [
+                    '--verifysource --noconfirm', '--cleanbuild --noconfirm'], detail
+            if scenario not in ('success', 'release-success', 'custom-write'):
                 assert 'custom-install' not in trace, detail
 print('PASS: failed greeter rebuild recovery, AUR continuation, all update modes and fatal guards')
 PY
@@ -96,7 +111,11 @@ source "$ROOT/modules/workflow.sh"
 LOG_FILE="$TMP/log"
 GREETER_FINGERPRINT_FILE="$TMP/fingerprint"
 touch "$LOG_FILE" "$GREETER_FINGERPRINT_FILE" "$TMP/trace"
+FIXTURE_BASE=$GREETER_BASE_VERSION
+if [[ $SCENARIO == release-* ]]; then FIXTURE_BASE=1.7.3-2; fi
+FIXTURE_CUSTOM=$(greeter_custom_version "$FIXTURE_BASE")
 printf '%s\n' "$GREETER_CUSTOM_VERSION" > "$TMP/installed"
+if [[ $SCENARIO == release-* ]]; then printf '%s\n' "$FIXTURE_BASE" > "$TMP/installed"; fi
 if [[ $SCENARIO == already-official ]]; then printf '%s\n' "$GREETER_BASE_VERSION" > "$TMP/installed"; fi
 if [[ $SCENARIO == unrelated-version ]]; then printf '%s\n' '1.7.3-1.1' > "$TMP/installed"; fi
 event() { printf '%s\n' "$*" >> "$TMP/trace"; }
@@ -119,10 +138,17 @@ personal_aur_install() {
     if [[ $SCENARIO == optional-fail ]]; then personal_failure fixture 'mock failure'; fi
 }
 personal_report() { :; }
+workflow_noctalia_maintenance() { event "noctalia:$1"; }
 workflow_news_review() { event news; [[ $SCENARIO != news-declined ]]; }
 sleep() { return 1; } # No real background sudo keepalive.
 greeter_repository_version() {
-    if [[ $SCENARIO == unsupported ]]; then printf '1.7.4-1\n'; else printf '%s\n' "$GREETER_BASE_VERSION"; fi
+    if [[ $SCENARIO == unsupported ]]; then
+        printf '1.7.4-1\n'
+    elif [[ $SCENARIO == release-change-* && -e $TMP/repo-changed ]]; then
+        printf '1.7.3-3\n'
+    else
+        printf '%s\n' "$FIXTURE_BASE"
+    fi
 }
 greeter_build_inputs() { return 1; } # Force the real rebuild decision.
 vercmp() { printf '1\n'; }
@@ -158,21 +184,48 @@ sudo() {
         '-n userdel adgreeter-'*) event cleanup; [[ $SCENARIO != cleanup-fail ]] ;;
         '-n systemd-run --unit=adgreeter-'*)
             event build
+            [[ ${*: -2:1} == "${FIXTURE_CUSTOM##*-}" && ${*: -1} == "${GREETER_CUSTOM_VERSION##*-}" ]] || die 'Incorrect isolated recipe release arguments'
             case $SCENARIO in
+                release-success)
+                    # Run the actual isolated shell body in a temporary directory
+                    # against the checked-in recipe; fake external signature/build
+                    # tools (no network, package writes or privileged execution).
+                    mkdir "$TMP/bin" "$TMP/isolated"
+                    for tool in curl gpg; do
+                        printf '#!/bin/sh\nexit 0\n' > "$TMP/bin/$tool"
+                    done
+                    cat > "$TMP/bin/makepkg" <<'MOCK'
+#!/bin/sh
+set -eu
+grep -Fxq "pkgrel=$FIXTURE_REL" PKGBUILD
+grep -Fxq 'pkgver=1.7.3' PKGBUILD
+printf '%s\n' "$*" >> "$FIXTURE_CALLS"
+MOCK
+                    chmod +x "$TMP/bin/"*
+                    STATE_DIRECTORY="$TMP/isolated" PATH="$TMP/bin:$PATH" \
+                        FIXTURE_REL="${FIXTURE_CUSTOM##*-}" FIXTURE_CALLS="$TMP/makepkg-calls" \
+                        /usr/bin/bash -Eeuc "${@: -5:1}" _ "$ROOT/packages/custom/noctalia-greeter" \
+                        "${@: -2:1}" "${@: -1}"
+                    ;;
                 artifact|wrong-artifact|success|custom-write) return 0 ;;
+                release-change-during-build) touch "$TMP/repo-changed"; return 7 ;;
+                release-change-before-install) touch "$TMP/repo-changed"; return 0 ;;
                 interrupted) return 130 ;;
                 *) return 7 ;;
             esac ;;
         '-n pacman -Qp -- /var/lib/adgreeter-'*)
-            if [[ $SCENARIO == wrong-artifact ]]; then printf 'unexpected 0-1\n'; else printf 'noctalia-greeter %s\n' "$GREETER_CUSTOM_VERSION"; fi ;;
+            if [[ $SCENARIO == wrong-artifact ]]; then printf 'unexpected 0-1\n'; else
+                [[ ${*: -1} == */noctalia-greeter-"$FIXTURE_CUSTOM"-x86_64.pkg.tar.zst ]] || die 'Incorrect artifact filename'
+                printf 'noctalia-greeter %s\n' "$FIXTURE_CUSTOM"
+            fi ;;
         '-n pacman -U --noconfirm -- /var/lib/adgreeter-'*)
             event custom-install
             [[ $SCENARIO != custom-write ]] || return 1
-            printf '%s\n' "$GREETER_CUSTOM_VERSION" > "$TMP/installed" ;;
+            printf '%s\n' "$FIXTURE_CUSTOM" > "$TMP/installed" ;;
         '-n pacman -S --noconfirm -- noctalia-greeter')
             event official-install
             [[ $SCENARIO != official-write ]] || return 1
-            if [[ $SCENARIO != wrong-version ]]; then printf '%s\n' "$GREETER_BASE_VERSION" > "$TMP/installed"; fi ;;
+            if [[ $SCENARIO != wrong-version ]]; then printf '%s\n' "$FIXTURE_BASE" > "$TMP/installed"; fi ;;
         '-n env LC_ALL=C pacman -Qkk -- noctalia-greeter')
             if [[ $SCENARIO == integrity ]]; then
                 printf 'noctalia-greeter: 33 total files, 1 altered files\n'

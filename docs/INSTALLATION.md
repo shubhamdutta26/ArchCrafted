@@ -214,7 +214,7 @@ No automatic unattended rolling system updates are enabled.
 ### Personal greeter package maintenance
 
 The personal installer builds `packages/custom/noctalia-greeter/PKGBUILD`
-(1.7.3-1.2) after the official package transactions, under a temporary
+(baseline 1.7.3-1.2; derived from ordinary integer Arch pkgrel bumps) after the official package transactions, under a temporary
 non-login build account with an isolated home. The three reviewed patches keep
 square corners, add immediate per-scheme wallpapers, and pass explicit built-in
 login selections to the desktop. Noctalia’s started hook applies the selected
@@ -225,7 +225,10 @@ isolated keyring, not the user's keyring. The package runs upstream tests.
 The vanilla profile continues to use the official package.
 
 A fresh personal installation retains the official greeter if its version is
-not 1.7.3-1 or the reviewed build dependencies cannot be downloaded/resolved.
+outside the reviewed upstream tag and ordinary integer Arch pkgrel policy,
+or the reviewed build dependencies cannot be downloaded/resolved. For example,
+official 1.7.3-2 builds custom 1.7.3-2.2 from the same pinned signed source
+and patches. New tags, epochs and fractional releases require manual review.
 The full personal desktop still installs. Failed package writes, invalid version
 metadata and custom build/provisioning failures remain fatal. On fallback the
 user profile is applied with `--no-greeter-sync`; use that flag if manually

@@ -24,6 +24,9 @@ for name in archcrafted-update archcrafted-checkupdates; do
     if bash "$ROOT/scripts/$name.sh" --help --invalid > /dev/null 2>&1; then exit 1; fi
 done
 if bash "$ROOT/install.sh" --update --full --rebuild-greeter >/dev/null 2>&1; then exit 1; fi
+if bash "$ROOT/install.sh" --update --full --community-plugins >/dev/null 2>&1; then exit 1; fi
+if bash "$ROOT/scripts/archcrafted-update.sh" --full --community-plugins >/dev/null 2>&1; then exit 1; fi
+grep -Fq -- '--community-plugins' <<< "$(bash "$ROOT/scripts/archcrafted-update.sh" --help)"
 state=$TMP/state
 mkdir -p "$state/install.lock" "$state/install.test"
 printf '%s\n' "$state/install.test" > "$state/install.lock/run"

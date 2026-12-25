@@ -54,6 +54,8 @@ pacman() {
 base=$(greeter_build_fingerprint)
 [[ $base =~ ^[a-f0-9]{64}$ ]]
 base_inputs=$(greeter_build_inputs)
+[[ $(greeter_build_fingerprint 1.7.3-2 1.7.3-2.2) != "$base" ]]
+grep -Fxq 'reviewed 1.7.3-2 1.7.3-2.2' <<< "$(greeter_build_inputs 1.7.3-2 1.7.3-2.2)"
 [[ $(greeter_input_digest "$base_inputs") == "$base" ]]
 
 # The original regression: updating build tools or unrelated applications must
@@ -217,4 +219,16 @@ grep -Fq 'retaining the official upgrade' "$TMP/result"
 if (COMPARISON=-1; greeter_install_custom update force) > "$TMP/result" 2>&1; then exit 1; fi
 grep -Fq 'Refusing greeter downgrade' "$TMP/result"
 [[ ! -s $TMP/build-calls ]]
+(
+    REPO_VERSION=1.7.3-2
+    sed -i 's/^noctalia-greeter .*/noctalia-greeter 1.7.3-2.2/' "$TMP/inventory"
+    greeter_record_fingerprint "$(greeter_installed_record "$(greeter_build_inputs 1.7.3-2 1.7.3-2.2)")"
+    greeter_update > "$TMP/result"
+    grep -Fq 'Reviewed personal greeter 1.7.3-2.2 is current; skipping rebuild.' "$TMP/result"
+    [[ ! -s $TMP/build-calls ]]
+    greeter_record_fingerprint "$record"
+    if greeter_install_custom update > "$TMP/result" 2>&1; then exit 1; fi
+    grep -Fq 'tracked dependency versions changed' "$TMP/result"
+    grep -Fq 'fixture reached build dependency transaction' "$TMP/result"
+)
 printf '%s\n' 'PASS: Meson update skip, explained rebuild triggers, unsupported upstream and downgrade guard'
