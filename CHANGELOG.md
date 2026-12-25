@@ -2,6 +2,10 @@
 
 ## 0.8.0-rc.1
 
+- Enable and verify the packaged Pacman cache cleanup timer for fresh vanilla and personal installations with upstream scheduling and retention unchanged. Document one-time enablement on existing PCs; test both installer plans and failed timer verification.
+
+- Enable and verify the packaged periodic TRIM timer for fresh vanilla and personal installations. Preserve deferred service activation; document one-time enablement on existing PCs and cover both plans and service verification in offline fixtures.
+
 - Replace signal-based sudo keepalive shutdown with a private stop channel and timed shell read, eliminating startup and sleep-child races. Reap the worker (including any in-flight refresh) before sudo invalidation; add deterministic stop-before-read, rapid-restart and already-exited-worker fixtures.
 
 - Preserve Pacman’s native terminal progress, prompts and warnings during official downloads/upgrades, optional package installation, and custom/official greeter transactions. Record command and exit status in the private installer log instead of piping package output through tee; keep isolated greeter build diagnostics and Pacman’s own transaction log. Add terminal-stream regression fixtures; native progress verification pending.

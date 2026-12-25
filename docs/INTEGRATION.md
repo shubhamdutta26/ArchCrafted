@@ -29,7 +29,13 @@ supported). CPU microcode and bootloader configuration remain base-install
 responsibilities. No initramfs, kernel command line, or driver blacklist is
 edited. No additional display manager, locker or Polkit agent is introduced.
 
-NetworkManager and Bluetooth are enabled for next boot, not restarted. User
+NetworkManager and Bluetooth are enabled for next boot, not restarted. The
+packaged `fstrim.timer` is also enabled for both desktop profiles to periodically
+trim supported mounted filesystems. No immediate trim or custom discard settings
+are applied during installation. The packaged `paccache.timer` from
+`pacman-contrib` is also enabled for both profiles to clean older Pacman cache
+entries on its default schedule, retaining the upstream default number of
+cached versions. No cache cleaning is run by the installer. User
 PipeWire sockets, WirePlumber and XDG user directories are enabled. UDisks,
 portals, RealtimeKit and power profiles use packaged D-Bus activation. Hyprland exports
 only WAYLAND_DISPLAY and XDG_CURRENT_DESKTOP for portal activation; the
@@ -39,6 +45,8 @@ packaged backend selection remains unchanged. No custom audio or power tuning.
 
 - Sign in through Noctalia Greeter; verify Noctalia lock, unlock, logout.
 - Check `systemctl is-active NetworkManager bluetooth` and `nmcli device status`.
+- Check `systemctl is-enabled fstrim.timer paccache.timer` and
+  `systemctl list-timers fstrim.timer paccache.timer`.
 - Check `systemctl --user is-active pipewire pipewire-pulse wireplumber` and
   `wpctl status`; play audio, test microphone and Bluetooth headset if available.
 - Run `powerprofilesctl list`; check available power profiles in Noctalia.

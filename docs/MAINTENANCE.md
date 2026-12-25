@@ -41,6 +41,33 @@ acquire a temporary systemd idle/sleep inhibitor, including direct
 `install.sh --update`; if it cannot be acquired, the update stops. See the
 [short-timeout acceptance test](SMART-UPDATER.md#suspend-protection-during-updates).
 
+## Periodic SSD TRIM
+
+Fresh installations enable the packaged `fstrim.timer` for supported mounted
+filesystems, using its default schedule. Existing installations are not changed
+automatically by package updates. Enable and start the timer once on an existing
+PC:
+
+```bash
+sudo systemctl enable --now fstrim.timer
+systemctl is-enabled fstrim.timer
+systemctl list-timers fstrim.timer
+```
+
+Do not rerun the installer to enable this timer.
+
+## Pacman package cache
+
+Fresh installations also enable the packaged `paccache.timer`, provided by the
+existing `pacman-contrib` dependency. The upstream cleanup schedule and cache
+retention settings are unchanged. Existing PCs can enable it once with:
+
+```bash
+sudo systemctl enable --now paccache.timer
+systemctl is-enabled paccache.timer
+systemctl list-timers paccache.timer
+```
+
 ## Noctalia Arch Updater widget
 
 Use Noctalia v5 with the community plugin `yuuto/arch-updater` enabled and

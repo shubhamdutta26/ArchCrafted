@@ -37,6 +37,8 @@ bash install.sh --plan > "$TMP/plan.out"
 grep -q 'noctalia-greeter' "$TMP/plan.out"
 grep -q 'kitty' "$TMP/plan.out"
 grep -q 'brave-bin' "$TMP/plan.out"
+grep -Fq 'fstrim.timer' "$TMP/plan.out"
+grep -Fq 'paccache.timer' "$TMP/plan.out"
 if grep -Eiq 'phase[[:space:]]+[0-9]+' "$TMP/plan.out"; then fail 'obsolete development label in plan'; fi
 if grep -Eq '^  (brave-debloater|hyprpolkitagent|tuigreet|sddm|gdm|lightdm|hyprlock)$' "$TMP/plan.out"; then
     fail 'excluded package in plan'
@@ -48,6 +50,8 @@ grep -Fq 'Fresh updater setup: Weather, World Clock and Arch Updater' "$TMP/plan
 if grep -Fq 'Personal widgets:' "$TMP/plan.out"; then fail 'vanilla plan includes personal widgets'; fi
 bash install.sh --plan --profile personal > "$TMP/personal-plan.out"
 grep -Fxq 'Desktop profile: personal' "$TMP/personal-plan.out"
+grep -Fq 'fstrim.timer' "$TMP/personal-plan.out"
+grep -Fq 'paccache.timer' "$TMP/personal-plan.out"
 grep -Fq 'Personal widgets: Tailscale and Home Assistant' "$TMP/personal-plan.out"
 grep -Fq 'Personal greeter:' "$TMP/personal-plan.out"
 if grep -Fq 'Personal greeter:' "$TMP/plan.out"; then fail 'vanilla plan includes personal greeter'; fi
@@ -286,16 +290,28 @@ source "$ROOT/modules/services.sh"
     systemctl() { printf '%s\n' "$*" >> "$TMP/service-calls"; return 0; }
     services_enable
 )
-grep -Fxq -- '-n systemctl enable NetworkManager.service bluetooth.service' "$TMP/service-calls"
+grep -Fxq -- '-n systemctl enable NetworkManager.service bluetooth.service fstrim.timer paccache.timer' "$TMP/service-calls"
 grep -Fxq -- '--user enable pipewire.socket pipewire-pulse.socket wireplumber.service xdg-user-dirs.service' "$TMP/service-calls"
 if grep -Eq -- '--now|(^| )(start|restart|stop|disable)( |$)' "$TMP/service-calls"; then fail 'live service changed'; fi
-for unit in NetworkManager.service bluetooth.service; do
+for unit in NetworkManager.service bluetooth.service fstrim.timer paccache.timer; do
     grep -Fxq -- "is-enabled --quiet $unit" "$TMP/service-calls"
 done
 for unit in pipewire.socket pipewire-pulse.socket wireplumber.service xdg-user-dirs.service; do
     grep -Fxq -- "--user is-enabled --quiet $unit" "$TMP/service-calls"
 done
 pass 'service enablement is deferred until reboot'
+for disabled_timer in fstrim.timer paccache.timer; do
+    (
+        sudo() { return 0; }
+        systemctl() {
+            if [[ $* == "is-enabled --quiet $disabled_timer" ]]; then return 1; fi
+            return 0
+        }
+        if (services_enable) >"$TMP/failure.out" 2>&1; then fail "disabled $disabled_timer accepted"; fi
+    )
+    grep -Fq "System unit not enabled: $disabled_timer" "$TMP/failure.out"
+done
+pass 'disabled maintenance timers are rejected during integration'
 (
     systemctl() {
         if [[ $* == 'is-active --quiet systemd-networkd.service' ]]; then return 0; fi

@@ -32,7 +32,7 @@ services_guard() {
 }
 services_enable() {
     local unit
-    local -a system_units=(NetworkManager.service bluetooth.service)
+    local -a system_units=(NetworkManager.service bluetooth.service fstrim.timer paccache.timer)
     local -a user_units=(pipewire.socket pipewire-pulse.socket wireplumber.service xdg-user-dirs.service)
     sudo -n systemctl enable "${system_units[@]}"
     systemctl --user enable "${user_units[@]}"

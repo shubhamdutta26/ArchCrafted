@@ -41,5 +41,5 @@ hardware_plan() {
     if hardware_nvidia_present /sys/bus/pci/devices; then
         printf '  NVIDIA detected: Nouveau path; modern proprietary-userland driver selection not automated.\n'
     fi
-    printf '  Enable NetworkManager, Bluetooth and user audio units; power/portals/storage use activation.\n'
+    printf '  Enable NetworkManager, Bluetooth, fstrim.timer, paccache.timer and user audio units; power/portals/storage use activation.\n'
 }
