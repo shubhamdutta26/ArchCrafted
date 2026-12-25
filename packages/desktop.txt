@@ -29,3 +29,7 @@ udisks2
 # Shared graphics/audio support; vendor drivers selected via sysfs.
 mesa
 alsa-ucm-conf
+# Shared Noctalia GTK palette integration
+adw-gtk-theme
+gtk4
+gsettings-desktop-schemas

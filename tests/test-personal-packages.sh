@@ -25,7 +25,7 @@ for name in "${official[@]}" "${aur[@]}"; do
 done
 grep -Fq 'personal AUR packages via Yay' "$TMP/personal"
 grep -Fxq '  gnome-keyring' "$TMP/personal"
-if grep -Eq '^  (btop|chipass|ttf-firacode-nerd)$' "$TMP/personal"; then exit 1; fi
+if grep -Eq '^  (chipass|ttf-firacode-nerd)$' "$TMP/personal"; then exit 1; fi
 for name in stow cmake gcc-fortran shellcheck zram-generator; do
     grep -Fxq "  $name" "$TMP/personal"
 done

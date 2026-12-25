@@ -22,7 +22,7 @@ there is no duplicate source of truth. The stage helper assembles both.
 Noctalia owns `hypr/noctalia.lua` and regenerates it when the theme changes.
 The profile tolerates its absence on first login; generated colors take
 precedence over the portable fallback when present. Do not track that file.
-The captured first-login template selections are GTK3, GTK4, Hyprland and Qt.
+The first-login template selections include GTK3, GTK4, Hyprland, Qt, Kitty and btop.
 Kitty is the configured terminal; Starship initialization is independent
 of Noctalia theme synchronization. LazyVim and Strata templates remain selected
 in the profile; actual template availability is determined by Noctalia.
@@ -312,8 +312,10 @@ No forced toolkit DPI or scale factor is used. Kitty remains at 11 pt.
 ### GTK palette synchronization (Phase 3.3b)
 
 Noctalia's existing `gtk3` and `gtk4` templates own the generated palette
-and GTK imports. The personal installer adds the official Arch packages
-`adw-gtk-theme`, `gtk4` and `gsettings-desktop-schemas`; vanilla is unchanged.
+and GTK imports. Both installers add the official Arch packages
+`adw-gtk-theme`, `gtk4` and `gsettings-desktop-schemas` through the shared desktop
+manifest. Both also select the native btop template. See
+[default applications](../../docs/DEFAULT-APPLICATIONS.md#theme-verification) for testing.
 No additional theme manager, fixed GTK theme environment variable, or custom
 CSS is deployed. GTK font settings remain managed separately.
 

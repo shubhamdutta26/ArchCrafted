@@ -55,6 +55,23 @@ The browser retains its binaries, sandbox, Shields, updates and Safe Browsing.
 Sponsored new-tab content lacks a confirmed dedicated policy in the current policy;
 check the new-tab settings manually. `brave://policy` will display managed status.
 
+## Everyday applications
+
+Both fresh installation profiles include these official packages:
+
+| Package | Purpose |
+|---|---|
+| `gthumb` | Photo viewer and basic editor (Thumbnails) |
+| `celluloid` | Lightweight mpv-based video and audio player |
+| `baobab` | Graphical disk usage analyzer |
+| `btop` | Terminal CPU, RAM, disk, network and process monitor |
+
+Common image and media file associations are set by
+`config/defaults/mimeapps.list`. Noctalia generates the GTK and btop palettes;
+btop receives a first-run theme selection. No gThumb-specific launcher or
+theme workaround is installed. See [default applications](DEFAULT-APPLICATIONS.md#everyday-applications-and-theme-synchronization)
+for testing and one-time setup on an existing machine.
+
 ## Personal package preferences
 
 The personal official manifest includes GNU Stow, CMake, GCC Fortran, ShellCheck
@@ -77,6 +94,11 @@ packages, and `--install` only if needed (interactive full Arch upgrade).
   Super+Shift+B opens Brave.
 - `xdg-mime query default inode/directory` returns `io.github.lgse.Strata.desktop`.
 - `xdg-mime query default x-scheme-handler/https` returns `brave-browser.desktop`.
+- `xdg-mime query default image/png` and `image/jpeg` queries return
+  `org.gnome.gthumb.desktop`. Open an image in Strata, crop and save a copy.
+- Open a local MP4 in Celluloid and scan a folder in Baobab. Change Noctalia
+  light/dark and palette, reopen the apps as needed, and verify btop uses the
+  generated Noctalia theme. See [theme verification](DEFAULT-APPLICATIONS.md#theme-verification).
 - Use Brave's downloaded-file “Show in folder” and check Strata opens and selects the file.
 - Test Brave upload, Save As and cancellation in the Strata chooser. Check
   `~/.config/xdg-desktop-portal/hyprland-portals.conf` and the portal journal.

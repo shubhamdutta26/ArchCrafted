@@ -18,6 +18,7 @@ It separates installing a fresh test PC from maintaining a working PC.
 | Set up update notifications and Noctalia widget | [Smart updater](docs/SMART-UPDATER.md) |
 | Maintain packages and the custom Noctalia Greeter on GitHub | [Package maintenance](docs/PACKAGE-MAINTENANCE.md) |
 | Change shortcuts | [Keybindings](docs/KEYBINDINGS.md) |
+| Choose default apps, sync themes or add apps on an existing PC | [Default applications](docs/DEFAULT-APPLICATIONS.md) |
 | Save and synchronize settings | [Dotfiles](docs/DOTFILES.md) |
 | Recover from a problem | [Installation and recovery](docs/INSTALLATION.md) |
 | Review security trade-offs | [Security](docs/SECURITY.md) |
@@ -36,6 +37,8 @@ installer for maintenance.
 Arch x86_64, standard Linux kernel, Bash, Hyprland, Noctalia (including native
 bar, launcher, notifications, locking, logout, wallpaper and clipboard), greetd
 with Noctalia Greeter, Strata, Brave Stable with managed policies, Kitty,
+Zathura (PDF viewer), gThumb/Thumbnails (photo viewer and basic editor),
+Celluloid (media player), Baobab (disk usage analyzer), btop (resource monitor),
 Neovim/LazyVim, Git and GitHub CLI, Starship (Bash prompt), PipeWire/WirePlumber, NetworkManager, BlueZ, Polkit with Noctalia's
 native agent, Hyprland/GTK portals, grim/slurp, wl-clipboard, power-profiles-daemon.
 No alternate greeter, locker, authentication agent, shell, bar or app launcher.

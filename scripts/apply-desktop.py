@@ -33,6 +33,14 @@ PRE_SYNC_INTEGRATION = (LEGACY_INTEGRATION +
                         b'[shell.greeter_sync]\nauto_sync = false\n\n'
                         b'# Vanilla defaults; the personal profile may select additional templates.\n'
                         b'[theme.templates]\nenable_community_templates = true\ncommunity_ids = ["strata"]\n')
+PRE_APP_THEMES_INTEGRATION = (LEGACY_INTEGRATION +
+                              b'\n'
+                              b'# Greeter auto-sync defaults to off upstream; personal profile opts in.\n'
+                              b'\n'
+                              b'# Vanilla defaults; the personal profile may select additional templates.\n'
+                              b'[theme.templates]\n'
+                              b'enable_community_templates = true\n'
+                              b'community_ids = ["strata"]\n')
 KITTY = '.config/kitty/kitty.conf'
 KITTY_THEME = '.config/kitty/themes/noctalia.conf'
 KITTY_THEME_INCLUDE = b'include themes/noctalia.conf\n'
@@ -201,7 +209,8 @@ def build(home, *, greeter_sync=True, require_lazyvim=False):
     old_data = toml_data(old_config)
     state_data = toml_data(old_state)
     old_integration = current(home, NOCT + 'arch-desktop.toml')
-    if old_integration and old_integration[0] not in (integration, LEGACY_INTEGRATION, PRE_SYNC_INTEGRATION):
+    if old_integration and old_integration[0] not in (integration, LEGACY_INTEGRATION, PRE_SYNC_INTEGRATION,
+                                                 PRE_APP_THEMES_INTEGRATION):
         raise ValueError('Existing Noctalia installer integration differs; review manually.')
     if 'include' in old_data or 'include' in state_data:
         raise ValueError('Custom Noctalia includes require manual review.')

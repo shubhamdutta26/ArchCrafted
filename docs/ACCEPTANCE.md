@@ -147,6 +147,10 @@ Mark PASS, FAIL, or N/A with a reason; never mark an unperformed test PASS.
 | Native Polkit | `pkexec /usr/bin/true` as desktop user opens Noctalia's agent; cancel then retry/authenticate | Pending |
 | Kitty | Vanilla Super+Q / personal Super+Return opens default terminal | Pending |
 | Strata | Vanilla Super+E / personal Super+Shift+F opens home; file operations and removable storage work | Pending |
+| gThumb | Open JPEG, PNG and WebP from Strata; crop, rotate, save a copy; check light/dark appearance | Pending |
+| Celluloid | Open MP4 from Strata; verify playback and GTK theme after palette and light/dark switches; reopen if required | Pending |
+| Baobab | Scan a disposable folder; verify GTK appearance after palette and light/dark switches | Pending |
+| btop | First login generates noctalia.theme and fresh btop uses it; verify after switching palettes, reopen if required | Pending |
 | Strata theme | Noctalia light/dark updates Strata and chooser; no automatic greeter authentication | Pending |
 | Personal first graphical login | With no cached community themes, Strata and a newly opened LazyVim use the selected Noctalia palette during the first session; Proton VPN GUI launches once if installed. Repeat with delayed Wi-Fi; no second reboot required | Pending |
 | Strata updates | Stable channel, signed in-app update workflow; reveal and chooser still work after update | Pending |

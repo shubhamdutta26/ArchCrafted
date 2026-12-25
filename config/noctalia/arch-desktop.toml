@@ -5,7 +5,13 @@ setup_wizard_enabled = false
 
 # Greeter auto-sync defaults to off upstream; personal profile opts in.
 
+# Both profiles synchronize the GTK color scheme and application palettes.
+[theme]
+sync_color_scheme = true
+
 # Vanilla defaults; the personal profile may select additional templates.
 [theme.templates]
+enable_builtin_templates = true
+builtin_ids = ["gtk3", "gtk4", "btop"]
 enable_community_templates = true
 community_ids = ["strata"]

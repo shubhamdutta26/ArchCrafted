@@ -3,8 +3,10 @@
 Fresh full and application-only installations read `config/defaults/mimeapps.list`.
 Edit this file before installing to choose a different installed desktop entry.
 Use one desktop ID ending in `;` per MIME type. The supplied choices are Brave,
-Strata, Zathura (Poppler PDF plugin), and LazyVim (Neovim in Kitty). Chromium is
-in `packages/apps.txt` for rendering; it is not the default browser.
+Strata, Zathura (Poppler PDF plugin), LazyVim (Neovim in Kitty), gThumb
+(Thumbnails, for common images: JPEG, PNG/APNG, WebP, GIF, TIFF, SVG,
+HEIC/HEIF, AVIF and JPEG XL), and Celluloid (common audio/video files). Chromium is in `packages/apps.txt` for rendering;
+it is not the default browser.
 
 On an existing ArchCrafted installation, run as your normal user from the repo:
 
@@ -31,6 +33,72 @@ for shells that do not inherit the user environment, set `EDITOR` and `VISUAL`
 in your own shell startup file. The terminal keybinding and Strata portal are
 unchanged. The defaults are not reapplied by normal system updates.
 
+## Everyday applications and theme synchronization
+
+The shared application manifest installs gThumb, Celluloid, Baobab and btop
+in fresh vanilla and personal installations. gThumb may appear as
+**Thumbnails** and supports crop, resize, rotation and color adjustments.
+Celluloid is the media player, Baobab analyzes disk usage, and btop monitors
+system resources in the terminal.
+
+Both profiles enable Noctalia's built-in `gtk3`, `gtk4` and `btop` templates
+and color-scheme synchronization. The GTK theme dependencies are shared;
+Noctalia owns the generated CSS and btop theme, not ArchCrafted. The fresh
+application setup seeds `~/.config/btop/btop.conf` with
+`color_theme = "noctalia"` only if the config does not exist. All other
+btop settings remain upstream defaults. No gThumb-specific theme overrides,
+launcher edits, custom palettes, or background services are installed.
+
+### Existing PC
+
+After reviewing Arch news and backing up, run this one-time installation on an
+existing PC (not the fresh-system installer):
+
+```bash
+sudo pacman -Syu --needed gthumb celluloid baobab btop adw-gtk-theme gtk4 gsettings-desktop-schemas
+python3 scripts/setup-default-apps.py --plan
+python3 scripts/setup-default-apps.py --apply
+```
+
+The normal updater does not automatically install new core manifest entries.
+The commands above require the updated checkout and preserve explicit existing
+user application choices. In Noctalia Settings → Templates, enable GTK 3, GTK 4
+and btop while retaining other selections. Enable color-scheme synchronization.
+Open btop, press F2, select the `noctalia` theme, and exit with q if needed.
+If another viewer is already selected and you want to
+switch to gThumb, explicitly set its current desktop ID:
+
+```bash
+xdg-mime default org.gnome.gthumb.desktop image/jpeg image/png image/apng image/webp image/gif image/tiff image/svg+xml image/heic image/heif image/avif image/jxl
+```
+
+### Theme verification
+
+After the first graphical login, wait for Noctalia's initial template
+generation. Switch between light/dark and two different palettes:
+
+- Celluloid: open a local MP4; check the interface (not the video content).
+- Baobab: scan a folder; check the interface (not necessarily the chart colors).
+- btop: open in Kitty and verify the Noctalia theme is selected. Reopen after
+  switching palette if needed. If the initial selection is unavailable,
+  wait for template generation, then select `noctalia` under F2 → Options.
+- gThumb: open a disposable image, crop and save a copy. No special
+  live-refresh or light/dark workaround is provided. RAW camera formats
+  are not assigned by ArchCrafted.
+
+Check the generated files as the normal desktop user:
+
+```bash
+ls -l ~/.config/gtk-{3,4}.0/{gtk,noctalia}.css
+ls -l ~/.config/btop/themes/noctalia.theme
+grep '^color_theme' ~/.config/btop/btop.conf
+```
+
+Each GTK `gtk.css` should import the generated `noctalia.css`. Some
+applications may only reread the palette when restarted; not every widget
+honors every GTK palette token. The integration uses the same native
+templates tested on the existing PC; fresh graphical acceptance is pending.
+
 ## DeckTape
 
 If DeckTape is installed separately, you can explicitly use system Chromium:
@@ -50,6 +118,10 @@ xdg-mime query default text/plain
 xdg-mime query default text/markdown
 xdg-mime query default x-scheme-handler/https
 xdg-mime query default inode/directory
+xdg-mime query default image/jpeg
+xdg-mime query default image/png
+xdg-mime query default video/mp4
+xdg-mime query default audio/mpeg
 chromium --version
 python3 tests/test-default-apps.py
 ```

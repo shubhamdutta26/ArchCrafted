@@ -220,6 +220,11 @@ class ApplyTests(unittest.TestCase):
         self.put(app.NOCT + 'arch-desktop.toml', app.PRE_SYNC_INTEGRATION)
         self.assertEqual(app.build(self.home)[app.NOCT + 'arch-desktop.toml'],
                          changes[app.NOCT + 'arch-desktop.toml'])
+        self.put(app.NOCT + 'arch-desktop.toml', app.PRE_APP_THEMES_INTEGRATION)
+        migrated = app.build(self.home)
+        self.assertEqual(migrated[app.NOCT + 'arch-desktop.toml'],
+                         changes[app.NOCT + 'arch-desktop.toml'])
+        self.assertIn('btop', tomllib.loads(migrated[app.NOCT + 'config.toml'][0].decode())['theme']['templates']['builtin_ids'])
         self.put(app.NOCT + 'arch-desktop.toml', app.LEGACY_INTEGRATION + b'# personal change\n')
         with self.assertRaises(ValueError):
             app.build(self.home)

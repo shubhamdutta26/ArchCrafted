@@ -17,6 +17,7 @@ SECTION = 'Default Applications'
 MIME = '.config/mimeapps.list'
 LAUNCHER = '.local/share/applications/archcrafted-lazyvim.desktop'
 ENV = '.config/environment.d/90-archcrafted-defaults.conf'
+BTOP = '.config/btop/btop.conf'
 
 
 def parse(data):
@@ -90,6 +91,8 @@ def other_user_choices(home):
 
 def plan(home, mode):
     paths = {name: safe_path(home, name) for name in (MIME, LAUNCHER, ENV)}
+    if mode == 'fresh':
+        paths[BTOP] = safe_path(home, BTOP)
     old = {name: read_file(path) for name, path in paths.items()}
     wanted = associations((DEFAULTS / 'mimeapps.list').read_bytes())
     if not wanted:
@@ -103,6 +106,10 @@ def plan(home, mode):
     desktop_dirs += [Path(p) / 'applications' for p in
                      (os.environ.get('XDG_DATA_DIRS') or '/usr/local/share:/usr/share').split(':') if p]
     new = old.copy()
+    # Noctalia generates the actual palette on graphical login. Seed only
+    # the selection for btop; its other settings remain upstream defaults.
+    if mode == 'fresh' and old[BTOP] is None:
+        new[BTOP] = ((DEFAULTS / 'btop.conf').read_bytes(), 0o600)
     launcher = (DEFAULTS / 'archcrafted-lazyvim.desktop').read_bytes()
     if 'archcrafted-lazyvim.desktop;' in wanted.values():
         if not all(shutil.which(cmd) for cmd in ('kitty', 'nvim')):

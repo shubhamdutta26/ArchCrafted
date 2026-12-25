@@ -114,6 +114,7 @@ main() {
             printf 'User setup: Screenshots folder, Starship Bash prompt and Git defaults.\n'
             printf 'Fresh updater setup: Weather, World Clock and Arch Updater after the clock; repository notification timer enabled.\n'
             printf 'Keybind cheatsheet: Noctalia community plugin enabled; Super+K opens the panel.\n'
+            printf 'Shared app theming: Noctalia GTK 3/4 and btop templates.\n'
             if [[ $profile == personal ]]; then
                 printf 'Personal widgets: Tailscale and Home Assistant after Tray (local credentials/setup required).\n'
                 printf 'Personal fonts: noto-fonts, noto-fonts-emoji, noto-fonts-cjk; pinned Maple Mono NF.\n'
@@ -122,7 +123,6 @@ main() {
                 printf 'Personal greeter: reviewed patched package when compatible; otherwise retain official greeter with auto-sync off.\n'
                 printf 'Personal app compatibility: XWayland for Brave, Zettlr, Positron and RStudio; proportional GTK fonts.\n'
                 printf 'Personal dotfiles: scientific XCompose (Right Alt) and private backups; portable editor settings are separate.\n'
-                printf 'Personal GTK theming: adw-gtk-theme, gtk4, gsettings-desktop-schemas.\n'
                 printf '\n[personal required desktop packages]\n'
                 package_targets "$(personal_package_dir)/desktop-required.txt" | sed 's/^/  /'
                 printf '\n[optional greeter build packages (reviewed versions only)]\n'

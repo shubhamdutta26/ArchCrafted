@@ -33,7 +33,7 @@ On the test PC, start a maintenance branch from the intended tested baseline.
 | --- | --- |
 | `packages/base.txt` | Common command-line essentials and Git |
 | `packages/desktop.txt` | Hyprland, Noctalia, greeter, audio, networking and desktop integration |
-| `packages/apps.txt` | Common application dependencies |
+| `packages/apps.txt` | Common official applications (including gThumb, Celluloid, Baobab, btop and Zathura) and dependencies |
 | `packages/aur.txt` | Required AUR applications (Brave) |
 | `packages/security.txt` | Firewall and fingerprint packages |
 | `profiles/personal/packages/official.txt` | Personal research, writing, fonts, tools and applications |

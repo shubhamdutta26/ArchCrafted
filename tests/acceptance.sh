@@ -105,6 +105,14 @@ expected=brave-browser.desktop
 for mime in x-scheme-handler/http x-scheme-handler/https text/html; do
     check "Brave default for $mime" value_is xdg-mime query default "$mime"
 done
+expected=org.gnome.gthumb.desktop
+for mime in image/jpeg image/png image/apng image/webp image/gif image/tiff image/svg+xml image/heic image/heif image/avif image/jxl; do
+    check "gThumb default for $mime" value_is xdg-mime query default "$mime"
+done
+expected=io.github.celluloid_player.Celluloid.desktop
+for mime in video/mp4 video/x-matroska video/webm video/quicktime video/mpeg video/x-msvideo audio/mpeg audio/flac audio/ogg audio/x-wav; do
+    check "Celluloid default for $mime" value_is xdg-mime query default "$mime"
+done
 check 'root-owned Brave managed policies match' root_file_matches /etc/brave/policies/managed/arch-desktop.json "$ROOT/config/brave/desktop.json"
 installed_profile() {
     local run

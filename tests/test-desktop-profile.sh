@@ -62,7 +62,7 @@ assert c['widget']['notifications']['actions']['right'] == 'panel-toggle control
 assert c['theme']['source'] == 'builtin'
 assert c['theme']['sync_color_scheme'] is True
 assert c['theme']['templates']['enable_builtin_templates'] is True
-assert {'gtk3', 'gtk4', 'hyprland', 'qt', 'kitty'} <= set(c['theme']['templates']['builtin_ids'])
+assert {'gtk3', 'gtk4', 'hyprland', 'qt', 'kitty', 'btop'} <= set(c['theme']['templates']['builtin_ids'])
 assert not (p / 'kitty/themes/noctalia.conf').exists()
 assert 'include themes/noctalia.conf' not in (p / 'kitty/kitty.conf').read_text().splitlines()
 assert c['lockscreen']['enabled'] and c['lockscreen']['lock_before_suspend']

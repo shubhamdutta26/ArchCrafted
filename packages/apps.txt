@@ -1,4 +1,4 @@
-# Official dependencies for the selected applications, not extra desktop apps.
+# Common official applications and their dependencies.
 base-devel
 bubblewrap
 cairo
@@ -29,5 +29,11 @@ tree-sitter-cli
 # PDF viewer
 zathura
 zathura-pdf-poppler
+# Photo viewer and basic image editor (gThumb / Thumbnails)
+gthumb
+# Lightweight playback, storage analysis and resource monitoring
+celluloid
+baobab
+btop
 # LazyVim clipboard integration uses wl-clipboard from desktop.txt.
 # Neovim, udisks2 and xdg-utils are already listed in other manifests.

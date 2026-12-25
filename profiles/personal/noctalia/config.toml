@@ -17,7 +17,7 @@
 "start" = ["workspaces"]
 "thickness" = 34
 "widget_spacing" = 10
-"capsule_radius" = 6.0
+"capsule_radius" = 0
 
 ["control_center"]
 "show_session_button" = true
@@ -89,7 +89,7 @@
 "sync_color_scheme" = true
 
 ["theme"."templates"]
-"builtin_ids" = ["gtk3", "gtk4", "hyprland", "kitty", "qt"]
+"builtin_ids" = ["gtk3", "gtk4", "hyprland", "kitty", "qt", "btop"]
 "community_ids" = ["lazyvim", "strata"]
 "enable_builtin_templates" = true
 "enable_community_templates" = true

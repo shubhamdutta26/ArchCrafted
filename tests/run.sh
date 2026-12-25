@@ -37,6 +37,9 @@ bash install.sh --plan > "$TMP/plan.out"
 grep -q 'noctalia-greeter' "$TMP/plan.out"
 grep -q 'kitty' "$TMP/plan.out"
 grep -q 'brave-bin' "$TMP/plan.out"
+for package in gthumb celluloid baobab btop adw-gtk-theme gtk4 gsettings-desktop-schemas; do
+    grep -Eq "^[[:space:]]+$package$" "$TMP/plan.out"
+done
 grep -Fq 'fstrim.timer' "$TMP/plan.out"
 grep -Fq 'paccache.timer' "$TMP/plan.out"
 if grep -Eiq 'phase[[:space:]]+[0-9]+' "$TMP/plan.out"; then fail 'obsolete development label in plan'; fi
@@ -49,14 +52,18 @@ grep -Fxq 'Desktop profile: vanilla' "$TMP/plan.out"
 grep -Fq 'Fresh updater setup: Weather, World Clock and Arch Updater' "$TMP/plan.out"
 if grep -Fq 'Personal widgets:' "$TMP/plan.out"; then fail 'vanilla plan includes personal widgets'; fi
 bash install.sh --plan --profile personal > "$TMP/personal-plan.out"
+for package in gthumb celluloid baobab btop adw-gtk-theme gtk4 gsettings-desktop-schemas; do
+    grep -Eq "^[[:space:]]+$package$" "$TMP/personal-plan.out"
+done
 grep -Fxq 'Desktop profile: personal' "$TMP/personal-plan.out"
 grep -Fq 'fstrim.timer' "$TMP/personal-plan.out"
 grep -Fq 'paccache.timer' "$TMP/personal-plan.out"
 grep -Fq 'Personal widgets: Tailscale and Home Assistant' "$TMP/personal-plan.out"
 grep -Fq 'Personal greeter:' "$TMP/personal-plan.out"
 if grep -Fq 'Personal greeter:' "$TMP/plan.out"; then fail 'vanilla plan includes personal greeter'; fi
-grep -Fxq 'Personal GTK theming: adw-gtk-theme, gtk4, gsettings-desktop-schemas.' "$TMP/personal-plan.out"
-if grep -Fq 'Personal GTK theming:' "$TMP/plan.out"; then fail 'vanilla plan includes personal GTK theme'; fi
+for plan in "$TMP/plan.out" "$TMP/personal-plan.out"; do
+    grep -Fxq 'Shared app theming: Noctalia GTK 3/4 and btop templates.' "$plan"
+done
 grep -Fq 'Restore and validate the tracked desktop profile' "$TMP/personal-plan.out"
 if grep -Fq 'Restore and validate the tracked desktop profile' "$TMP/plan.out"; then fail 'vanilla plan deploys personal profile'; fi
 [[ ! -e $XDG_STATE_HOME ]]
@@ -207,6 +214,8 @@ pass 'Strata portal TTY selection and registration failure guards'
 
 python3 tests/test-user-path.py
 pass 'user PATH setup tests'
+python3 tests/test-default-apps.py
+pass 'application defaults, GTK and btop templates, and preservation of existing choices'
 python3 tests/test-personal-shell.py
 pass 'personal Bash integration and preservation tests'
 python3 tests/test-lazyvim-theme.py
