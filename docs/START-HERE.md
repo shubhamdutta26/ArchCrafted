@@ -65,8 +65,9 @@ bash install.sh --install --profile personal
 
 For vanilla appearance instead, use `bash install.sh --install` in place of
 that command. Do not run both. Never run the full installer over a working PC.
-Enter the sudo password when requested. The installer aims to reuse this
-authorization; an expired or incompatible sudo policy may cause failure.
+Enter the sudo password when requested. The installer reuses authorization
+only during trusted system setup. Review AUR recipes and package transactions
+when prompted; additional authentication is expected during AUR installation.
 
 Immediately check the exit code with `echo $?`. A result of `0` means the
 required workflow completed; read warnings, especially about the greeter.

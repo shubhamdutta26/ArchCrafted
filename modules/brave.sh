@@ -9,8 +9,8 @@ brave_install() (
             die 'Existing Brave policy differs.'
         fi
     else
-        sudo -n install -d -m 755 /etc/brave/policies/managed
-        sudo -n install -o root -g root -m 644 "$ROOT/config/brave/desktop.json" "$policy"
+        sudo -k install -d -m 755 /etc/brave/policies/managed
+        sudo -k install -o root -g root -m 644 "$ROOT/config/brave/desktop.json" "$policy"
     fi
     pacman -Q brave-bin
 )

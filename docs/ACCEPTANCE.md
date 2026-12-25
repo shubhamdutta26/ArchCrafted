@@ -84,10 +84,10 @@ bash install.sh --install
 ```
 
 Record the exit status immediately (`echo $?`), prompt count and elapsed time.
-The expected result is a complete installation record, with at most the initial
-sudo authentication under ordinary Arch sudo policy. Additional prompts or a
-hung headless LazyVim bootstrap are defects to investigate, not reasons to
-weaken sudo. Do not reboot or continue if installation fails. Preserve the log,
+The expected result is a complete installation record. Additional sudo
+authentication and AUR recipe/transaction prompts are intentional: no cached
+sudo ticket should be maintained during AUR builds. A hung headless LazyVim
+bootstrap is a defect to investigate, not a reason to weaken sudo. Do not reboot or continue if installation fails. Preserve the log,
 then restore the clean VM snapshot; never remove the lock and retry blindly.
 
 On success only:
@@ -224,8 +224,8 @@ the installer. For the next clean test, do not pre-create `/var/backups` or
 preinstall `xdg-utils` solely to work around these bugs. From the normal user
 TTY run `bash install.sh --install` once. After it returns success, reboot and
 run `bash tests/acceptance.sh` from the graphical session. Check that the
-installation record is complete and no manual intervention beyond normal sudo
-authentication was needed. Preserve any failure log. Do not rerun the combined
+installation record is complete and no manual intervention beyond the expected
+sudo authentication and AUR review prompts was needed. Preserve any failure log. Do not rerun the combined
 installer on the manually recovered first test system. A subsequent fresh personal installation has been reported working. Record
 full native results for the exact release revision; the earlier successful
 graphical login alone did not prove unattended installation.

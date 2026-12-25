@@ -6,7 +6,7 @@ case $# in
     1) case $1 in
         --official) mode=official ;;
         --aur) mode=aur ;;
-        --help|-h) printf '%s\n' 'Usage: archcrafted-checkupdates [--official | --aur]' 'Lists official and ArchCrafted-managed AUR version changes, without installing anything.' 'Exit 0: successful check (including no updates); 1: incomplete or failed check.'; exit 0 ;;
+        --help|-h) printf '%s\n' 'Usage: archcrafted-checkupdates [--official | --aur]' 'Lists official and installed AUR version changes, including missing managed AUR packages, without installing anything.' 'Exit 0: successful check (including no updates); 1: incomplete or failed check.'; exit 0 ;;
         *) printf '%s\n' 'Invalid check option. Use --help.' >&2; exit 1 ;;
     esac ;;
     *) printf '%s\n' 'Only one check option is allowed.' >&2; exit 1 ;;

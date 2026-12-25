@@ -98,7 +98,7 @@ grep -Fq 'Invalid package target' "$TMP/error"
     [[ $(cat "$TMP/failed-write") == $'-Syu\n-Su' ]]
     grep -Fq 'Required official package transaction failed' "$TMP/error"
 )
-# Pipeline failure must prevent later configuration stages from running.
+# A required package failure must prevent later configuration stages from running.
 # Use a separate bash invocation to avoid conditional errexit suppression.
 if bash -c 'set -Eeuo pipefail; ROOT=$1; LOG_FILE=$2; source "$ROOT/modules/common.sh"; LOG_FILE=$2; source "$ROOT/modules/manifests.sh"; source "$ROOT/modules/workflow.sh"; command(){ return 1; }; hardware_packages(){ echo mesa; }; sleep(){ :; }; sudo(){ return 19; }; desktop_install(){ echo SHOULD_NOT_REACH; }; workflow_steps vanilla' _ "$ROOT" "$LOG_FILE" > "$TMP/error" 2>&1; then exit 1; fi
 if grep -Fq SHOULD_NOT_REACH "$TMP/error"; then exit 1; fi

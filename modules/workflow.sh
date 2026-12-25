@@ -45,11 +45,11 @@ workflow_required_packages() (
         *) die 'Invalid desktop profile.' ;;
     esac
     log 'Stage 1: full Arch upgrade and required package installation.'
-    required_package_stage combined "${files[@]}" 2>&1 | tee -a "$LOG_FILE" || die 'Required package stage failed; restore the snapshot.'
+    required_package_stage combined "${files[@]}" || die 'Required package stage failed; restore the snapshot.'
     required_package_stage prepared "${files[@]}"
 )
 workflow_steps() {
-    local profile=${1:-vanilla} repo installed
+    local profile=${1:-vanilla} auth_slot=${2:-keeper} repo installed
     WORKFLOW_GREETER_MODE=official
     workflow_required_packages "$profile"
     if [[ $profile == personal ]]; then
@@ -65,13 +65,21 @@ workflow_steps() {
     fi
     log 'Stage 2: desktop configuration.'
     desktop_install prepared
+    # Neither the outer installer nor the applications stage may keep sudo
+    # authorization alive across AUR recipes.
+    sudo_keepalive_stop "$auth_slot"
+    sudo_forget
     log 'Stage 3: applications and reviewed packages.'
     apps_install defer-lazyvim
     if [[ $profile == personal ]]; then
-        personal_packages_install prepared
+        sudo_keepalive_start "$auth_slot"
+        personal_packages_install prepared "$auth_slot"
+        sudo_keepalive_start "$auth_slot"
         if ! sudo -n /usr/bin/python3 -B "$ROOT/scripts/setup-greetd-keyring.py"; then
             log 'WARNING: Optional greetd keyring integration skipped; review before enabling automatic unlock.'
         fi
+    else
+        sudo_keepalive_start "$auth_slot"
     fi
     log 'Stage 4: hardware, services and security.'
     integration_install prepared
@@ -111,6 +119,7 @@ workflow_user_setup() {
     python3 "$ROOT/scripts/provision-updater-widget.py" "$profile"
 }
 workflow_install() (
+    # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
     local run keeper='' work='' lock lazy_commit profile=$1
     local WORKFLOW_GREETER_MODE=official
     workflow_guard "$profile"
@@ -121,7 +130,7 @@ workflow_install() (
     printf '%s\n' "$run" > "$lock/run"
     # Keep the diagnostic log discoverable even when installation fails.
     printf '%s\n' "$LOG_FILE" > "$run/log-path"
-    trap 'if [[ -n $keeper ]]; then kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; fi; if [[ -n $work ]]; then rm -rf -- "$work"; fi; sudo -k >/dev/null 2>&1 || true; if [[ ! -f $run/complete ]]; then printf "Incomplete install: %s. Restore the pre-install snapshot.\n" "$run" >&2; fi' EXIT
+    trap 'sudo_keepalive_stop keeper; if [[ -n $work ]]; then rm -rf -- "$work"; fi; sudo -k >/dev/null 2>&1 || true; if [[ ! -f $run/complete ]]; then printf "Incomplete install: %s. Restore the pre-install snapshot.\n" "$run" >&2; fi' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
     workflow_inventory "$run" before
@@ -129,15 +138,11 @@ workflow_install() (
     printf '%s\n' "$profile" > "$run/desktop-profile"
     cp -- "$ROOT/sources/"*.commit "$run/"
     log "Inventory and recovery record: $run"
-    sudo -v
-    (while sleep 30; do sudo -n -v || exit; done) &
-    keeper=$!
-    workflow_steps "$profile"
+    sudo_keepalive_start keeper
+    workflow_steps "$profile" keeper
     # No sudo timestamp while executing the LazyVim bootstrap or its plugins.
-    kill "$keeper" 2>/dev/null || true
-    wait "$keeper" 2>/dev/null || true
-    keeper=''
-    sudo -k
+    sudo_keepalive_stop keeper
+    sudo_forget
     log 'Stage 5: unprivileged editor and desktop profile setup.'
     strata_configure_portal
     lazy_commit=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit") || die 'Missing LazyVim pin.'
@@ -189,9 +194,11 @@ workflow_news_review() {
 
 workflow_pacdiff_report() {
     local pending
+    # Keep sudo prompts and diagnostics on stderr/the live terminal; the
+    # output-only scan is itself non-caching, even after all AUR work finishes.
     # The full upgrade installs pacman-contrib if necessary. Output-only mode
     # lists config files without launching an editor or modifying anything.
-    if ! pending=$(sudo -n pacdiff -o --nocolor 2>&1); then
+    if ! pending=$(sudo -k pacdiff -o --nocolor); then
         log 'WARNING: Could not check pending package configuration files. Run sudo pacdiff -o manually.'
         [[ -z $pending ]] || log "$pending"
     elif [[ -n $pending ]]; then
@@ -204,7 +211,10 @@ workflow_pacdiff_report() {
 }
 
 workflow_update() (
+    # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
     local keeper='' personal=false profile mode=${1:-routine} package_mode=update greeter_mode=''
+    local unmanaged rows unmanaged_failed=false
+    local -a candidates=()
     local -a upgrade_targets=()
     profile=$(workflow_installed_profile "$(dirname "$LOG_FILE")") || exit 1
     [[ -t 0 ]] || die 'Run updates in an interactive terminal.'
@@ -223,19 +233,20 @@ workflow_update() (
     # Migrate existing installs during the full transaction, never with a partial upgrade.
     if ! pacman -Q -- pacman-contrib >/dev/null 2>&1; then upgrade_targets+=(pacman-contrib); fi
     workflow_news_review || die 'Arch news review incomplete; update stopped before package changes.'
-    sudo -v
-    (while sleep 30; do sudo -n -v || exit; done) &
-    keeper=$!
-    trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; sudo -k >/dev/null 2>&1 || true' EXIT
+    sudo_keepalive_start keeper
+    trap 'sudo_keepalive_stop keeper; sudo -k >/dev/null 2>&1 || true' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
     if [[ $personal == true ]]; then
         personal_reset_failures
         personal_official_install "$package_mode" "${upgrade_targets[@]}"
-        greeter_update "$greeter_mode" 2>&1 | tee -a "$LOG_FILE"
+        greeter_update "$greeter_mode"
     else
-        sudo -n pacman -Syu --needed --noconfirm -- "${upgrade_targets[@]}" 2>&1 | tee -a "$LOG_FILE"
+        package_pacman -Syu --needed -- "${upgrade_targets[@]}" || die 'Required system upgrade failed; cannot safely continue.'
     fi
+    # All AUR stages run without a background sudo refresh or a cached ticket.
+    sudo_keepalive_stop keeper
+    sudo_forget
     if [[ $mode == full ]]; then
         # Read by aur_target_current in modules/aur.sh; full mode bypasses the snapshot.
         # shellcheck disable=SC2034
@@ -247,11 +258,36 @@ workflow_update() (
     brave_install
     if [[ $personal == true ]]; then
         personal_aur_install
+    fi
+    if ! unmanaged=$(aur_unmanaged_targets "$profile"); then
+        log 'WARNING: Cannot read installed foreign package inventory; retry the updater.'
+        unmanaged_failed=true
+    elif [[ -z $unmanaged ]]; then
+        log 'No additional installed AUR candidates.'
+    else
+        mapfile -t candidates <<< "$unmanaged"
+        if ! rows=$(aur_unmanaged_update_rows "${candidates[@]}"); then
+            log 'Additional AUR metadata unavailable; checking interactively with Yay.'
+            rows=unknown
+        fi
+        if [[ -n $rows ]]; then
+            log 'Review additional AUR recipes and proposed changes; decline unexpected package removals or replacements.'
+            [[ $rows == unknown ]] || log "$rows"
+            if ! aur_upgrade_unmanaged "$profile"; then
+                personal_check_database
+                log 'WARNING: Interactive additional AUR upgrade was declined or failed; inspect terminal output and retry the updater.'
+                unmanaged_failed=true
+            fi
+        else
+            log 'Additional installed AUR packages have no newer published versions.'
+        fi
+    fi
+    if [[ $personal == true ]]; then
         personal_report "${LOG_FILE}.optional-failures.txt"
     fi
     workflow_pacdiff_report
-    if (( ${#PERSONAL_FAILURES[@]} )); then
-        log 'System update completed with personal package failures; see the optional failure report.'
+    if (( ${#PERSONAL_FAILURES[@]} )) || [[ $unmanaged_failed == true ]]; then
+        log 'System update completed with optional package failures; inspect the log and any optional failure report.'
         exit 2
     fi
     log 'System update finished. Use Strata Settings > Updates for signed in-app updates; LazyVim updates are separate. See docs/INSTALLATION.md. Reboot if required.'

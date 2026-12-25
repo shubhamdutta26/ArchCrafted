@@ -2,7 +2,7 @@
 
 This guide is for the maintainer. Most packages need no repository edits when
 they update. The normal PC update installs current official and supported AUR
-packages. GitHub stores the package selection, custom recipes and configuration
+packages, and offers interactive upgrades for additional installed AUR packages. GitHub stores the package selection, custom recipes and configuration
 that future installations use, not a mirror of Arch packages.
 
 ## 1. What needs maintenance?
@@ -56,8 +56,10 @@ installed optional package versions with the synchronized repositories. Matching
 versions avoid a separate optional download/install transaction. A single
 read-only AUR RPC v5 lookup checks managed AUR targets; only exact installed
 version matches skip Yay, and failed or incomplete metadata uses normal Yay
-checks. Fresh installs and standalone personal package installation keep their
-existing transaction paths.
+checks. Additional installed AUR packages with newer published versions are checked
+separately and upgraded interactively without targeting managed packages or
+the custom greeter. Fresh installs and standalone personal package installation
+keep their existing transaction paths.
 
 On a completed personal test installation, the normal updater installs new
 personal official targets. Changes to core manifests are not automatically
@@ -69,8 +71,9 @@ remove every orphan or use partial Pacman upgrades.
 For a new AUR app, review the recipe, sources, dependencies and licensing at
 [aur.archlinux.org](https://aur.archlinux.org/). The supported AUR allowlist in
 `modules/aur.sh` and tests must also be updated. Current AUR recipes run as the
-normal user with access to the user's files and possibly cached sudo; they are
-not vetted or sandboxed merely because Yay is used. See [AUR maintenance](MAINTENANCE.md#2-aur-applications-and-yay).
+normal user with access to the user's files; ArchCrafted clears cached sudo
+credentials before building, but recipes are not vetted or sandboxed merely
+because Yay is used. See [AUR maintenance](MAINTENANCE.md#2-aur-applications-and-yay).
 
 ## 3. Custom Noctalia Greeter
 

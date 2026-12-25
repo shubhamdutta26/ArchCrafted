@@ -380,6 +380,9 @@ source "$ROOT/modules/greeter.sh"
 # shellcheck source=modules/workflow.sh
 source "$ROOT/modules/workflow.sh"
 (
+    sudo_keepalive_start() { :; }
+    sudo_keepalive_stop() { :; }
+    sudo_forget() { :; }
     workflow_required_packages() { printf 'required:%s\n' "$1"; }
     desktop_install() { printf 'desktop:%s\n' "$1"; }
     apps_install() { printf 'apps:%s\n' "$1"; }
@@ -392,6 +395,9 @@ printf '%s\n' 'required:vanilla' 'Stage 2: desktop configuration.' 'desktop:prep
 cmp -s "$TMP/stages" "$TMP/expected-stages"
 pass 'combined workflow order and deferred plugin bootstrap'
 (
+    sudo_keepalive_start() { :; }
+    sudo_keepalive_stop() { :; }
+    sudo_forget() { :; }
     workflow_required_packages() { printf 'required:%s\n' "$1"; }
     desktop_install() { printf 'desktop:%s\n' "$1"; }
     apps_install() { printf 'apps:%s\n' "$1"; }
@@ -413,6 +419,9 @@ printf '%s\n' 'required:personal' 'Stage 2: desktop configuration.' 'desktop:pre
 cmp -s "$TMP/personal-stages" "$TMP/expected-personal-stages"
 pass 'personal workflow uses prepared packages and preserves configuration ordering'
 (
+    sudo_keepalive_start() { :; }
+    sudo_keepalive_stop() { :; }
+    sudo_forget() { :; }
     workflow_required_packages() { printf 'required:%s\n' "$1"; }
     desktop_install() { printf 'desktop:%s\n' "$1"; }
     apps_install() { printf 'apps:%s\n' "$1"; }
@@ -564,6 +573,10 @@ pass 'profile restoration failure aborts combined installation'
 
 bash tests/test-aur.sh
 pass 'Yay bootstrap, allowed targets and transaction failure handling'
+python3 tests/test-yay-recovery.py
+pass 'Yay source recovery and failure guards'
+python3 tests/test-aur-security.py
+pass 'AUR authorization boundaries, interactive review and non-caching sudo'
 expect_failure bash install.sh --update --plan
 expect_failure bash scripts/bootstrap.sh invalid "v$(cat VERSION)" /nonexistent
 expect_failure bash scripts/sign-release.sh v1.0.0 0123456789012345678901234567890123456789
@@ -607,6 +620,8 @@ pass 'acceptance helper argument validation'
 pass 'system backups: missing directory, reuse and unsafe paths'
 bash tests/test-package-transactions.sh
 pass 'consolidated package transactions, standalone stages and fail-closed prepared mode'
+python3 tests/test-pacman-terminal.py
+pass 'native Pacman progress streams and exact transaction status logging'
 mkdir "$TMP/mock-pacman"
 cat > "$TMP/mock-pacman/pacman" <<'MOCK'
 #!/usr/bin/env bash
@@ -628,6 +643,10 @@ fi
 pass 'personal packages manifest, plan, transaction and failure guards'
 bash tests/test-smart-package-updater.sh
 pass 'smart package updates, version filtering and AUR metadata fallback'
+python3 tests/test-update-confirmation.py
+pass 'interactive full upgrade confirmation and decline guards'
+python3 tests/test-unmanaged-aur.py
+pass 'additional installed AUR upgrades and read-only detection'
 bash tests/test-updater-cli.sh
 python3 tests/test-updater-launchers.py
 pass 'native updater CLI, read-only checks and launcher ownership'

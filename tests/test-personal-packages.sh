@@ -53,11 +53,13 @@ grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
     # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
     sudo() {
         printf '%s\n' "$*" >> "$TMP/calls"
-        if [[ $3 == -S && $4 == --needed && ${!#} != git ]]; then printf '%s\n' "$@" > "$TMP/transaction"; fi
+        if [[ ${3:-} == -S && ${4:-} == --needed && ${!#} != git ]]; then printf '%s\n' "$@" > "$TMP/transaction"; fi
     }
     # shellcheck disable=SC2032
     pacman() { return 0; }
-    personal_packages_install standalone
+    # shellcheck disable=SC2034 # Accessed through sudo_keepalive_stop's nameref.
+    keeper=''
+    personal_packages_install standalone keeper
     personal_report
     [[ ${#PERSONAL_FAILURES[@]} == 0 ]]
     printf '%s\n' -n pacman -S --needed --noconfirm -- "${official[@]}" > "$TMP/expected"
@@ -70,7 +72,9 @@ grep -Fq 'Unsupported personal AUR target' "$TMP/failure"
     [[ $(wc -l < "$TMP/builds") == "${#aur[@]}" ]]
     aur_install_target() { [[ $1 != "${aur[0]}" && $1 != "${aur[1]}" ]]; }
     personal_check_database() { :; }
-    personal_packages_install standalone
+    # shellcheck disable=SC2034 # Accessed through sudo_keepalive_stop's nameref.
+    keeper=''
+    personal_packages_install standalone keeper
     [[ ${#PERSONAL_FAILURES[@]} == 2 ]]
     personal_report "$TMP/report" > "$TMP/summary"
     grep -Fq "${aur[0]}: Yay installation or update failed" "$TMP/report"

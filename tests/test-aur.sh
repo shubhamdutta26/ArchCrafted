@@ -20,7 +20,9 @@ if aur_app_supported noctalia-greeter || aur_app_supported --refresh || aur_app_
     command() { return 1; }
     aur_helper_package() { return 1; }
     # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
-    aur_bootstrap() { printf '%s\n' "$1" >> "$TMP/bootstrap"; }
+    aur_bootstrap() { printf '%s\n' "$*" >> "$TMP/bootstrap"; }
+    # shellcheck disable=SC2317 # Mock invoked indirectly by the sourced module.
+    personal_check_database() { :; }
     aur_ensure_helper
     grep -Fxq yay-bin "$TMP/bootstrap"
     aur_helper_package() { printf '%s\n' yay; }
@@ -29,7 +31,7 @@ if aur_app_supported noctalia-greeter || aur_app_supported --refresh || aur_app_
     [[ $(wc -l < "$TMP/bootstrap") == 1 ]]
     aur_helper_usable() { return 1; }
     aur_ensure_helper
-    [[ $(tail -1 "$TMP/bootstrap") == yay ]]
+    [[ $(tail -1 "$TMP/bootstrap") == 'yay repair' ]]
 )
 (
     aur_ensure_helper() { :; }
@@ -52,6 +54,9 @@ if aur_app_supported noctalia-greeter || aur_app_supported --refresh || aur_app_
 # Exercise the real wrapper when running as a normal user, with only fake executables.
 if (( EUID != 0 )); then
     (
+        sudo() { [[ $* == -k ]]; }
+        aur_require_terminal() { :; }
+        aur_review_recipe() { :; }
         git() {
             if [[ $1 == clone ]]; then
                 [[ "${*: -2:1}" == https://aur.archlinux.org/yay-bin.git ]] || return 1
@@ -63,13 +68,13 @@ if (( EUID != 0 )); then
             printf '%s\n' "$@" > "$TMP/makepkg-args"
             printf '%s\n' "$XDG_CONFIG_HOME" > "$TMP/makepkg-config"
             [[ $MAKEPKG_CONF == /etc/makepkg.conf ]] || return 1
-            [[ $(cat "$XDG_CONFIG_HOME/pacman/makepkg.conf") == 'PACMAN_AUTH=(sudo -n)' ]] || return 1
+            [[ $(cat "$XDG_CONFIG_HOME/pacman/makepkg.conf") == 'PACMAN_AUTH=(sudo -k)' ]] || return 1
             return "${mock_makepkg_status:-0}"
         }
         pacman() { [[ $* == '-Q -- yay-bin' ]]; }
         aur_helper_usable() { :; }
         aur_bootstrap yay-bin
-        [[ $(cat "$TMP/makepkg-args") == $'--syncdeps\n--install\n--needed\n--noconfirm' ]]
+        [[ $(cat "$TMP/makepkg-args") == $'--syncdeps\n--install\n--needed' ]]
         [[ ! -e $(cat "$TMP/makepkg-config") ]]
         mock_makepkg_status=14
         if (aur_bootstrap yay-bin); then exit 1; fi
@@ -77,13 +82,21 @@ if (( EUID != 0 )); then
         if (aur_bootstrap arbitrary); then exit 1; fi
     )
     (
-        yay() { printf '%s\n' "$@" > "$TMP/yay-args"; printf '%s\n' "$XDG_CONFIG_HOME" > "$TMP/yay-config"; }
+        sudo() { [[ $* == -k ]]; }
+        aur_require_terminal() { :; }
+        yay() {
+            [[ $MAKEPKG_CONF == /etc/makepkg.conf && $(cat "$XDG_CONFIG_HOME/pacman/makepkg.conf") == 'PACMAN_AUTH=(sudo -k)' ]] || return 1
+            printf '%s\n' "$@" > "$TMP/yay-args"; printf '%s\n' "$XDG_CONFIG_HOME" > "$TMP/yay-config"; }
         pacman() { [[ $* == '-Q -- brave-bin' ]]; }
         aur_yay_install brave-bin
         grep -Fxq -- -S "$TMP/yay-args"
         grep -Fxq -- --aur "$TMP/yay-args"
         grep -Fxq -- --needed "$TMP/yay-args"
-        grep -Fxq -- --noconfirm "$TMP/yay-args"
+        grep -Fxq -- --confirm "$TMP/yay-args"
+        grep -Fxq -- --diffmenu "$TMP/yay-args"
+        grep -Fxq -- --nosudoloop "$TMP/yay-args"
+        grep -Fxq -- --sudoflags=-k "$TMP/yay-args"
+        if grep -Eq -- '^--(noconfirm|answerdiff|sudoflags=-n)$' "$TMP/yay-args"; then exit 1; fi
         [[ $(tail -1 "$TMP/yay-args") == brave-bin ]]
         [[ ! -e $(cat "$TMP/yay-config") ]]
         if grep -Eq -- '^(-y|-Syu|--refresh|--skipchecksums|--skippgpcheck)$' "$TMP/yay-args"; then exit 1; fi

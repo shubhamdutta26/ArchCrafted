@@ -1,7 +1,7 @@
 # ArchCrafted maintenance
 
 A practical routine for the maintainer of the personal desktop. ArchCrafted
-installs the system; Pacman updates official packages, Yay updates managed AUR packages, and Git + GNU Stow synchronize portable settings.
+installs the system; Pacman updates official packages, Yay updates managed and additional installed AUR packages, and Git + GNU Stow synchronize portable settings.
 Do not rerun the combined installer to maintain a working PC. New users can
 follow [Start here](START-HERE.md); maintainers should use the
 [PC and GitHub package guide](PACKAGE-MAINTENANCE.md) for file locations,
@@ -21,20 +21,20 @@ If moving the checkout, inspect/remove only the old updater symlinks and rerun s
 
 | Command | Behavior |
 | --- | --- |
-| `archcrafted-update` | Existing full official upgrade and optimized managed package maintenance. |
+| `archcrafted-update` | Full official upgrade, optimized managed package maintenance and interactive additional AUR upgrades. |
 | `archcrafted-update --full` | Full official upgrade and recheck every managed optional/AUR package, retaining greeter fingerprint checks. |
 | `archcrafted-update --rebuild-greeter` | Full upgrade, then force a reviewed personal greeter rebuild; version and downgrade guards still apply. Vanilla profile is rejected; an unreviewed upstream version retains the official fallback. |
-| `archcrafted-checkupdates` | Official updates and managed AUR version differences, including missing managed AUR packages. |
+| `archcrafted-checkupdates` | Official and AUR updates, including missing managed AUR packages. |
 | `archcrafted-checkupdates --official` | Official installed package updates only. |
-| `archcrafted-checkupdates --aur` | Managed AUR version differences only. |
+| `archcrafted-checkupdates --aur` | Managed AUR version differences and newer additional installed AUR versions. |
 
 Run `archcrafted-update` once after installing the launchers to install
 `pacman-contrib` if needed, as part of the complete official upgrade. The checker
 uses a disposable database and does not run sudo or install packages. Its stdout
 is package rows (`name old -> new`); empty stdout with exit 0 means no results,
 exit 1 means a failed/incomplete check (stderr diagnostic). It does not detect
-missing official optional packages, greeter fingerprint changes, unmanaged AUR
-packages or GitHub releases; those are separate from this package check. Fresh full
+missing official optional packages, greeter fingerprint changes, commit-only
+development AUR updates or GitHub releases; those are separate from this package check. Fresh full
 installations enable read-only repository notifications; no unattended upgrades are installed. Continue reviewing Arch
 news, local repository changes and backups before updating. All update modes
 acquire a temporary systemd idle/sleep inhibitor, including direct
@@ -82,7 +82,7 @@ settings overrides. Other bar, theme, wallpaper and plugin settings are untouche
 
 The plugin continues to run its own `checkupdates` for official packages, and
 retains its news, reboot, history and config-review UI. The AUR command emits
-only managed AUR rows in the plugin's expected format; failure diagnostics go
+managed and additional installed AUR rows in the plugin's expected format; failure diagnostics go
 to stderr. Use the Check button (or right-click the widget) for a fresh check.
 Click Update when updates exist, and confirm the normal terminal prompts.
 If no updates exist, use `archcrafted-update` directly to test maintenance.
@@ -93,9 +93,9 @@ normal command builder completely. Widget-only ignores are not passed to
 ArchCrafted; do not use the ignore controls or widget rollback actions with
 this integration. The normal Pacman configuration still applies to official
 upgrades; ArchCrafted's explicit managed AUR targets follow its own policy.
-Flatpak and unmanaged AUR packages are separate maintenance tasks. Do not use
-background update IPC/actions or the plugin's optional Polkit rule. Existing
-ArchCrafted AUR recipe handling is unchanged. The widget may not count missing
+Flatpak is a separate maintenance task. Do not use
+background update IPC/actions or the plugin's optional Polkit rule. Existing managed AUR recipe handling is unchanged; additional AUR upgrades
+require interactive review. The widget may not count missing
 official packages or greeter fingerprint changes, so a zero count is not a
 complete ArchCrafted maintenance status. Upstream plugin history tracks package
 changes, not the custom greeter fingerprint or Git commits.
@@ -180,8 +180,13 @@ or unmanaged launcher/unit files are rejected rather than overwritten.
    The command requires a completed installation record and an interactive
    terminal. It upgrades official packages (and newly selected personal
    targets), attempts the custom greeter on a personal installation, updates the Yay helper
-   and Brave, then the personal AUR applications when applicable. It uses noninteractive Pacman transactions
-   after sudo authorization; do not run it until you have reviewed the update.
+   and Brave, then the personal AUR applications when applicable. Review the
+   interactive full-upgrade and AUR prompts; additional sudo authentication is
+   expected after the trusted package phase. Pacman displays its native
+   progress in the terminal. Its commands and exit statuses are recorded in
+   the private updater log; completed package transactions remain in
+   `/var/log/pacman.log` (unless Pacman was configured with a different log).
+   Inspect terminal diagnostics for errors that are not recorded there.
    Strata, LazyVim plugins and R libraries are not upgraded by this command.
    On personal updates the full official download preparation and upgrade still
    run. Afterward, only missing or version-mismatched optional official targets
@@ -199,7 +204,7 @@ or unmanaged launcher/unit files are rejected rather than overwritten.
    | --- | --- |
    | 0 | Review warnings too; an unsupported or failed custom greeter build can fall back to official. |
    | 2 | Required update completed but optional packages failed. Read the report and correct the cause. |
-   | Other nonzero | Stop and inspect the log. Some changes may already be installed. |
+   | Other nonzero | Stop and inspect terminal output, the updater log and Pacman’s log. Some changes may already be installed. |
 
    A required Yay or Brave failure can occur **after official updates**.
    Review the log and retry after resolving the cause; do not leave an old
@@ -237,23 +242,33 @@ applications are listed in `profiles/personal/packages/aur.txt`.
 | `r-air-bin` | Air formatter |
 
 Run the normal `bash install.sh --update` after reading Arch news and taking a
-backup. It updates official packages first, then the managed AUR targets.
+backup. It updates official packages first, then the managed AUR targets,
+then checks other installed AUR packages for newer versions. See [additional AUR
+maintenance](SMART-UPDATER.md#additional-installed-aur-packages).
 For optional apps that failed, `bash install.sh --install-personal-packages`
 retries them (and performs a full official upgrade). No stale pin is required.
 Use the normal interactive `yay -S <package>` to review a recipe and manually
 install a package on an already updated machine. `yay -G <package>` retrieves
 recipe files for inspection. Never run Yay or makepkg with sudo; they invoke
 Pacman for privileged operations. Avoid running simultaneous package managers.
-During installer-driven Yay bootstrap, makepkg uses a temporary configuration
-with `PACMAN_AUTH=(sudo -n)` to reuse the existing installer authorization.
-If authorization is unavailable, bootstrap fails rather than prompting again.
-No persistent sudo or makepkg configuration is changed.
+Before any AUR build, ArchCrafted stops the background sudo refresh and
+invalidates cached credentials. Yay and makepkg use temporary configuration
+with non-caching sudo commands (`sudo -k` with the command to run), and recipe
+review and transaction confirmation stay interactive. Fresh bootstrap also
+requires explicit recipe approval. Additional authorization prompts are normal;
+no persistent sudo, Yay or makepkg configuration is changed.
+If the installed helper is unusable after an official upgrade, the updater
+instead offers an interactive source build and forced reinstall of `yay`,
+including replacement of `yay-bin` with your confirmation if needed. See
+[Yay recovery](SMART-UPDATER.md#yay-recovery-after-an-official-upgrade).
 
-Yay does not make AUR recipes trustworthy. The unattended ArchCrafted path
-accepts current community build instructions (including `yay-bin` itself),
-and no longer isolates builds from the user's home or sudo session. Source
-verification remains enabled but is only as strong as the recipe's declared
-checks. Do not disable checks or blindly accept unexpected conflicts.
+Yay does not make AUR recipes trustworthy. The ArchCrafted path executes
+current community build instructions (including `yay-bin` itself) in the
+normal user's environment, not an isolated account. Removing the cached
+sudo ticket reduces exposure but does not protect home files, prevent
+persistence or make installed packages safe. Source verification remains
+enabled but is only as strong as the recipe's declared checks. Review before
+approval; do not disable checks or blindly accept unexpected conflicts.
 
 ## 3. Hyprland, Noctalia and the custom greeter
 

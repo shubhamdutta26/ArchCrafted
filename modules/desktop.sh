@@ -53,6 +53,7 @@ desktop_guard_packages() {
 
 desktop_install() (
     local config=${XDG_CONFIG_HOME:-$HOME/.config} state=${XDG_STATE_HOME:-$HOME/.local/state}
+    # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
     local work backup='' keeper='' mode=${1:-standalone}
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Install the desktop from a local text console on a fresh VM, not a desktop session.'
     [[ -z ${NOCTALIA_CONFIG_HOME:-} && -z ${NOCTALIA_STATE_HOME:-} ]] || die 'Custom Noctalia paths are not supported by the desktop installer.'
@@ -60,15 +61,12 @@ desktop_install() (
     desktop_guard_greeter
     desktop_guard_packages
     work=$(mktemp -d)
-    trap 'if [[ -n $keeper ]]; then kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; fi; rm -rf -- "$work"' EXIT
+    trap 'sudo_keepalive_stop keeper; rm -rf -- "$work"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
     log 'Desktop: verifying or installing required packages; existing user configurations are not overwritten.'
-    sudo -v
-    # Reuse only the normal sudo timestamp; never modify sudoers.
-    (while sleep 30; do sudo -n -v || exit; done) &
-    keeper=$!
-    required_package_stage "$mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" 2>&1 | tee -a "$LOG_FILE"
+    sudo_keepalive_start keeper
+    required_package_stage "$mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt"
     [[ -x /usr/bin/noctalia-greeter-session && -x /usr/bin/noctalia-greeter-apply-appearance ]] || die 'Greeter executables missing.'
     [[ -r /usr/share/wayland-sessions/hyprland.desktop ]] || die 'Hyprland session entry missing.'
     getent passwd greeter >/dev/null || die 'Greeter service account missing.'

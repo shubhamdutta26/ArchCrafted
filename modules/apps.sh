@@ -40,35 +40,36 @@ apps_guard() {
 }
 apps_install() (
     local mode=${1:-standalone}
+    # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
     local lazy_commit work tool keeper='' hypr=$HOME/.config/hypr/hyprland.lua
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Use a fresh Arch VM from a local text console.'
     lazy_commit=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit") || die 'Reviewed LazyVim starter pin required; see docs/APPLICATIONS.md.'
     apps_guard
     work=$(mktemp -d)
-    trap 'if [[ -n $keeper ]]; then kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; fi; rm -rf -- "$work"' EXIT
+    trap 'sudo_keepalive_stop keeper; rm -rf -- "$work"; sudo -k >/dev/null 2>&1 || true' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
     if [[ ! -f $hypr || -L $hypr ]]; then die 'Install the graphical desktop first, before reboot.'; fi
     render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/integration.lua" "$work/hyprland.lua" || die 'Upstream template changed.'
     cmp -s "$hypr" "$work/hyprland.lua" || die 'Generated desktop Hyprland config differs; refusing to modify.'
     if [[ $mode != defer-lazyvim ]]; then lazyvim_prepare "$work/lazyvim" "$lazy_commit"; fi
-    sudo -v
-    (while sleep 30; do sudo -n -v || exit; done) &
-    keeper=$!
     local package_mode=standalone
-    if [[ $mode == defer-lazyvim ]]; then package_mode=prepared; fi
-    required_package_stage "$package_mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" "$ROOT/packages/apps.txt" 2>&1 | tee -a "$LOG_FILE"
+    if [[ $mode == defer-lazyvim ]]; then
+        package_mode=prepared
+    else
+        sudo_keepalive_start keeper
+    fi
+    required_package_stage "$package_mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" "$ROOT/packages/apps.txt"
     # Fail before downloading/building third-party applications if a tool is absent.
     for tool in xdg-mime update-desktop-database python3 openssl nvim; do
         command -v "$tool" >/dev/null || die "Missing application prerequisite: $tool"
     done
     strata_prepare "$work/strata"
+    # Stop the trusted package phase before Brave can execute any AUR recipe.
+    sudo_keepalive_stop keeper
+    sudo_forget
     brave_install
-    # End timestamp maintenance before running upstream user applications.
-    kill "$keeper" 2>/dev/null || true
-    wait "$keeper" 2>/dev/null || true
-    keeper=''
-    if [[ $mode != defer-lazyvim ]]; then sudo -k; fi
+    sudo_forget
     strata_install "$work/strata/files"
     python3 "$ROOT/scripts/setup-user-path.py"
     python3 "$ROOT/scripts/setup-strata-preferences.py"

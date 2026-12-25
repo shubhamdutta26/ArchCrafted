@@ -6,14 +6,13 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 
 if [[ ${1:-} != --fixture ]]; then
     python3 - "$0" <<'PY'
-import os
 import pathlib
-import pty
-import subprocess
 import sys
 import tempfile
 
 script = str(pathlib.Path(sys.argv[1]).resolve())
+sys.path.insert(0, str(pathlib.Path(script).parent))
+from fixtures.pty_run import run_pty
 cases = {
     'build': (0, True, True),
     'download': (0, True, True),
@@ -43,15 +42,7 @@ for scenario, (status, fallback, continued) in cases.items():
     modes = ('routine', 'full', 'rebuild-greeter') if scenario == 'build' else ('routine',)
     for mode in modes:
         with tempfile.TemporaryDirectory() as tmp:
-            master, slave = pty.openpty()
-            try:
-                result = subprocess.run(
-                    ['bash', script, '--fixture', scenario, mode, tmp],
-                    stdin=slave, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                    text=True, timeout=10)
-            finally:
-                os.close(slave)
-                os.close(master)
+            result = run_pty(['bash', script, '--fixture', scenario, mode, tmp])
             trace = (pathlib.Path(tmp) / 'trace').read_text().splitlines()
             detail = (scenario, mode, result.returncode, trace, result.stdout)
             assert result.returncode == status, detail
@@ -120,6 +111,7 @@ personal_official_install() { event upgrade; [[ $SCENARIO != upgrade-fail ]]; }
 personal_official_download() { event tools-download; [[ $SCENARIO != download ]]; }
 personal_check_database() { event db-check; [[ $SCENARIO != bad-db ]] || die 'Database inconsistent'; }
 aur_prepare_update_snapshot() { :; }
+aur_unmanaged_targets() { :; }
 aur_update_helper() { event yay; }
 brave_install() { event brave; }
 personal_aur_install() {
@@ -143,11 +135,16 @@ pacman() {
     esac
 }
 sudo() {
+    # Real package writes must keep all terminal streams, unlike the isolated
+    # build itself (which remains logged).
+    if [[ $* == '-n pacman -S'* || $* == '-n pacman -U'* ]]; then
+        [[ -t 0 && -t 1 && -t 2 ]] || die 'Pacman lost its terminal.'
+    fi
     case "$*" in
         '-v') event sudo-auth ;;
         '-k'|'-n -v') return 0 ;;
-        '-n pacman -Syu --needed --noconfirm --') event upgrade ;;
-        '-n pacdiff -o --nocolor')
+        '-n pacman -Syu --needed --') event upgrade ;;
+        '-k pacdiff -o --nocolor')
             event pacdiff
             case $SCENARIO in
                 pacdiff-fail) return 1 ;;

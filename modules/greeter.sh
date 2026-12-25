@@ -153,7 +153,7 @@ greeter_fingerprint_matches() {
         log 'Greeter recipe or tracked dependency versions changed; rebuilding. Changes:'
         # The root-owned record is explanatory as well as an exact-match guard.
         # diff returns 1 for differences, which is expected here.
-        diff -u --label 'previous verified inputs' --label 'current inputs' \
+        run_logged diff -u --label 'previous verified inputs' --label 'current inputs' \
             <(printf '%s\n' "$previous_inputs") <(printf '%s\n' "$current_inputs") || true
     else
         log 'Greeter installed executable fingerprint changed; rebuilding.'
@@ -178,10 +178,10 @@ greeter_record_fingerprint() (
 greeter_package_intact() {
     local output
     output=$(sudo -n env LC_ALL=C pacman -Qkk -- noctalia-greeter 2>&1) || {
-        printf '%s\n' "$output" >&2
+        log "$output" >&2
         return 1
     }
-    printf '%s\n' "$output"
+    log "$output"
     grep -Eq '^noctalia-greeter: [1-9][0-9]* total files, 0 altered files$' <<< "$output"
 }
 
@@ -243,7 +243,7 @@ greeter_install_custom() (
         if ! personal_official_download -S base-devel git "${build_packages[@]}"; then
             greeter_build_failed "$mode" 'Greeter build dependency downloads or resolution failed.'
         fi
-        sudo -n pacman -S --needed --noconfirm -- base-devel git "${build_packages[@]}" ||
+        package_pacman -S --needed --noconfirm -- base-devel git "${build_packages[@]}" ||
             die 'Greeter build dependency transaction failed; stop and inspect.'
     else
         die 'Greeter build requires a completed full package upgrade.'
@@ -277,7 +277,7 @@ greeter_install_custom() (
     done
     # Isolated greeter build: no build access to the caller's home or sudo.
     # shellcheck disable=SC2016
-    sudo -n systemd-run --unit="$id" --wait --pipe --collect --expand-environment=no \
+    run_logged sudo -n systemd-run --unit="$id" --wait --pipe --collect --expand-environment=no \
         --property="User=$id" --property="Group=$id" --property="StateDirectory=$id" \
         --property=StateDirectoryMode=0700 --property=ProtectHome=yes \
         --property=ProtectSystem=strict --property=NoNewPrivileges=yes \
@@ -309,7 +309,7 @@ greeter_install_custom() (
     candidate=$(sudo -n pacman -Qp -- "$artifact") || greeter_build_failed "$mode" 'Cannot read built greeter package.'
     [[ $candidate == "noctalia-greeter $GREETER_CUSTOM_VERSION" ]] || greeter_build_failed "$mode" 'Unexpected greeter package name/version.'
     # A changed fingerprint may require reinstalling the same version for ABI compatibility.
-    sudo -n pacman -U --noconfirm -- "$artifact" ||
+    package_pacman -U --noconfirm -- "$artifact" ||
         die 'Custom greeter package transaction failed; stop and inspect.'
     [[ $(pacman -Q noctalia-greeter) == "$candidate" ]] || die 'Custom greeter installation failed.'
     greeter_package_intact || die 'Custom greeter package integrity check failed.'
@@ -318,7 +318,7 @@ greeter_install_custom() (
         log 'WARNING: Greeter input inventory unavailable; verified fingerprint not recorded.'
     elif [[ $inputs != "$after" ]]; then
         log 'WARNING: Greeter tracked inputs changed during build; verified fingerprint not recorded.'
-        diff -u --label 'before build' --label 'after build' \
+        run_logged diff -u --label 'before build' --label 'after build' \
             <(printf '%s\n' "$inputs") <(printf '%s\n' "$after") || true
     elif ! record=$(greeter_installed_record "$after"); then
         log 'WARNING: Greeter executable fingerprint unavailable; verified fingerprint not recorded.'
@@ -345,7 +345,7 @@ greeter_restore_official() {
     sudo -n rm -f -- "$GREETER_FINGERPRINT_FILE" || die 'Cannot invalidate previous greeter build fingerprint.'
     log "WARNING: Reinstalling signed official noctalia-greeter $repo after failed custom build."
     # No --needed: reinstall even if the official package is already present.
-    sudo -n pacman -S --noconfirm -- noctalia-greeter ||
+    package_pacman -S --noconfirm -- noctalia-greeter ||
         die 'Official greeter fallback transaction failed; stop and inspect. Do not reboot until greeter recovery is complete.'
     personal_check_database
     [[ $(pacman -Q noctalia-greeter) == "noctalia-greeter $repo" ]] ||

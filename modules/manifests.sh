@@ -64,9 +64,7 @@ package_targets() {
 }
 
 # Retry only download preparation; callers decide whether failure is fatal.
-# The runner preserves the caller's existing logging behavior.
-# shellcheck disable=SC2329 # Invoked indirectly by package_download_retry.
-package_pacman() { sudo -n pacman "$@"; }
+# The runner preserves the caller's transaction status and terminal output.
 package_download_retry() {
     local runner=$1 action=$2 attempt
     shift 2
@@ -89,12 +87,12 @@ required_package_stage() {
     [[ -n $entries ]] || die 'No required package targets.'
     mapfile -t packages <<< "$entries"
     case "$mode" in
-        standalone) sudo -n pacman -Syu --needed --noconfirm -- "${packages[@]}" || die 'Required official package transaction failed; stop and inspect.' ;;
+        standalone) package_pacman -Syu --needed --noconfirm -- "${packages[@]}" || die 'Required official package transaction failed; stop and inspect.' ;;
         combined)
             # Retry only download-only preparation. Never replay a failed write,
             # and never refresh databases between preparation and the full upgrade.
             package_download_retry package_pacman -Syu "${packages[@]}" || die 'Required package downloads failed after three attempts; stop and inspect.'
-            sudo -n pacman -Su --needed --noconfirm -- "${packages[@]}" || die 'Required official package transaction failed; stop and inspect.' ;;
+            package_pacman -Su --needed --noconfirm -- "${packages[@]}" || die 'Required official package transaction failed; stop and inspect.' ;;
         prepared)
             for package in "${packages[@]}"; do
                 pacman -Q -- "$package" >/dev/null || die "Planned package missing: $package"

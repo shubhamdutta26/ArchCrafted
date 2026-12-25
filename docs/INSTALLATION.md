@@ -27,11 +27,14 @@ is validated and restored after the base components, before the completion
 marker and first login. Preview with `--plan --profile personal`. No other
 action accepts `--profile`. Never run the combined installer again on an
 existing desktop; use the standalone profile and Git setup scripts instead.
-The normal sudo timestamp is reused and refreshed during privileged stages;
-no sudoers changes. Under Arch's normal sudo timestamp policy initial sudo
-authentication should suffice, but a local custom policy can require another
-prompt or cause a noninteractive operation to fail. The installer invalidates
-its sudo timestamp before configuring the Strata file chooser and executing LazyVim plugins. No automatic reboot.
+The installer reuses the normal sudo timestamp during trusted official package
+and system setup stages only, without changing sudoers. Before each AUR phase
+it stops the background refresh and invalidates cached authorization. Yay and
+makepkg request authorization interactively for privileged operations without
+refreshing the timestamp. Review recipes and transaction prompts; multiple
+sudo prompts (password or fingerprint where configured) are expected, not a
+defect. The installer also invalidates its timestamp before configuring Strata
+and executing LazyVim plugins. No automatic reboot.
 Fingerprint packages are included in both profiles; enrollment is manual.
 The dedicated sudo/Polkit PAM configuration is installed after privileged setup,
 without changing login or LUKS. See [SECURITY.md](SECURITY.md#fingerprint-authentication)
@@ -51,8 +54,12 @@ version, using the same synchronized databases. Later configuration stages verif
 required packages rather than refreshing repositories again. Optional official personal applications are
 installed from the same synchronized databases, and AUR applications are
 installed separately through Yay. The standalone component commands still perform a full
-upgrade; they do not assume a combined transaction has taken place. Do not run
-another package manager concurrently with installation or maintenance.
+upgrade; they do not assume a combined transaction has taken place. Pacman
+uses the live terminal for progress and warnings; the private installer log
+records commands and exit statuses, and Pacman keeps its own transaction log
+(normally `/var/log/pacman.log`). Save terminal diagnostics if a download or
+transaction fails. Do not run another package manager concurrently with
+installation or maintenance.
 After the full upgrade, the personal workflow verifies that the installed
 Noctalia Greeter matches the synchronized official package version. An unreviewed
 version or unavailable custom build dependencies triggers a warning and retains
@@ -66,13 +73,16 @@ NetworkManager. It automatically installs `yay-bin` using the upstream project's
 AUR bootstrap method, or reuses an existing working `yay`/`yay-bin`. Brave is a
 required Yay target. No stale application commit pins can block the install.
 
-Yay runs as the normal user, with standard source verification, a temporary
-configuration/build directory, and noninteractive menus. This is a deliberate
-usability trade-off: current community recipes (including the helper bootstrap
-and dependencies) are not reviewed by ArchCrafted before each installation.
-They run with access to the user's files and may use the existing sudo session;
-this replaces the previous isolated AUR builds. Pacman repository signature
-policy and custom greeter isolation/signature verification are unchanged.
+Yay runs as the normal user, with standard source verification, temporary
+configuration/build directories and interactive recipe-diff and transaction
+menus. Fresh Yay bootstrap displays its PKGBUILD and asks for explicit
+approval. Current community recipes and dependencies are not vetted by
+ArchCrafted: review them before approval, including additional recipe files.
+This prevents ArchCrafted from deliberately maintaining cached authorization
+during builds but does not isolate builds from the user's home or protect
+against malicious installed packages, passwordless sudo policies or other
+concurrent authorization. Pacman repository signature policy and custom
+greeter isolation/signature verification are unchanged.
 
 ## Personal applications and command-line tools
 

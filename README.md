@@ -108,7 +108,7 @@ for updating Git remotes, retained internal identifiers and signed release layou
 | `bash install.sh --install --profile personal` | Install the desktop, attempt personal packages, and restore the personal profile before first login (status 2 if optional packages fail). |
 | `bash install.sh --install-personal-packages` | Install personal official and Yay-managed AUR applications on an existing Arch system (full upgrade). |
 | `bash install.sh --plan --profile personal` | Preview the personalized installation without changes. |
-| `bash install.sh --update` | Upgrade official packages and Yay-managed AUR applications on a completed installation (including personal packages for personal profiles). |
+| `bash install.sh --update` | Upgrade official packages, managed AUR apps and other installed AUR packages interactively on a completed installation (including personal packages for personal profiles). |
 | `bash install.sh --help` | Show all options. |
 | `bash install.sh --version` | Print the installer version. |
 

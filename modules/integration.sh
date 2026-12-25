@@ -11,6 +11,7 @@ integration_guard_packages() {
 }
 
 integration_install() (
+    # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
     local work keeper='' hypr=$HOME/.config/hypr/hyprland.lua mode=${1:-standalone}
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Use a fresh Arch VM from a local text console before reboot.'
     [[ ${XDG_CONFIG_HOME:-$HOME/.config} == "$HOME/.config" ]] || die 'Standard XDG config path required.'
@@ -21,7 +22,7 @@ integration_install() (
     pacman -Q linux >/dev/null 2>&1 || die 'The standard Arch linux kernel is required.'
     integration_guard_packages
     work=$(mktemp -d)
-    trap 'if [[ -n $keeper ]]; then kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; fi; rm -rf -- "$work"' EXIT
+    trap 'sudo_keepalive_stop keeper; rm -rf -- "$work"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
     render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/integration.lua" "$work/expected.lua" || die 'Unexpected upstream Hyprland template.'
@@ -31,10 +32,8 @@ integration_install() (
     if ! cmp -s "$hypr" "$work/expected.lua" && ! cmp -s "$hypr" "$work/integrated.lua"; then die 'Existing Hyprland config differs from generated application or service configuration; refusing to modify.'; fi
     hardware_packages /sys/bus/pci/devices > "$work/hardware.txt" || die 'Hardware inspection failed.'
     hardware_plan
-    sudo -v
-    (while sleep 30; do sudo -n -v || exit; done) &
-    keeper=$!
-    required_package_stage "$mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" "$work/hardware.txt" 2>&1 | tee -a "$LOG_FILE"
+    sudo_keepalive_start keeper
+    required_package_stage "$mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" "$work/hardware.txt"
     # A rolling upgrade may change the template. Stop rather than silently regenerate it.
     render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/integration.lua" "$work/after.lua" || die 'Upstream Hyprland template changed during upgrade.'
     cat "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/applications.lua" >> "$work/after.lua"

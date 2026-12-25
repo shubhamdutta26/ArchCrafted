@@ -4,7 +4,7 @@ case $# in
     0) args=(--update) ;;
     1) case $1 in
         --full|--rebuild-greeter) args=(--update "$1") ;;
-        --help|-h) printf '%s\n' 'Usage: archcrafted-update [--full | --rebuild-greeter]' 'Default: full official upgrade, optimized managed AUR updates and conditional greeter rebuild.' '--full: recheck all managed personal and AUR targets; keep greeter fingerprint checks.' '--rebuild-greeter: force a reviewed personal greeter rebuild after the full upgrade.'; exit 0 ;;
+        --help|-h) printf '%s\n' 'Usage: archcrafted-update [--full | --rebuild-greeter]' 'Default: full official upgrade, optimized managed and interactive additional AUR updates, conditional greeter rebuild.' '--full: recheck all managed personal and AUR targets; keep greeter fingerprint checks.' '--rebuild-greeter: force a reviewed personal greeter rebuild after the full upgrade.'; exit 0 ;;
         *) printf '%s\n' 'Invalid updater option. Use --help.' >&2; exit 1 ;;
     esac ;;
     *) printf '%s\n' 'Only one updater option is allowed.' >&2; exit 1 ;;

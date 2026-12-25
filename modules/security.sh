@@ -100,6 +100,7 @@ security_configure_fingerprint() {
     sudo -n /usr/bin/python3 -B "$ROOT/scripts/setup-fingerprint.py" || die 'Fingerprint PAM setup failed; inspect the error before retrying.'
 }
 security_install() (
+    # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
     local keeper='' backup rules units expected
     expected=$(security_rules_file "${1:-vanilla}") || die 'Invalid firewall profile.'
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && -z ${SSH_CONNECTION:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Run on a fresh Arch VM from a local TTY, before reboot.'
@@ -110,10 +111,8 @@ security_install() (
     [[ -d /etc/sysctl.d && ! -L /etc/sysctl.d ]] || die 'Unsafe sysctl directory.'
     systemctl is-enabled --quiet greetd.service || die 'Install desktop foundation first.'
     systemctl is-enabled --quiet NetworkManager.service || die 'Install system integration first.'
-    sudo -v
-    (while sleep 30; do sudo -n -v || exit; done) &
-    keeper=$!
-    trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true' EXIT
+    sudo_keepalive_start keeper
+    trap 'sudo_keepalive_stop keeper' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
     # Check live nft rules before and after package installation; never flush them.
@@ -121,7 +120,7 @@ security_install() (
         rules=$(sudo -n nft list ruleset) || die 'Cannot inspect firewall.'
         [[ -z $rules ]] || die 'Existing live nftables rules; refusing to modify.'
     fi
-    required_package_stage "${2:-standalone}" "$ROOT/packages/security.txt" 2>&1 | tee -a "$LOG_FILE"
+    required_package_stage "${2:-standalone}" "$ROOT/packages/security.txt"
     security_guard_firewall "${1:-vanilla}"
     security_guard_nft_file "${1:-vanilla}"
     security_guard_config /etc/sysctl.d/90-arch-desktop.conf "$ROOT/config/security/90-arch-desktop.conf"

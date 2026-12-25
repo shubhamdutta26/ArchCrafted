@@ -50,19 +50,22 @@ personal_report() {
 }
 personal_aur_install() {
     local package
+    local -a targets=()
     aur_ensure_helper
-    while IFS= read -r package || [[ -n $package ]]; do
+    # Keep stdin connected to the user's terminal for Yay review and sudo.
+    mapfile -t targets < "$(personal_package_dir)/aur.txt" || die 'Cannot read personal AUR manifest.'
+    for package in "${targets[@]}"; do
         [[ -z $package || $package == \#* ]] && continue
         if ! aur_app_supported "$package" || [[ $package == brave-bin ]]; then
             die "Unsupported personal AUR target: $package"
         fi
         if ! aur_install_target "$package"; then
-            personal_failure "$package" 'Yay installation or update failed; inspect log'
+            personal_failure "$package" 'Yay installation or update failed; inspect terminal output'
         fi
-    done < "$(personal_package_dir)/aur.txt"
+    done
 }
-# Preserve failure status while recording package-manager diagnostics in the private log.
-personal_pacman() { run_logged sudo -n pacman "$@"; }
+# Use the shared terminal-preserving transaction runner.
+personal_pacman() { package_pacman "$@"; }
 # Retry download-only operations, without disabling signature checks.
 personal_official_download() { package_download_retry personal_pacman "$@"; }
 personal_optional_one() {
@@ -113,17 +116,21 @@ personal_official_install() {
     local mode=${1:-standalone} entries package pending
     if (( $# )); then shift; fi
     local -a upgrade_targets=("$@")
+    local -a upgrade_confirmation=(--noconfirm)
     local -a unique=()
     entries=$(personal_official_targets) || die 'Cannot collect optional package targets.'
     if [[ -n $entries ]]; then mapfile -t unique <<< "$entries"; fi
     case "$mode" in
         prepared) ;; # Full combined transaction has already succeeded.
         standalone|update|full)
+            # Keep download preparation retryable and noninteractive. Only
+            # interactive update modes ask before the actual full upgrade.
+            if [[ $mode != standalone ]]; then upgrade_confirmation=(); fi
             personal_official_download -Syu "${upgrade_targets[@]}" || die 'Required system upgrade downloads failed; cannot safely continue.'
             if (( ${#upgrade_targets[@]} )); then
-                personal_pacman -Su --needed --noconfirm -- "${upgrade_targets[@]}" || die 'Required system upgrade failed; cannot safely continue.'
+                personal_pacman -Su --needed "${upgrade_confirmation[@]}" -- "${upgrade_targets[@]}" || die 'Required system upgrade failed; cannot safely continue.'
             else
-                personal_pacman -Su --needed --noconfirm || die 'Required system upgrade failed; cannot safely continue.'
+                personal_pacman -Su --needed "${upgrade_confirmation[@]}" || die 'Required system upgrade failed; cannot safely continue.'
             fi ;;
         *) die 'Invalid personal package mode.' ;;
     esac
@@ -153,6 +160,7 @@ personal_official_install() {
     fi
 }
 personal_packages_install() {
+    local auth_slot=$2
     validate_manifests "$ROOT/packages" "$(personal_package_dir)"
     personal_reset_failures
     personal_official_install "${1:-standalone}"
@@ -160,18 +168,20 @@ personal_packages_install() {
     if [[ ${1:-standalone} != prepared ]]; then
         personal_pacman -S --needed --noconfirm -- base-devel git || die 'Cannot install Yay build prerequisites.'
     fi
+    sudo_keepalive_stop "$auth_slot"
+    sudo_forget
     personal_aur_install
 }
 personal_packages_standalone() (
+    # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
     local keeper=''
+    [[ -t 0 ]] || die 'Run personal package installation in an interactive terminal.'
     security_package_policy
-    sudo -v
-    (while sleep 30; do sudo -n -v || exit; done) &
-    keeper=$!
-    trap 'kill "$keeper" 2>/dev/null || true; wait "$keeper" 2>/dev/null || true; sudo -k >/dev/null 2>&1 || true' EXIT
+    sudo_keepalive_start keeper
+    trap 'sudo_keepalive_stop keeper; sudo -k >/dev/null 2>&1 || true' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    personal_packages_install standalone
+    personal_packages_install standalone keeper
     personal_report "${LOG_FILE}.optional-failures.txt"
     if (( ${#PERSONAL_FAILURES[@]} )); then exit 2; fi
 )

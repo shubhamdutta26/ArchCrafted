@@ -57,7 +57,7 @@ Usage: bash install.sh [--check | --plan | --install | --update | --install-desk
   --install-personal-packages  Install personal official and Yay-managed AUR applications (fresh or existing Arch).
   --install-integration  Configure hardware and services after applications, before reboot.
   --install-security  Configure security after hardware and services, before reboot.
-  --update   Full Arch upgrade, managed AUR apps and reviewed custom greeter; installed systems only.
+  --update   Full Arch upgrade, managed and interactive additional AUR updates, reviewed custom greeter; installed systems only.
              Add --full to recheck all managed targets, or --rebuild-greeter to force a reviewed personal rebuild.
              Holds a temporary systemd idle/sleep inhibitor during the update.
   --install-updater  Link updater commands and install inactive repository notification units (no sudo).

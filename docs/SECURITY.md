@@ -191,8 +191,11 @@ sysctl config does not immediately restore previous live values; reboot.
 
 LUKS2, Secure Boot, firmware trust and base installation are outside this
 installer. Signed development bootstrap and isolated custom greeter builds are implemented;
-Yay uses normal-user builds (not isolated accounts), with access to home and
-the existing sudo session. Unattended AUR installs accept moving recipes. Exact
+Yay uses normal-user builds (not isolated accounts), with access to home.
+The installer/updater stops cached sudo refresh before building and uses
+interactive non-caching authentication, but malicious recipes can persist
+code or processes and package installation may execute privileged hooks.
+Review current community recipes before approval. Exact
 package snapshots, reviewed LazyVim plugin locks, independent upstream binary
 authentication and a complete security update strategy remain release requirements. Current Brave updates use Yay; prompt maintenance is still required. No claim of a fully
 hardened or audited system is made by this baseline.

@@ -13,7 +13,8 @@ updater_official_check() (
     esac
 )
 updater_aur_check() {
-    local profile=$1 targets package installed version inventory name extra
+    local profile=$1 targets package installed version inventory name extra unmanaged rows
+    local -a candidates=()
     local -A local_versions=()
     inventory=$(LC_ALL=C pacman -Q) || die 'Cannot read installed package inventory.'
     [[ -n $inventory ]] || die 'Empty installed package inventory.'
@@ -33,6 +34,12 @@ updater_aur_check() {
             printf '%s not-installed -> %s\n' "$package" "$version"
         fi
     done <<< "$targets"
+    unmanaged=$(aur_unmanaged_targets "$profile") || die 'Cannot read unmanaged package inventory.'
+    if [[ -n $unmanaged ]]; then
+        mapfile -t candidates <<< "$unmanaged"
+        rows=$(aur_unmanaged_update_rows "${candidates[@]}") || die 'Unmanaged AUR metadata check failed.'
+        if [[ -n $rows ]]; then printf '%s\n' "$rows"; fi
+    fi
     return 0
 }
 updater_check() {

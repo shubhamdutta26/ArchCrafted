@@ -7,15 +7,19 @@ No desktop manager, authentication agent or locker is added. Kitty is the defaul
 ## AUR application management and the LazyVim starter
 
 ArchCrafted bootstraps `yay-bin` from the current AUR recipe if Yay is absent
-(or reuses a working `yay`/`yay-bin` installation). Brave uses the current
+(or reuses a working `yay`/`yay-bin` installation). An unusable installed helper
+triggers [interactive source recovery](SMART-UPDATER.md#yay-recovery-after-an-official-upgrade).
+Brave uses the current
 `brave-bin` recipe; Yay resolves dependencies from the synchronized official
 repositories and AUR. No per-application commit pins are required. The installer
-runs Yay as the normal user with noninteractive choices, without disabling
-source verification or changing Pacman signature policy. This trusts moving
-community recipes and their dependencies, which can execute arbitrary code as
-the user and install privileged files. The previous isolated Brave/AUR build
-accounts are no longer used. Review recipes interactively if this trade-off is
-not acceptable; see [Yay upstream](https://github.com/Jguer/yay).
+runs Yay as the normal user with interactive recipe and transaction review,
+without disabling source verification or changing Pacman signature policy.
+The trusted-phase sudo keepalive stops before building; per-command sudo
+authentication does not refresh the timestamp under normal sudo policy.
+Community recipes and dependencies can still execute arbitrary code as the
+user and install privileged files. The previous isolated Brave/AUR build
+accounts are no longer used, so review the current recipe and sources before
+approving; see [Yay upstream](https://github.com/Jguer/yay).
 
 The LazyVim starter still uses `sources/lazyvim-starter.commit`. Maintainers
 must review its Lua and bootstrap chain before updating that pin. Plugins

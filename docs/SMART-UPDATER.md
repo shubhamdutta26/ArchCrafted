@@ -1,6 +1,6 @@
 # Smart updater: setup, use and acceptance
 
-ArchCrafted manages official Arch packages, selected AUR targets and the
+ArchCrafted manages official Arch packages, selected AUR targets, additional installed AUR upgrades and the
 reviewed personal Noctalia Greeter. The optional Noctalia Arch Updater plugin
 is a front end, not a separate package manager. Repository notifications are
 independent of package updates. Nothing installs automatically in the background.
@@ -27,21 +27,116 @@ point to the checkout, so moving or deleting it breaks the commands. Follow
 
 | Command | Use |
 | --- | --- |
-| `archcrafted-update` | Full official upgrade; optimized managed AUR updates; conditional greeter rebuild. |
+| `archcrafted-update` | Full official upgrade; managed AUR and interactive additional AUR updates; conditional greeter rebuild. |
 | `archcrafted-update --full` | Recheck all managed optional and AUR targets; retain fingerprint checks. |
 | `archcrafted-update --rebuild-greeter` | Explicitly rebuild the reviewed personal greeter; not for vanilla. |
-| `archcrafted-checkupdates` | List official installed and managed AUR package version differences. |
+| `archcrafted-checkupdates` | List official and AUR package version differences (including missing managed targets). |
 | `archcrafted-checkupdates --official` | Official installed packages only. |
-| `archcrafted-checkupdates --aur` | Managed AUR only. |
+| `archcrafted-checkupdates --aur` | Managed and additional installed AUR only. |
 | `archcrafted-checkrepo [--json]` | Inspect remote main, local history and published release metadata. |
 | `archcrafted-checkrepo --notify` | Check repository and deliver deduplicated notices when warranted. |
 
 Package checker: exit 0 with empty output means no results within its scope;
-exit 1 means incomplete or failed. AUR rows represent version differences,
-not necessarily newer versions. The checker does not detect missing optional
-*official* packages, all unmanaged AUR packages, greeter rebuild needs or Git
-changes. The system updater uses exit 2 for optional package failures; any
+exit 1 means incomplete or failed. Managed AUR rows represent version differences; additional installed AUR rows
+only represent newer published versions. The checker does not detect missing
+optional *official* packages, greeter rebuild needs, commit-only development
+package changes or Git changes. The system updater uses exit 2 for optional package failures; any
 nonzero status requires review. Some packages may already have changed.
+
+### Official upgrade confirmation
+
+All update modes on either profile allow Pacman to ask for approval of the
+full official upgrade and any conflicting-package removals. Review the
+transaction before answering; do not accept unexpected removals. If Pacman
+reports a failed or declined upgrade, the updater stops before the greeter
+and AUR stages. For the personal profile, download-only preparation remains
+noninteractive and retryable; the actual upgrade uses the existing repository
+databases and asks for approval. Fresh installation and standalone package
+installation retain their existing automation. Optional manifest package
+and custom greeter transactions are unchanged.
+
+### Yay recovery after an official upgrade
+
+The updater verifies that Yay can start before trying other AUR packages.
+A working `yay` or `yay-bin` is left alone by recovery; normal version-based
+helper updates still run. If the installed helper cannot start (for example,
+after a `libalpm` upgrade), recovery clones the current source `yay` recipe,
+shows the PKGBUILD and requires an explicit review acknowledgement. It then
+uses `makepkg --syncdeps --install --force` **without** `--needed` or
+`--noconfirm` to compile against the installed libraries and reinstall even
+when the version is unchanged. For a broken `yay-bin`, the source build
+replaces it only through Pacman's normal conflict confirmation; there is no
+preemptive removal or attempted incompatible binary reinstall. Go and other
+build dependencies may be needed; review the transaction.
+
+The updater checks package-database consistency, the installed helper name
+and `yay --version`, and skips redundant self-updates after verified recovery.
+If the build, installation, verification or approval fails, it stops before
+continuing with AUR applications. Do not create library symlinks, downgrade
+Pacman or remove the old helper before building. Retry after resolving the
+error, or follow [Yay's source installation instructions](https://github.com/Jguer/yay#source)
+on a fully updated system. Fresh installation still bootstraps `yay-bin`, now with explicit recipe review.
+See the authorization policy below; source review is not isolation.
+
+### Additional installed AUR packages
+
+All update modes check installed foreign packages (outside the enabled official
+repositories) after managed packages finish. Only packages with a newer
+published AUR version trigger the additional interactive `yay -Sua` step;
+local-only packages with no AUR record are not direct upgrade targets. If the
+AUR metadata request fails, Yay checks interactively instead. Version checks
+are read-only and also appear in `archcrafted-checkupdates --aur` and the widget.
+Commit-only changes to development (`-git`) packages are not detected by the
+version check. Pacman/Yay ignore settings still apply to the actual upgrade;
+the read-only version list may show ignored updates.
+
+The additional stage excludes managed targets, both Yay package names and
+`noctalia-greeter` from its direct upgrade targets. Dependencies and conflicts
+still require review: do not approve unexpected replacements or removals.
+Like managed targets, the additional stage uses interactive review and
+non-caching authorization. A declined or failed extra upgrade reports an
+optional failure (exit 2), unless the package database is inconsistent, in
+which case the updater stops with a fatal error.
+
+### AUR authorization and review
+
+All installation and update paths stop and reap trusted-phase sudo refresh
+processes and invalidate cached authorization before any AUR transaction.
+Yay uses a private configuration with `--nosudoloop --sudoflags=-k`,
+`--diffmenu --confirm` and no automatic diff-menu answers. Bootstrap and Yay
+builds use a temporary makepkg configuration with `PACMAN_AUTH=(sudo -k)`;
+a command invoked with sudo's `-k` flag ignores the cached timestamp and
+does not update it after authentication under normal sudo policy. The
+temporary configuration is removed and the timestamp is invalidated again
+when the AUR transaction finishes or fails. AUR review, build output and
+authentication stay on the live terminal; the updater log retains stage and
+result summaries, and Pacman records package transactions in its own log.
+Review the PKGBUILD, install
+scripts, sources and dependency changes; decline unexpected changes.
+
+Additional sudo prompts are expected for actual package installation and for
+the final pacdiff check, even when all AUR targets are current. The updater
+does not change sudoers or the user's Yay/makepkg configuration. This is not a
+sandbox: AUR code still runs with access to the user's files, may persist
+processes or code, and package installation can execute privileged hooks.
+Existing passwordless sudo rules, separate sessions or authentication later
+in the workflow can still expose privileges. Do not build untrusted recipes.
+
+### Native package-manager progress and logs
+
+Pacman runs directly on the interactive terminal during download preparation,
+full upgrades, optional package transactions and greeter installations or
+fallbacks. Its native progress bars, prompts and warnings are visible instead
+of being piped through `tee`. AUR operations also keep terminal output live.
+If no packages need updating, there may be little or no progress to display.
+
+The private ArchCrafted log retains stage summaries, each Pacman command and
+its exit status, plus the isolated greeter build transcript and fingerprint
+diagnostics. Actual package transactions remain in Pacman's own configured
+log (normally `/var/log/pacman.log`); transient download/build progress and
+interactive prompts are not copied to the ArchCrafted log. Inspect terminal
+output as well as both logs if an operation fails. Download-only retry and
+package-write failure policies are unchanged.
 
 ### Update hygiene
 
@@ -55,7 +150,7 @@ and explicitly choose whether to continue. Declining stops before package
 changes; a failed fetch is never cached as reviewed. The feed covers recent
 news only, so check older announcements after extended gaps between updates.
 The acknowledgement is private per user, not a guarantee that manual steps
-were completed. No AUR recipe approval behavior is changed.
+were completed; it is separate from AUR recipe approval.
 
 After official, greeter and AUR operations complete, including reported
 optional AUR failures, `sudo pacdiff -o --nocolor` lists pending .pacnew,
@@ -198,7 +293,7 @@ if unsupported, configure the plugin UI manually:
 The plugin's own official check remains in use. Its custom update command
 bypasses the normal command builder, so do not use widget-only package ignores,
 rollback, background update actions or optional passwordless Polkit policy.
-Flatpak and unmanaged AUR maintenance are separate. Do not infer full system
+Flatpak maintenance is separate. Do not infer full system
 health from a zero widget counter. If check errors are not surfaced by your
 plugin revision, use the native checker and inspect its exit status.
 
@@ -254,9 +349,10 @@ Then verify in the installed graphical session:
 | CLI launchers from home | All three resolve to this checkout; help/status commands work. |
 | Read-only checks | Official, AUR and combined commands exit 0 with consistent results when repository state is unchanged; failures return nonzero, not a successful empty list. |
 | Suspend protection | Pass the harmless short-timeout inhibitor test above, then check the inhibitor during the next planned real update. |
-| Routine update | After review, `sudo -v; time archcrafted-update`; no unexpected greeter rebuild on unchanged inputs, no redundant managed package transactions. |
+| Routine update | After review, `time archcrafted-update`; no unexpected greeter rebuild on unchanged inputs, no redundant managed package transactions. |
+| Native Pacman progress | During a naturally pending official update, observe download and installation progress in a terminal and verify the command/exit status in the private log and completed transactions in Pacman’s log. If no updates are available, leave native progress acceptance pending. |
 | Widget setup | Preview is non-mutating; apply only after confirmation; run twice and verify idempotence. Existing bar layout and other settings remain intact. |
-| Widget check | Refresh from UI; compare official and managed AUR rows with CLI. Allow for metadata changes between checks. |
+| Widget check | Refresh from UI; compare official and AUR rows with CLI. Allow for metadata changes between checks. |
 | Widget update | With a real pending managed update, click Update, verify ArchCrafted output in an interactive terminal and normal authorization. If none are available, mark this check pending; do not create an artificial downgrade. |
 | Notification daemon | Desktop test appears; actual upstream notice and deduplication tested when a genuine new event occurs (fixture coverage otherwise). |
 | User timer | Enabled if desired, next invocation listed, service logs successful, no automatic system writes. |

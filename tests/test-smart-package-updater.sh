@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline update fixtures: no real package-manager, sudo or network operations.
-# shellcheck disable=SC2032,SC2317,SC2329
+# shellcheck disable=SC2030,SC2031,SC2032,SC2317,SC2329
 set -Eeuo pipefail
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 # shellcheck source=modules/common.sh
@@ -27,12 +27,12 @@ LOG_FILE=$TMP/log
     printf '%s\n' 'zotero 1-1' 'typst 2-1' 'r 3-1' > "$TMP/local"
     printf '%s\n' 'extra zotero 1-1 [installed]' 'extra typst 2-1 [installed]' 'extra r 3-1 [installed]' > "$TMP/sync"
     personal_official_install update
-    [[ $(cat "$TMP/official-calls") == $'-Syu --downloadonly --needed --noconfirm --\n-Su --needed --noconfirm' ]]
+    [[ $(cat "$TMP/official-calls") == $'-Syu --downloadonly --needed --noconfirm --\n-Su --needed' ]]
     # A missing package and a version mismatch are never skipped; unchanged is.
     printf '%s\n' 'zotero 1-1' 'typst 1-1' > "$TMP/local"
     : > "$TMP/official-calls"
     personal_official_install update
-    [[ $(cat "$TMP/official-calls") == $'-Syu --downloadonly --needed --noconfirm --\n-Su --needed --noconfirm\n-S --downloadonly --needed --noconfirm -- typst r\n-S --needed --noconfirm -- typst r' ]]
+    [[ $(cat "$TMP/official-calls") == $'-Syu --downloadonly --needed --noconfirm --\n-Su --needed\n-S --downloadonly --needed --noconfirm -- typst r\n-S --needed --noconfirm -- typst r' ]]
     # First repository takes precedence; absent repo entries remain pending.
     printf '%s\n' 'zotero 1-1' 'typst 2-1' 'r 3-1' > "$TMP/local"
     printf '%s\n' 'core zotero 1-1' 'extra zotero 9-1' 'extra typst 2-1' > "$TMP/sync"
@@ -42,6 +42,11 @@ LOG_FILE=$TMP/log
     : > "$TMP/official-calls"
     personal_official_install update
     grep -Fxq -- '-S --needed --noconfirm -- zotero typst r' "$TMP/official-calls"
+    # Full mode also prompts on the actual upgrade, even with migration targets.
+    : > "$TMP/official-calls"
+    personal_official_install full pacman-contrib
+    [[ $(sed -n '1p' "$TMP/official-calls") == '-Syu --downloadonly --needed --noconfirm -- pacman-contrib' ]]
+    [[ $(sed -n '2p' "$TMP/official-calls") == '-Su --needed -- pacman-contrib' ]]
     # A failed full upgrade must stop before the optional stage.
     personal_pacman() { printf '%s\n' "$*" >> "$TMP/failed-calls"; [[ $1 != -Su ]]; }
     if (personal_official_install update) > "$TMP/failure" 2>&1; then exit 1; fi
@@ -95,5 +100,26 @@ LOG_FILE=$TMP/log
     aur_update_helper
     [[ $(cat "$TMP/helper-calls") == $'ensure\nverify' ]]
     if (aur_install_target arbitrary) >/dev/null 2>&1; then exit 1; fi
+)
+# Arbitrary additional targets are batched; a failed second batch must leave
+# no usable partial metadata in the calling shell.
+(
+    candidates=()
+    for ((i=1; i<=51; i++)); do candidates+=("extra-$i"); done
+    curl() {
+        local arg count=0 name=''
+        for arg in "$@"; do
+            if [[ $arg == arg\[\]=* ]]; then count=$((count+1)); name=${arg#*=}; fi
+        done
+        printf '%s\n' "$count" >> "$TMP/batches"
+        if [[ $name == extra-51 && ${fail_last:-no} == yes ]]; then return 1; fi
+        printf '{"version":5,"type":"multiinfo","resultcount":1,"results":[{"Name":"%s","Version":"2"}]}\n' "$name"
+    }
+    aur_fetch_versions "${candidates[@]}"
+    [[ $(cat "$TMP/batches") == $'50\n1' ]]
+    [[ ${AUR_UPDATE_VERSIONS[extra-50]} == 2 && ${AUR_UPDATE_VERSIONS[extra-51]} == 2 ]]
+    fail_last=yes
+    if aur_fetch_versions "${candidates[@]}"; then exit 1; fi
+    [[ ${#AUR_UPDATE_VERSIONS[@]} == 0 ]]
 )
 printf '%s\n' 'PASS: update-only official filtering, full-upgrade guards, batched AUR metadata and safe fallback'

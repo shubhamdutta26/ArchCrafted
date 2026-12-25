@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Exercise both profiles' actual upgrade paths with a mock Pacman on a PTY."""
+from pathlib import Path
+import tempfile
+
+from fixtures.pty_run import run_pty
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = r'''
+set -Eeuo pipefail
+ROOT=$1 PROFILE=$2 MODE=$3 TMP=$4 MIGRATE=$5
+source "$ROOT/modules/common.sh"
+source "$ROOT/modules/manifests.sh"
+source "$ROOT/modules/personal-packages.sh"
+source "$ROOT/modules/workflow.sh"
+LOG_FILE=$TMP/log
+trace() { printf '%s\n' "$*" >> "$TMP/trace"; }
+workflow_installed_profile() { printf '%s\n' "$PROFILE"; }
+security_package_policy() { :; }
+validate_manifests() { :; }
+workflow_news_review() { trace news; }
+personal_official_targets() { :; }
+personal_report() { :; }
+greeter_update() { trace greeter; }
+aur_prepare_update_snapshot() { :; }
+aur_unmanaged_targets() { :; }
+aur_update_helper() { trace yay; }
+brave_install() { trace brave; }
+personal_aur_install() { trace personal-aur; }
+workflow_pacdiff_report() { trace pacdiff; }
+sleep() { return 1; }
+pacman() {
+    case "$*" in
+        '-Q brave-bin') return 0 ;;
+        '-Q -- pacman-contrib') [[ $MIGRATE != yes ]] ;;
+        *) return 99 ;;
+    esac
+}
+sudo() {
+    case "$*" in
+        '-v'|'-k'|'-n -v') return 0 ;;
+        '-n pacman -Syu --downloadonly --needed --noconfirm --'*)
+            [[ -t 0 && -t 1 && -t 2 ]] || return 98
+            trace "download:$*" ;;
+        '-n pacman -Su --needed'*|'-n pacman -Syu --needed'*)
+            # Native progress and confirmations need live terminal streams.
+            [[ -t 0 && -t 1 && -t 2 && " $* " != *' --noconfirm '* ]] || return 99
+            trace "upgrade:$*"
+            local answer
+            printf 'Remove conflicting package? [y/N] '
+            IFS= read -r answer || return 1
+            [[ $answer == y ]] || return 1 ;;
+        *) printf 'Unexpected mock sudo call: %s\n' "$*" >&2; return 99 ;;
+    esac
+}
+workflow_update "$MODE"
+'''
+
+for profile, modes in (
+    ("personal", ("routine", "full", "rebuild-greeter")),
+    ("vanilla", ("routine", "full")),
+):
+    for mode in modes:
+        for migrate in ("yes", "no"):
+            for answer in ("y", "n"):
+                with tempfile.TemporaryDirectory() as tmp:
+                    result = run_pty(
+                        ["bash", "-c", FIXTURE, "fixture", str(ROOT),
+                         profile, mode, tmp, migrate],
+                        (answer + "\n").encode(),
+                    )
+                    trace = (Path(tmp) / "trace").read_text().splitlines()
+                    details = (profile, mode, migrate, answer, trace, result.stdout)
+                    assert result.returncode == (0 if answer == "y" else 1), details
+                    expected = ["news"]
+                    target = " -- pacman-contrib" if migrate == "yes" else ""
+                    if profile == "personal":
+                        expected.append("download:-n pacman -Syu --downloadonly --needed --noconfirm --" +
+                                        (" pacman-contrib" if migrate == "yes" else ""))
+                        expected.append("upgrade:-n pacman -Su --needed" + target)
+                    else:
+                        expected.append("upgrade:-n pacman -Syu --needed --" +
+                                        (" pacman-contrib" if migrate == "yes" else ""))
+                    if answer == "y":
+                        if profile == "personal":
+                            expected.append("greeter")
+                        expected += ["yay", "brave"]
+                        if profile == "personal":
+                            expected.append("personal-aur")
+                        expected.append("pacdiff")
+                    else:
+                        assert "Required system upgrade failed" in result.stdout, details
+                    assert trace == expected, details
+                    assert "Remove conflicting package? [y/N]" in result.stdout, details
+                    log = (Path(tmp) / "log").read_text()
+                    assert "Pacman command: pacman " in log, details
+                    assert f"Pacman exit status: {0 if answer == 'y' else 1}" in log, details
+                    assert "Remove conflicting package? [y/N]" not in log, details
+print("PASS: official upgrade prompts and decline guards (20 PTY fixtures, both profiles)")

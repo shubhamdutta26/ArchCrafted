@@ -22,8 +22,7 @@ DEFAULTS = {
 }
 WARNING = ('Clear any plugin-managed ignored packages first; the full ArchCrafted '
            'upgrade does not honor widget-only ignores. Do not use widget rollback '
-           'or background update actions. Flatpak and unmanaged AUR maintenance '
-           'remain separate. Close other updater/settings windows before applying.')
+           'or background update actions. Flatpak maintenance remains separate. Close other updater/settings windows before applying.')
 
 
 class MissingSetting(ValueError):

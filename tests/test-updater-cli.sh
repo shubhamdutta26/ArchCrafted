@@ -57,6 +57,7 @@ if updater_official_check >/dev/null 2>&1; then exit 1; fi
 # AUR metadata and package version results are read-only.
 (
     aur_managed_targets() { printf '%s\n' brave-bin yay-bin localsend-bin; }
+    aur_unmanaged_targets() { :; }
     aur_prepare_update_snapshot() {
         AUR_UPDATE_VERSIONS=([brave-bin]=2 [yay-bin]=1 [localsend-bin]=3)
     }
@@ -88,7 +89,7 @@ if updater_official_check >/dev/null 2>&1; then exit 1; fi
     personal_pending_official() { :; }
     personal_pacman() { printf '%s\n' "$*" >> "$TMP/transactions"; }
     personal_official_install update pacman-contrib
-    [[ $(cat "$TMP/transactions") == $'-Syu --downloadonly --needed --noconfirm -- pacman-contrib\n-Su --needed --noconfirm -- pacman-contrib' ]]
+    [[ $(cat "$TMP/transactions") == $'-Syu --downloadonly --needed --noconfirm -- pacman-contrib\n-Su --needed -- pacman-contrib' ]]
     : > "$TMP/transactions"
     personal_official_install full
     grep -Fxq -- '-S --needed --noconfirm -- zotero' "$TMP/transactions"

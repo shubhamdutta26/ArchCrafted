@@ -2,6 +2,18 @@
 
 ## 0.8.0-rc.1
 
+- Replace signal-based sudo keepalive shutdown with a private stop channel and timed shell read, eliminating startup and sleep-child races. Reap the worker (including any in-flight refresh) before sudo invalidation; add deterministic stop-before-read, rapid-restart and already-exited-worker fixtures.
+
+- Preserve Pacman’s native terminal progress, prompts and warnings during official downloads/upgrades, optional package installation, and custom/official greeter transactions. Record command and exit status in the private installer log instead of piping package output through tee; keep isolated greeter build diagnostics and Pacman’s own transaction log. Add terminal-stream regression fixtures; native progress verification pending.
+
+- Stop and reap sudo keepalives before every AUR phase in the updater and full/standalone installers. Clear cached authorization, enable interactive recipe/transaction review (including fresh Yay bootstrap), and use private non-caching sudo settings for makepkg and Yay. Extra authentication is intentional; no permanent sudo configuration changes or sandbox claims. Add offline authorization-boundary and refresh-race fixtures; native acceptance pending.
+
+- Recover an unusable installed Yay by reviewing and building source `yay` against current system libraries, forcing reinstallation without `--needed` and retaining interactive conflict approval for replacement of `yay-bin`. Verify the database and executable, stop on failure and avoid redundant self-updates; preserve normal fresh binary bootstrap. Add offline success/failure coverage; native recovery acceptance pending.
+
+- Check and offer interactive upgrades for additional installed AUR packages with newer published versions, including widget/CLI detection. Keep managed package/greeter targets excluded from the general upgrade, invalidate the sudo keepalive before this new stage, preserve fresh installations, and report incomplete upgrades. Add offline coverage; native acceptance pending.
+
+- Allow Pacman's normal confirmation and conflict-resolution prompts during full official upgrades on both installed profiles, including all updater modes. Preserve noninteractive download-only retries and fresh installation; stop before greeter/AUR updates if the full upgrade is declined or fails. Add offline confirmation-path coverage.
+
 - Add opt-in, guarded Snapper setup for the reviewed single-device Btrfs @ layout with a separate systemd-boot ESP. Pair native snap-pac hooks with verified EFI copies and a sibling @snapshots mount; preserve home, logs and cache subvolumes. Document live-USB recovery, independent backups, retention and offline test coverage; native installation and rollback acceptance pending.
 
 - Review recent official Arch news before update transactions, prompting only on the first or changed feed (or unavailable news). List pending package configuration files with output-only pacdiff after updates, preserving the package result and leaving AUR recipe approval unchanged. Add offline tests; live feed and native update acceptance pending.
