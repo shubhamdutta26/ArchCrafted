@@ -34,6 +34,7 @@ class CategoryTests(unittest.TestCase):
         for description, group in {
             'Toggle keybind cheatsheet': 'Help',
             'Open Zettlr': 'Applications',
+            'Package Manager': 'Applications',
             'Open application launcher': 'Menus and session',
             'Open audio controls': 'System controls',
             'Close window': 'Window management',
@@ -61,6 +62,7 @@ class CategoryTests(unittest.TestCase):
         categories = read_categories('vanilla')
         self.assertEqual(categories['Toggle keybind cheatsheet'], 'Help')
         self.assertEqual(categories['Open file manager'], 'Applications')
+        self.assertEqual(categories['Package Manager'], 'Applications')
         self.assertNotIn('Open Zettlr', categories)
         self.assertNotIn('Focus workspace 1', categories)
 

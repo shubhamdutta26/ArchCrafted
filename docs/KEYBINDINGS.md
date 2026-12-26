@@ -2,7 +2,7 @@
 
 Reference for the personal profile (Hyprland 0.57.2 / Noctalia 5.7.0).
 Source of truth: [keybindings.lua](../dotfiles/hypr/.config/hypr/personal/keybindings.lua).
-Both profiles share the searchable Super+K cheatsheet. The installer deploys
+Both profiles share the searchable Super+K cheatsheet and Super+Alt+P Package Manager. The installer deploys
 the personal keymap when invoked with
 `bash install.sh --install --profile personal`.
 
@@ -63,13 +63,14 @@ personal-profile checks (omit `--personal` for vanilla).
 ## Essential shortcuts and applications
 
 The personal profile loads the shared installer integrations first, then replaces
-only their default bindings, except for the shared cheatsheet. The vanilla
+only their default bindings, except for the shared cheatsheet and Package Manager. The vanilla
 profile otherwise retains its original keymap.
 
 | Shortcut | Action |
 |---|---|
 | Super+Space | Noctalia launcher |
 | Super+K | Toggle searchable keybind cheatsheet |
+| Super+Alt+P | Package Manager (official repositories and AUR, both profiles) |
 | Super+Escape | Noctalia session menu |
 | Super+Ctrl+L | Lock session |
 | Super+Return | Kitty |
@@ -87,6 +88,32 @@ profile otherwise retains its original keymap.
 The original vanilla Super+B/E/L/M/R bindings are retired in this profile.
 Super+C/V now perform clipboard actions. Keep a terminal open while testing;
 check `~/.config/hypr/local.lua` for conflicting machine-specific overrides.
+
+## Package Manager (both profiles)
+
+Press **Super+Alt+P** to open the package browser in a centered floating Kitty
+window sized to 80% of the current monitor's width and 75% of its height.
+It inherits Kitty's Noctalia-generated palette. No separate theme, service or
+additional package is required.
+
+- Type a package name to search official repositories and the AUR.
+- `[installed]` marks packages present in Pacman's local database, including
+  installed AUR packages; it does not indicate whether an update is available.
+- The right panel shows package information from Yay. Tab selects multiple
+  packages; Enter starts an interactive Yay transaction; Esc cancels without
+  installing anything. Already-current packages are skipped with `--needed`.
+- Review the package transaction and any AUR recipes; the browser uses the
+  installer's non-caching sudo policy and private temporary Yay/makepkg
+  configuration. It does not refresh the package databases, uninstall packages,
+  or replace the full system updater. Run `archcrafted-update` regularly.
+
+The launcher is deployed to `~/.local/share/archcrafted/package-browser.sh` on
+fresh installs and when applying the personal profile. The shared application
+binding and rule are in
+[applications.lua](../dotfiles/hypr/.config/hypr/arch-desktop/applications.lua).
+The live description is **Package Manager** in the cheatsheet's Applications
+category. See [existing-PC setup](MAINTENANCE.md#package-manager-on-existing-pcs)
+for deployment, including the previous local test implementation.
 
 ## Windows and workspaces
 
@@ -204,8 +231,8 @@ See [Noctalia 5.7 Control Center](https://docs.noctalia.dev/noctalia/v5.7.0/cont
 
 Native app shortcuts remain unchanged. Only the currently focused window
 receives the synthesized shortcut. The terminal exception recognizes the
-standard Kitty class/app ID; other terminal emulators or custom class
-names need an explicit exception before use. Terminal copy requires a text
+standard Kitty class/app ID and the ArchCrafted package browser class; other
+terminal emulators or custom class names need an explicit exception before use. Terminal copy requires a text
 selection; Neovim still controls editing and may interpret pasted content
 according to its current mode. Apps with nonstandard shortcuts may not respond.
 Test using harmless text and disposable files, not passwords or sensitive data.

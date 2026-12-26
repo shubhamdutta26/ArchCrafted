@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 apps_plan() {
     printf '\nApplications: Strata signed stable archive; Brave via Yay and reviewed LazyVim starter; MIME, native file chooser and keybindings.\n'
+    printf '  Package Manager: Super+Alt+P (Kitty, fzf and Yay; no extra dependencies).\n'
     local value
     printf '  AUR: automatic Yay bootstrap (yay-bin if absent); current recipes, no per-app pins.\n'
     if value=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit"); then
@@ -19,6 +20,11 @@ install_new() {
         install -D -m "$mode" -- "$source" "$target"
     fi
 }
+apps_install_package_browser() {
+    local target="$HOME/.local/share/archcrafted/package-browser.sh"
+    install_new "$ROOT/scripts/archcrafted-packages.sh" "$target" 700
+    [[ -x $target ]] || die "Package browser is not executable: $target"
+}
 apps_guard() {
     local path config=$HOME/.config share=$HOME/.local/share service
     [[ $HOME =~ ^/[a-zA-Z0-9_./-]+$ ]] || die 'Unsupported HOME path.'
@@ -26,7 +32,7 @@ apps_guard() {
     for path in "$config/nvim" "$share/nvim" "$HOME/.local/state/nvim" "$HOME/.cache/nvim" "$config/Strata" "$config/strata" "$config/BraveSoftware" "$HOME/.local/bin/strata" "$share/applications/io.github.lgse.Strata.desktop" "$share/dbus-1/services/io.github.lgse.Strata.FileManager1.service"; do
         [[ ! -e $path && ! -L $path ]] || die "Existing application data: $path. Use a fresh VM or restore its snapshot."
     done
-    for path in "$config" "$HOME/.local" "$share" "$HOME/.local/bin" "$share/applications" "$share/dbus-1" "$share/dbus-1/services" "$share/icons" "$share/icons/hicolor" "$share/icons/hicolor/scalable" "$share/icons/hicolor/scalable/apps"; do
+    for path in "$config" "$HOME/.local" "$share" "$share/archcrafted" "$HOME/.local/bin" "$share/applications" "$share/dbus-1" "$share/dbus-1/services" "$share/icons" "$share/icons/hicolor" "$share/icons/hicolor/scalable" "$share/icons/hicolor/scalable/apps"; do
         [[ ! -L $path ]] || die "Symlinked destination: $path"
     done
     for service in "$share"/dbus-1/services/*.service; do
@@ -78,6 +84,7 @@ apps_install() (
         lazyvim_install "$work/lazyvim"
     fi
     python3 "$ROOT/scripts/setup-default-apps.py" --fresh || die 'Default application registration failed.'
+    apps_install_package_browser
     cat "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/applications.lua" >> "$work/hyprland.lua"
     install -m 600 "$work/hyprland.lua" "$hypr"
     log 'Applications installed. See docs/APPLICATIONS.md for post-reboot checks.'

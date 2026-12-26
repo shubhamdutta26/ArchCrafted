@@ -100,6 +100,21 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual({n: self.read(n) for n in app.ALLOWED}, before)
         self.assertEqual(len(list(self.root.glob('backup-*'))), 2)
 
+    def test_package_browser_managed_copy_and_rollback(self):
+        legacy = '.local/bin/archcrafted-packages'
+        self.put(legacy, b'# local test launcher\n', 0o700)
+        changes = app.build(self.home)
+        expected = ((ROOT / 'scripts/archcrafted-packages.sh').read_bytes(), 0o700)
+        self.assertEqual(changes[app.PACKAGE_BROWSER], expected)
+        app.transact(self.home, self.root, changes)
+        self.assertEqual(self.read(app.PACKAGE_BROWSER), expected)
+        self.assertEqual(self.read(legacy), (b'# local test launcher\n', 0o700))
+        app.transact(self.home, self.root, app.build(self.home))
+        backup = next(self.root.glob('backup-*'))
+        app.transact(self.home, self.root, app.load_snapshot(self.root, backup.name))
+        self.assertIsNone(self.read(app.PACKAGE_BROWSER))
+        self.assertEqual(self.read(legacy), (b'# local test launcher\n', 0o700))
+
     def test_nord_fallback_is_deployed_before_login_and_rollback_safe(self):
         self.assertFalse(set(app.NVIM_THEME) & app.build(self.home).keys())
         self.put('.config/nvim/lazyvim.json', b'{}')

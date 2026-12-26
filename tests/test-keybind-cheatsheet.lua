@@ -1,7 +1,7 @@
 -- Run the actual Lua registration code against a mock compositor. No commands run.
 local root = assert(arg[1], 'Hyprland configuration directory required')
 local dump = arg[2] == '--dump'
-local bindings = {}
+local bindings, rules = {}, {}
 local function canonical(key)
     local parts = {}
     for part in key:gmatch('[^+]+') do
@@ -35,7 +35,12 @@ hl = {
     end,
     unbind = function(key) bindings[canonical(key)] = nil end,
     dsp = dispatcher('dsp'),
-    config = noop, env = noop, on = noop, layer_rule = noop, window_rule = noop,
+    config = noop, env = noop, on = noop, layer_rule = noop,
+    window_rule = function(rule)
+        if not rule.name then return end
+        assert(not rules[rule.name], "duplicate window rule")
+        rules[rule.name] = rule
+    end,
 }
 local function check_all()
     for key, binding in pairs(bindings) do
@@ -45,6 +50,14 @@ local function check_all()
     local help = assert(bindings['SUPER+K'], 'missing help binding')
     assert(help.action.action == 'dsp.exec_cmd')
     assert(help.action.args[1] == 'noctalia msg panel-toggle kenn/keybind-cheatsheet:cheatsheet')
+    local browser = assert(bindings['ALT+SUPER+P'], 'missing package browser binding')
+    assert(browser.opts.description == 'Package Manager')
+    assert(browser.action.action == 'dsp.exec_cmd')
+    assert(browser.action.args[1]:find('kitty --class archcrafted-packages', 1, true))
+    assert(browser.action.args[1]:find('$HOME/.local/share/archcrafted/package-browser.sh', 1, true))
+    local rule = assert(rules['archcrafted-packages'])
+    assert(rule.match.class == '^archcrafted-packages$' and rule.float and rule.center)
+    assert(rule.size[1] == 'monitor_w*0.8' and rule.size[2] == 'monitor_h*0.75')
 end
 for _, module in ipairs({'integration', 'applications', 'services'}) do
     dofile(root .. '/arch-desktop/' .. module .. '.lua')

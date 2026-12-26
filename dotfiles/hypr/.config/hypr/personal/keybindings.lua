@@ -1,7 +1,7 @@
 -- Personal keymap: Omarchy-inspired modifier planes.
 local mainMod = "SUPER"
 
--- Retire the shared vanilla shortcuts, except help, before registering personal ones.
+-- Retire the shared vanilla shortcuts, retaining help and the package manager.
 -- Exact spelling matches config/hypr/{integration,applications}.lua.
 hl.unbind("SUPER + Space")
 hl.unbind("SUPER + L")
@@ -35,6 +35,7 @@ local function clipboard_shortcut(key)
         local class = (window.class or ""):lower()
         if class == "" then return end
         local terminal = class == "kitty" or class == "org.kovidgoyal.kitty"
+            or class == "archcrafted-packages"
         if terminal and (key == "A" or key == "X") then return end
         local mods = terminal and "CTRL + SHIFT" or "CTRL"
         hl.dispatch(hl.dsp.send_shortcut({ mods = mods, key = key }))

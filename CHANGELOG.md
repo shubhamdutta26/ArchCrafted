@@ -2,6 +2,8 @@
 
 ## 0.8.0-rc.1
 
+- Add a lightweight Super+Alt+P Package Manager to both profiles using existing Kitty, fzf, Pacman and Yay. Search official/AUR package names, mark installed packages, preview details and select multiple packages. Launch centered at 80% monitor width and 75% height; retain Noctalia's terminal theme and the native cheatsheet description. Deploy through fresh application installation and personal-profile apply/rollback; preserve the previous local test script and interactive AUR authorization. Add offline and documented native acceptance checks.
+
 - Install gThumb (Thumbnails), Celluloid, Baobab and btop from the official repositories in both fresh profiles. Register common image and media associations, enable shared Noctalia GTK 3/4 and btop templates, and seed the btop theme preference only when absent on a fresh installation. Preserve existing MIME choices and btop settings; no gThumb-specific launcher override or background theme service. Document existing-PC setup and offline regression tests; native GUI acceptance pending.
 
 - Derive the reviewed personal Noctalia greeter custom pkgrel from ordinary integer Arch rebuilds of the pinned upstream version (for example, official 1.7.3-2 becomes custom 1.7.3-2.2). Version-specific fingerprints, isolated signed-source and patch checks, downgrade protection and matching official fallback remain mandatory; new upstream versions, epochs and fractional releases require review.

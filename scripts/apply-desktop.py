@@ -50,10 +50,12 @@ TOOLKIT_FONTS = ('.config/gtk-3.0/settings.ini', '.config/gtk-4.0/settings.ini',
                  '.config/qt5ct/qt5ct.conf', '.config/qt6ct/qt6ct.conf')
 OVERRIDE = '.local/state/noctalia/settings.toml'
 BACKUPS = '.local/state/arch-desktop/desktop-backups'
+PACKAGE_BROWSER = '.local/share/archcrafted/package-browser.sh'
 NVIM_THEME = ('.config/nvim/colors/archcrafted_nord.lua',
               '.config/nvim/lua/plugins/zz_archcrafted_theme.lua')
 ALLOWED = {*(HYPR + name for name in LUA), NOCT + 'config.toml',
-           NOCT + 'arch-desktop.toml', OVERRIDE, FONTCONF, KITTY, XDG_TERMINALS, *TOOLKIT_FONTS, *NVIM_THEME, '.bashrc'}
+           NOCT + 'arch-desktop.toml', OVERRIDE, FONTCONF, KITTY, XDG_TERMINALS,
+           PACKAGE_BROWSER, *TOOLKIT_FONTS, *NVIM_THEME, '.bashrc'}
 
 
 def check_environment():
@@ -163,6 +165,7 @@ def build(home, *, greeter_sync=True, require_lazyvim=False):
     owned(home, ROOT)  # Reject partial or foreign links before any assets are written.
     changes = {name: (source(PROFILE / name.removeprefix('.config/')), 0o600)
                for name in (FONTCONF, KITTY)}
+    changes[PACKAGE_BROWSER] = (source(ROOT / "scripts/archcrafted-packages.sh"), 0o700)
     # The combined installer bootstraps LazyVim before deploying this profile.
     # Don't create an editor config when LazyVim isn't installed, or replace
     # an unrelated user's file. Noctalia retains ownership of its outputs.

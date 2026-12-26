@@ -182,6 +182,21 @@ printf 'modified\n' > "$TMP/new-target"
 expect_failure bash -c 'source modules/common.sh; source modules/apps.sh; install_new "$1" "$2" 600' _ "$TMP/new-source" "$TMP/new-target"
 grep -Fxq modified "$TMP/new-target"
 pass 'unmanaged application file protected'
+(
+    export HOME="$TMP/package-browser-home"
+    mkdir -p "$HOME"
+    target="$HOME/.local/share/archcrafted/package-browser.sh"
+    apps_install_package_browser
+    apps_install_package_browser
+    cmp "$ROOT/scripts/archcrafted-packages.sh" "$target"
+    [[ $(stat -c %a "$target") == 700 && -x $target ]]
+    printf 'local custom launcher\n' > "$target"
+    if (apps_install_package_browser) > "$TMP/browser-install-error" 2>&1; then
+        fail 'unmanaged package browser overwritten'
+    fi
+    grep -Fxq 'local custom launcher' "$target"
+)
+pass 'fresh package browser deployment and unmanaged launcher protection'
 python3 tests/test_strata.py
 pass 'Strata signature, checksum and extraction tests'
 # shellcheck source=modules/strata.sh
@@ -264,6 +279,8 @@ pass 'Brave policy values and security defaults'
 grep -Fq 'hl.bind("SUPER + E",' dotfiles/hypr/.config/hypr/arch-desktop/applications.lua
 grep -Fq 'hl.bind("SUPER + B",' dotfiles/hypr/.config/hypr/arch-desktop/applications.lua
 pass 'application keybindings'
+python3 tests/test-package-browser.py
+pass 'package browser search, cancellation, interactive install and authorization guards'
 # shellcheck source=modules/hardware.sh
 source "$ROOT/modules/hardware.sh"
 mkdir -p "$TMP/pci"

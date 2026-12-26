@@ -8,6 +8,13 @@ logs local and redact identifying data before sharing. No result is assumed.
 For the installed updater CLI, GitHub notifications and default widget, also
 complete the [smart updater acceptance checklist](SMART-UPDATER.md#final-acceptance-checklist-test-pc).
 
+For the package browser, check Super+Alt+P on both profiles after login:
+verify the centered floating Kitty window, search for an installed package,
+confirm its marker and preview, then Esc without a transaction. Verify
+"Package Manager" in Super+K. On the disposable VM, select a reviewed
+uninstalled package and check interactive approval and successful installation.
+Repeat the geometry check on a second monitor if available.
+
 ## 1. Prepare a clean VM
 
 Suggested QEMU/KVM VM: 4 virtual CPUs, 8 GiB RAM, 50 GiB virtual disk, UEFI,

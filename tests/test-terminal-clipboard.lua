@@ -21,7 +21,7 @@ local function run(class, key, mods)
         assert(#calls == 0)
     end
 end
-for _, class in ipairs({'kitty', 'org.kovidgoyal.kitty', 'Kitty'}) do
+for _, class in ipairs({'kitty', 'org.kovidgoyal.kitty', 'Kitty', 'archcrafted-packages'}) do
     run(class, 'C', 'CTRL + SHIFT'); run(class, 'V', 'CTRL + SHIFT')
     run(class, 'A'); run(class, 'X')
 end

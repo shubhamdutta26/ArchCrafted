@@ -498,7 +498,56 @@ bash scripts/apply-desktop.sh --apply
 For shortcuts alone, review the diff between the tracked and live keybindings,
 back up the live file, copy the intended file and run `hyprctl reload` in the
 graphical session. Do not overwrite unrelated machine-specific settings.
-Keep the text defaults and 160 expanded keybindings covered by their tests.
+Keep the text defaults and expanded keybindings covered by their tests.
+
+### Package Manager on existing PCs
+
+After reviewing and pulling the updated repository, personal-profile users can
+preview, then apply the profile from a local text console after logging out:
+
+```bash
+bash scripts/apply-desktop.sh
+bash scripts/apply-desktop.sh --apply
+python3 scripts/cheatsheet_categories.py personal
+```
+
+This deploys the managed launcher and shared window rule/binding without
+installing new dependencies on an otherwise complete ArchCrafted installation.
+On logging in, refresh the cheatsheet:
+
+```bash
+noctalia msg plugin kenn/keybind-cheatsheet:data all refresh
+```
+
+If you previously tested a personal `Super+Alt+P` binding or
+`archcrafted-packages` window rule, remove the temporary blocks from
+`personal/keybindings.lua` and `personal/rules.lua` before retaining the
+shared versions. Applying a regular copied profile replaces those tracked
+modules with tracked versions while backing up the originals; for Stow-managed or locally customized
+files, review the diff and remove only the duplicate blocks. The old
+`~/.local/bin/archcrafted-packages` script is not overwritten and can be
+removed or kept after the managed launcher works.
+
+Existing vanilla installations use the monolithic Hyprland configuration;
+do not apply the personal profile just to get this feature. Review and merge
+only the new Package Manager binding and window rule from
+`dotfiles/hypr/.config/hypr/arch-desktop/applications.lua` into your
+`~/.config/hypr/hyprland.lua`, backing it up first and avoiding duplicate
+bindings. Deploy the launcher as your normal user:
+
+```bash
+install -D -m 700 scripts/archcrafted-packages.sh "$HOME/.local/share/archcrafted/package-browser.sh"
+python3 scripts/cheatsheet_categories.py vanilla
+hyprctl reload
+hyprctl configerrors
+noctalia msg plugin kenn/keybind-cheatsheet:data all refresh
+```
+
+Press Super+Alt+P, search for an installed package (for example Kitty),
+check its marker and preview, and cancel with Esc. Verify "Package Manager"
+appears in Super+K. On a test PC, also select a reviewed uninstalled package
+and confirm Yay's normal interactive installation. The launcher is user-owned,
+not a service, and cannot perform an unattended update.
 
 ## 7. Troubleshooting and recovery
 
