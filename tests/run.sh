@@ -183,6 +183,7 @@ expect_failure bash -c 'source modules/common.sh; source modules/apps.sh; instal
 grep -Fxq modified "$TMP/new-target"
 pass 'unmanaged application file protected'
 (
+    # shellcheck disable=SC2030
     export HOME="$TMP/package-browser-home"
     mkdir -p "$HOME"
     target="$HOME/.local/share/archcrafted/package-browser.sh"
@@ -202,7 +203,7 @@ pass 'Strata signature, checksum and extraction tests'
 # shellcheck source=modules/strata.sh
 source "$ROOT/modules/strata.sh"
 (
-    # shellcheck disable=SC2030
+    # shellcheck disable=SC2030,SC2031
     export HOME="$TMP/portal-home"
     mkdir -p "$HOME/.local/bin"
     cat > "$HOME/.local/bin/strata" <<'MOCK'
