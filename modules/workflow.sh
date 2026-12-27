@@ -75,7 +75,7 @@ workflow_steps() {
         sudo_keepalive_start "$auth_slot"
         personal_packages_install prepared "$auth_slot"
         sudo_keepalive_start "$auth_slot"
-        if ! sudo -n /usr/bin/python3 -B "$ROOT/scripts/setup-greetd-keyring.py"; then
+        if ! sudo -n /usr/bin/python3 -I -B "$ROOT/scripts/setup-greetd-keyring.py"; then
             log 'WARNING: Optional greetd keyring integration skipped; review before enabling automatic unlock.'
         fi
     else
@@ -86,7 +86,7 @@ workflow_steps() {
     security_install "$profile" prepared
     if [[ $WORKFLOW_GREETER_MODE == custom ]]; then
         greeter_install_custom install prepared "$repo"
-        sudo -n /usr/bin/python3 -B "$ROOT/scripts/install-personal-greeter.py"
+        sudo -n /usr/bin/python3 -I -B "$ROOT/scripts/install-personal-greeter.py"
         # Official constrained appearance-sync authorization for this login user only.
         sudo -n /usr/bin/noctalia-greeter passwordless-sync enable "$(id -un)"
     fi
@@ -264,7 +264,6 @@ workflow_update() (
         rebuild-greeter) [[ $profile == personal ]] || die 'Custom greeter rebuild requires the personal profile.'; greeter_mode=force ;;
         *) die 'Invalid update mode.' ;;
     esac
-    pacman -Q brave-bin >/dev/null || die 'Expected Brave package missing.'
     security_package_policy
     if [[ $profile == personal ]]; then
         personal=true
@@ -295,7 +294,11 @@ workflow_update() (
         log 'AUR metadata unavailable; checking managed targets individually with Yay.'
     fi
     aur_update_helper
-    brave_install
+    if pacman -Q brave-bin >/dev/null 2>&1; then
+        brave_install
+    else
+        log 'Brave not found. Skipping Brave maintenance and leaving it uninstalled.'
+    fi
     if [[ $personal == true ]]; then
         personal_aur_install
     fi

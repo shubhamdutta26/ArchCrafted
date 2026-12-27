@@ -60,7 +60,7 @@ All filenames are relative to `scripts/`. Preview commands do not change live co
 
 | Script | Purpose | When / effects | Usage or options |
 |---|---|---|---|
-| `setup-fingerprint.py` | Configures dedicated sudo/Polkit fingerprint PAM, three attempts, passphrase fallback and root-only enrollment. Leaves login/LUKS unchanged and supports removal. | Privileged fresh install or explicit existing-system setup; added by fingerprint patch. | `sudo /usr/bin/python3 -B scripts/setup-fingerprint.py`; `--remove` |
+| `setup-fingerprint.py` | Configures dedicated sudo/Polkit fingerprint PAM, three attempts, passphrase fallback and root-only enrollment. Leaves login/LUKS unchanged and supports removal. | Privileged fresh install or explicit existing-system setup; added by fingerprint patch. | `sudo /usr/bin/python3 -I -B scripts/setup-fingerprint.py`; `--remove` |
 | `setup-greetd-keyring.py` | Adds optional GNOME Keyring PAM hooks to standard greetd, backs up prior config and refuses nonstandard stacks. Unlocks keyring on password login; does not enable fingerprint login. | Privileged optional personal installer step. | Installer-managed. |
 | `enable-localsend-firewall.sh` | Migrates the reviewed managed vanilla nftables config to the personal LocalSend policy, validates it and activates it. | Manual user with sudo; changes live firewall. | `bash scripts/enable-localsend-firewall.sh` |
 | `r-system-dependencies.sh` | Installs optional system libraries used to compile native R packages; separate from full-install manifests. | User preview/check; install performs full upgrade. | `--plan` (default); `--check`; `--install` |

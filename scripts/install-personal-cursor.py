@@ -9,7 +9,6 @@ import sys
 import tarfile
 import tempfile
 
-from desktop_prompt import safe_path
 
 VERSION = '2.0.7'
 THEME = 'Bibata-Modern-Classic'
@@ -88,6 +87,7 @@ def inventory(directory):
 
 
 def install(home, archive=None):
+    from desktop_prompt import safe_path
     destination = safe_path(home, DEST)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.bibata-', dir=destination.parent) as tmp:

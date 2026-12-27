@@ -73,7 +73,7 @@ class BrowserTests(unittest.TestCase):
                         AVAILABLE='already\nnew-aur\nlocal-aur\nalready\ninvalid name\n',
                         PACMAN_AUTH='unsafe override', FZF_DEFAULT_OPTS='--print-query',
                         FZF_DEFAULT_OPTS_FILE='/unused',
-                        TMPDIR=str(self.root))
+                        XDG_STATE_HOME=str(self.root / "state"), TMPDIR=str(self.root))
 
     def run_browser(self, **overrides):
         self.log.unlink(missing_ok=True)
@@ -86,6 +86,25 @@ class BrowserTests(unittest.TestCase):
             os.close(master)
         records = [json.loads(line) for line in self.log.read_text().splitlines()]
         return result, records
+
+    def test_reject_pending_or_busy_before_sudo(self):
+        import fcntl
+        state = self.root / 'state/arch-desktop'
+        state.mkdir(parents=True)
+        marker = state / 'upgrade-pending'
+        marker.mkdir()
+        result, calls = self.run_browser(SELECTION='new-aur')
+        self.assertIn('upgrade incomplete', result.stderr)
+        self.assertEqual([c['tool'] for c in calls], ['pacman', 'yay', 'fzf'])
+        marker.rmdir()
+        fd = os.open(state, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            result, calls = self.run_browser(SELECTION='new-aur')
+            self.assertIn('operation is running', result.stderr)
+            self.assertEqual([c['tool'] for c in calls], ['pacman', 'yay', 'fzf'])
+        finally:
+            os.close(fd)
 
     def test_mark_installed_deduplicate_preview_and_install(self):
         result, records = self.run_browser(SELECTION='already  [installed]\nnew-aur')

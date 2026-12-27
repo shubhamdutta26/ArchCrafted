@@ -97,7 +97,7 @@ security_activate_firewall() {
     log 'Firewall loaded and verified in the kernel; NetworkManager requires the firewall loader at startup.'
 }
 security_configure_fingerprint() {
-    sudo -n /usr/bin/python3 -B "$ROOT/scripts/setup-fingerprint.py" || die 'Fingerprint PAM setup failed; inspect the error before retrying.'
+    sudo -n /usr/bin/python3 -I -B "$ROOT/scripts/setup-fingerprint.py" || die 'Fingerprint PAM setup failed; inspect the error before retrying.'
 }
 security_install() (
     # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.

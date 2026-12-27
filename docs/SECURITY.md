@@ -89,7 +89,7 @@ needed, and run:
 
 ```bash
 sudo pacman -Syu --needed fprintd
-sudo /usr/bin/python3 -B scripts/setup-fingerprint.py
+sudo /usr/bin/python3 -I -B scripts/setup-fingerprint.py
 ```
 
 Routine updates do not automatically migrate an existing PAM configuration.
@@ -110,7 +110,7 @@ To restore password-only sudo and Polkit, keep a root recovery terminal
 open and run from the repository:
 
 ```bash
-sudo /usr/bin/python3 -B scripts/setup-fingerprint.py --remove
+sudo /usr/bin/python3 -I -B scripts/setup-fingerprint.py --remove
 ```
 
 This restores the reviewed stock sudo auth include and removes the managed

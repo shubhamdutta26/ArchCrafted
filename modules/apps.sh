@@ -25,6 +25,28 @@ apps_install_package_browser() {
     install_new "$ROOT/scripts/archcrafted-packages.sh" "$target" 700
     [[ -x $target ]] || die "Package browser is not executable: $target"
 }
+# Refresh only the exact pre-lock browser shipped with the previous profile.
+apps_refresh_package_browser() (
+    local dir=$HOME/.local/share/archcrafted target source digest tmp
+    target=$dir/package-browser.sh
+    source=$ROOT/scripts/archcrafted-packages.sh
+    [[ -e $target || -L $target ]] || return 0
+    if [[ -f $target && ! -L $target && -O $target && ! -L $dir &&
+          ! -L $HOME/.local/share && ! -L $HOME/.local ]]; then
+        cmp -s "$source" "$target" && return 0
+        digest=$(sha256sum < "$target") || return 1
+        if [[ ${digest%% *} == 148693e7e1f6b18ef94b091e2dd98752aa48e87c38352bf26f29c348ce68e694 ]]; then
+            tmp=$(mktemp "$dir/.browser.XXXXXXXX") || return 1
+            trap 'rm -f -- "$tmp"' EXIT
+            install -m 700 -- "$source" "$tmp" || return 1
+            [[ $(sha256sum < "$target") == "$digest" ]] || return 1
+            mv -fT -- "$tmp" "$target" || return 1
+            log 'Package browser safety checks installed. Reopen any existing browser windows.'
+            return 0
+        fi
+    fi
+    log 'WARNING: Custom package browser preserved. Review scripts/archcrafted-packages.sh for the new upgrade guard.'
+)
 apps_guard() {
     local path config=$HOME/.config share=$HOME/.local/share service
     [[ $HOME =~ ^/[a-zA-Z0-9_./-]+$ ]] || die 'Unsupported HOME path.'

@@ -3,6 +3,7 @@
 set -euo pipefail
 umask 077
 
+package_fd=''
 work=''
 install_started=false
 cleanup() {
@@ -10,6 +11,7 @@ cleanup() {
     if [[ $install_started == true ]]; then
         sudo -k || status=1
     fi
+    if [[ -n ${package_fd:-} ]]; then exec {package_fd}<&-; fi
     if [[ -n $work ]] && ! rm -rf -- "$work"; then
         status=1
     fi
@@ -76,6 +78,16 @@ done <<< "$selection"
 # The browser may select AUR packages: follow the installer's existing
 # non-caching authorization and interactive recipe-review policy.
 # Keep the user's Yay/makepkg configuration untouched.
+# Share the updater lock only while installing. Browsing remains available.
+state="${XDG_STATE_HOME:-$HOME/.local/state}/arch-desktop"
+[[ $state == /* ]] || fail 'Expected an absolute state path.'
+mkdir -p -- "$state" || fail 'Cannot create package state directory.'
+[[ -d $state && ! -L $state && -O $state ]] || fail 'Unsafe package state directory.'
+exec {package_fd}< "$state" || fail 'Cannot open package lock directory.'
+flock -n "$package_fd" || fail 'Another ArchCrafted package operation is running or the lock is unavailable. Retry later.'
+if [[ -e $state/upgrade-pending || -L $state/upgrade-pending ]]; then
+    fail 'Previous upgrade incomplete. Review /var/log/pacman.log and finish archcrafted-update before installing packages.'
+fi
 install_started=true
 sudo -k || fail 'Cannot clear cached sudo authorization.'
 unset PACMAN_AUTH

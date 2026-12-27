@@ -9,7 +9,6 @@ import sys
 import tempfile
 import zipfile
 
-from desktop_prompt import safe_path
 
 VERSION = '7.9'
 URL = f'https://github.com/subframe7536/maple-font/releases/download/v{VERSION}/MapleMono-NF.zip'
@@ -50,6 +49,7 @@ def extract_fonts(archive, stage):
 
 
 def install(home, archive=None):
+    from desktop_prompt import safe_path
     destination = safe_path(home, DEST)
     if destination.exists():
         if not destination.is_dir() or not any(destination.glob('*.ttf')):

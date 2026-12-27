@@ -52,6 +52,29 @@ class RepositoryTests(unittest.TestCase):
             raise AssertionError(endpoint)
         return fetch
 
+    def test_archive_inside_unrelated_checkout(self):
+        archive = self.root / 'archive'
+        archive.mkdir()
+        (archive / 'VERSION').write_text('0.8.0-rc.1')
+        def fetch(endpoint):
+            self.assertEqual(endpoint, '/releases?per_page=100')
+            return [{'tag_name': 'v0.8.0', 'draft': False}]
+        with patch.object(updater, 'git', side_effect=AssertionError):
+            result = updater.check(archive, fetch)
+        self.assertEqual(result['relation'], 'archive')
+        self.assertIsNone(result['local_commit'])
+        self.assertTrue(result['release_update'])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            updater.display(result)
+        self.assertIn('Archive installation', out.getvalue())
+        notices = []
+        with patch.dict(os.environ, XDG_STATE_HOME=str(archive / 'state')):
+            self.assertTrue(updater.notify(result, archive, notices.append))
+            self.assertFalse(updater.notify(result, archive, notices.append))
+        self.assertEqual(len(notices), 1)
+        (archive / 'VERSION').write_text('0.8.0')
+        self.assertFalse(updater.check(archive, fetch)['release_update'])
+
     def test_history_and_dirty(self):
         self.assertEqual(updater.check(self.root, self.get(self.main))['relation'], 'diverged')
         self.assertEqual(updater.check(self.root, self.get(self.base))['relation'], 'ahead')

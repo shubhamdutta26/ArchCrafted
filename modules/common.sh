@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Shared output, private logging and trusted-phase sudo authorization.
 LOG_FILE=''
+package_pending=''
 log_record() {
     if [[ -n $LOG_FILE ]]; then
         printf '%s %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$*" >> "$LOG_FILE"
@@ -17,9 +18,21 @@ log() {
 # separately, without capturing terminal prompts or progress redraws.
 package_pacman() {
     local status=0
+    # Persist before refreshing the live database, including download-only retries.
+    if [[ -n ${package_pending:-} && $1 == -Syu ]]; then
+        mkdir -p -- "$package_pending" || die 'Cannot record pending upgrade.'
+        [[ -d $package_pending && ! -L $package_pending && -O $package_pending ]] || die 'Unsafe upgrade marker.'
+    fi
     log_record "Pacman command: pacman $*" || printf '%s\n' 'WARNING: Could not record Pacman command in installer log.' >&2
     sudo -n pacman "$@" || status=$?
     log_record "Pacman exit status: $status" || printf '%s\n' 'WARNING: Could not record Pacman result in installer log.' >&2
+    if [[ -n ${package_pending:-} && ( $1 == -Su || $1 == -Syu ) ]]; then
+        if (( status != 0 )); then
+            log 'Full upgrade incomplete. Inspect /var/log/pacman.log and complete the upgrade before installing other packages.' >&2
+        elif [[ " $* " != *' --downloadonly '* ]]; then
+            rmdir -- "$package_pending" || die 'Upgrade succeeded but cannot clear pending marker.'
+        fi
+    fi
     return "$status"
 }
 # Preserve the command status while logging its output (callers use pipefail).
@@ -90,6 +103,18 @@ sudo_keepalive_stop() {
 }
 sudo_forget() {
     sudo -k || die 'Cannot invalidate cached sudo authorization.'
+}
+
+# Lock the private state directory itself. No PID file to remove after a crash.
+# The standalone package browser uses the same directory and marker.
+package_lock() {
+    local state=${LOG_FILE%/*}
+    exec {package_fd}< "$state" || die 'Cannot open package lock directory.'
+    flock -n "$package_fd" || die 'Another ArchCrafted package operation is running or the lock is unavailable. Retry later.'
+    package_pending=$state/upgrade-pending
+    if [[ -e $package_pending || -L $package_pending ]]; then
+        log 'Previous full upgrade was not confirmed. Review the Pacman log before proceeding. Complete a full upgrade before installing individual packages.'
+    fi
 }
 
 init_log() {

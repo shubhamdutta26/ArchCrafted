@@ -31,7 +31,7 @@ point to the checkout, so moving or deleting it breaks the commands. Follow
 | `archcrafted-update --full` | Recheck all managed optional and AUR targets; retain fingerprint checks. |
 | `archcrafted-update --rebuild-greeter` | Explicitly rebuild the reviewed personal greeter; not for vanilla. |
 | `archcrafted-update --community-plugins` | Routine system update plus explicit opt-in to community plugin updates. |
-| `archcrafted-checkupdates` | List official and AUR package version differences (including missing managed targets). |
+| `archcrafted-checkupdates` | List official and AUR package version differences (including missing managed targets except Brave). |
 | `archcrafted-checkupdates --official` | Official installed packages only. |
 | `archcrafted-checkupdates --aur` | Managed and additional installed AUR only. |
 | `archcrafted-checkrepo [--json]` | Inspect remote main, local history and published release metadata. |
@@ -434,3 +434,35 @@ widget commands and optional timer are no longer used.
 Before merging, commit reviewed changes, confirm CI on that commit and record
 all pending native checks. Keep stable-signing and public-release licensing
 gates in [release readiness](RELEASE.md) intact.
+
+## Package safety and interrupted updates
+
+Use the widget or `archcrafted-update` as usual. Close old package browser
+windows before the first update. The updater refreshes the exact previous
+stock browser automatically. If it reports a custom copy, compare
+`~/.local/share/archcrafted/package-browser.sh` with
+`scripts/archcrafted-packages.sh` and merge the safety changes before
+relying on those checks. No other desktop configuration needs redeployment.
+
+- One package operation at a time is allowed for ArchCrafted commands
+  sharing the same user state directory. The installer and updater use
+  `flock` on that directory. The browser takes the lock after selection.
+  Browsing and read-only update checks remain available. Other users,
+  manually invoked Pacman or Yay, and older browser copies are outside
+  this guard. Wait for a running transaction to finish.
+- A full refresh creates `upgrade-pending` in the ArchCrafted state
+  directory (normally `~/.local/state/arch-desktop`). Even a cancelled
+  confirmation or failed download can leave this marker. The browser
+  refuses installs until a successful full official upgrade clears it.
+  After a cancellation before writes, run `archcrafted-update` again.
+  If power failed or package writes were interrupted, inspect
+  `/var/log/pacman.log` and follow the installation recovery guide before
+  retrying. The guard does not repair damaged packages or replay writes.
+  Never remove Pacman's lock while a transaction may be running.
+- Fresh installs still include Brave. If you remove it, updates skip it
+  and the checker omits the missing browser. Reinstall the reviewed
+  `brave-bin` package through the package browser to resume maintenance.
+- Without a top-level `.git` entry, `archcrafted-checkrepo` compares
+  VERSION with published release metadata only. JSON reports the
+  relation as `archive` and unavailable Git fields as null. Release
+  notifications never download or install executable code.

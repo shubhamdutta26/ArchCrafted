@@ -42,6 +42,8 @@ class UpdateInhibitor(unittest.TestCase):
 die() { printf '%s\\n' "$*" >&2; exit 1; }
 log() { printf '%s\\n' "$*"; }
 init_log() { LOG_FILE=/dev/null; }
+package_lock() { :; }
+apps_refresh_package_browser() { :; }
 ''')
         (self.repo / 'modules/manifests.sh').write_text('''
 validate_manifests() { :; }

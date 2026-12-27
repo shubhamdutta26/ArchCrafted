@@ -76,6 +76,8 @@ if updater_official_check >/dev/null 2>&1; then exit 1; fi
     updater_official_check() { printf '%s\n' 'linux 1 -> 2'; }
     [[ $(updater_check all personal) == $'linux 1 -> 2\nbrave-bin 1 -> 2\nlocalsend-bin not-installed -> 3' ]]
     [[ $(updater_check official personal) == 'linux 1 -> 2' ]]
+    pacman() { printf '%s\n' 'yay-bin 1'; }
+    [[ $(updater_check aur personal) == 'localsend-bin not-installed -> 3' ]]
     aur_prepare_update_snapshot() { return 1; }
     if updater_check all personal > "$TMP/partial" 2>/dev/null; then exit 1; fi
     [[ ! -s $TMP/partial ]]

@@ -8,7 +8,7 @@ from fixtures.pty_run import run_pty
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = r'''
 set -Eeuo pipefail
-ROOT=$1 PROFILE=$2 MODE=$3 TMP=$4 MIGRATE=$5
+ROOT=$1 PROFILE=$2 MODE=$3 TMP=$4 MIGRATE=$5 BRAVE=${6:-present}
 source "$ROOT/modules/common.sh"
 source "$ROOT/modules/manifests.sh"
 source "$ROOT/modules/personal-packages.sh"
@@ -31,7 +31,7 @@ workflow_pacdiff_report() { trace pacdiff; }
 sleep() { return 1; }
 pacman() {
     case "$*" in
-        '-Q brave-bin') return 0 ;;
+        '-Q brave-bin') [[ $BRAVE == present ]] ;;
         '-Q -- pacman-contrib') [[ $MIGRATE != yes ]] ;;
         *) return 99 ;;
     esac
@@ -53,6 +53,7 @@ sudo() {
         *) printf 'Unexpected mock sudo call: %s\n' "$*" >&2; return 99 ;;
     esac
 }
+package_lock
 workflow_update "$MODE"
 '''
 
@@ -72,6 +73,7 @@ for profile, modes in (
                     trace = (Path(tmp) / "trace").read_text().splitlines()
                     details = (profile, mode, migrate, answer, trace, result.stdout)
                     assert result.returncode == (0 if answer == "y" else 1), details
+                    assert (Path(tmp) / "upgrade-pending").exists() == (answer == "n"), details
                     expected = ["news"]
                     target = " -- pacman-contrib" if migrate == "yes" else ""
                     if profile == "personal":
@@ -96,4 +98,11 @@ for profile, modes in (
                     assert "Pacman command: pacman " in log, details
                     assert f"Pacman exit status: {0 if answer == 'y' else 1}" in log, details
                     assert "Remove conflicting package? [y/N]" not in log, details
-print("PASS: official upgrade prompts and decline guards (20 PTY fixtures, both profiles)")
+for profile in ("vanilla", "personal"):
+    with tempfile.TemporaryDirectory() as tmp:
+        result = run_pty(["bash", "-c", FIXTURE, "fixture", str(ROOT), profile,
+                          "routine", tmp, "no", "missing"], b"y\n")
+        trace = (Path(tmp) / "trace").read_text().splitlines()
+        assert result.returncode == 0 and 'brave' not in trace, (trace, result.stdout)
+        assert 'pacdiff' in trace and 'Skipping Brave' in result.stdout, result.stdout
+print("PASS: upgrade prompts, pending state and missing Brave (22 PTY fixtures, both profiles)")

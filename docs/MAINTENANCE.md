@@ -25,7 +25,7 @@ If moving the checkout, inspect/remove only the old updater symlinks and rerun s
 | `archcrafted-update --full` | Full official upgrade and recheck every managed optional/AUR package, retaining greeter fingerprint checks. |
 | `archcrafted-update --rebuild-greeter` | Full upgrade, then force a reviewed personal greeter rebuild; version and downgrade guards still apply. Vanilla profile is rejected; an unreviewed upstream version retains the official fallback. |
 | `archcrafted-update --community-plugins` | Routine system update plus explicit community plugin updates in a running Noctalia session. |
-| `archcrafted-checkupdates` | Official and AUR updates, including missing managed AUR packages. |
+| `archcrafted-checkupdates` | Official and AUR updates, including missing managed AUR packages except Brave. |
 | `archcrafted-checkupdates --official` | Official installed package updates only. |
 | `archcrafted-checkupdates --aur` | Managed AUR version differences and newer additional installed AUR versions. |
 

@@ -34,7 +34,7 @@ sudo() {
                 # The refresh must be an external foreground process, like sudo.
                 bash -c 'touch "$1/refreshing"; sleep 0.15; touch "$1/cached"; echo refresh >> "$1/trace"' _ "$TMP"
             fi ;;
-        '-n /usr/bin/python3 -B '*|'-n /usr/bin/noctalia-greeter '*) authorized ;;
+        '-n /usr/bin/python3 -I -B '*|'-n /usr/bin/noctalia-greeter '*) authorized ;;
         *) die "Unexpected privileged command: $*" ;;
     esac
 }

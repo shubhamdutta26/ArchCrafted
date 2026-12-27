@@ -95,16 +95,23 @@ def relationship(root, local, remote, get):
 
 
 def check(root, get=api_get):
+    version = (root / 'VERSION').read_text().strip()
+    local_key = version_key(version)
+    if local_key is None:
+        raise ValueError('Unsupported local VERSION format.')
+    # An extracted release can even be inside an unrelated Git checkout.
+    if not os.path.lexists(root / '.git'):
+        release = latest_release(get('/releases?per_page=100'))
+        return {'upstream': UPSTREAM, 'branch': None, 'dirty': None,
+                'local_commit': None, 'remote_commit': None, 'relation': 'archive',
+                'local_version': version, 'published_release': release,
+                'release_update': release is not None and version_key(release) > local_key}
     local = git(root, 'rev-parse', '--verify', 'HEAD').stdout.strip()
     if not SHA.fullmatch(local):
         raise ValueError('Invalid local Git commit.')
     branch = git(root, 'symbolic-ref', '--quiet', '--short', 'HEAD', allowed=(0, 1)).stdout.strip()
     dirty = bool(git(root, 'status', '--porcelain=v1', '--untracked-files=normal',
                      '--ignore-submodules=all').stdout.strip())
-    version = (root / 'VERSION').read_text().strip()
-    local_key = version_key(version)
-    if local_key is None:
-        raise ValueError('Unsupported local VERSION format.')
     ref = get('/git/ref/heads/main')
     commit = ref.get('object') if isinstance(ref, dict) else None
     remote = commit.get('sha') if isinstance(commit, dict) and commit.get('type') == 'commit' else None
@@ -120,9 +127,12 @@ def check(root, get=api_get):
 
 def display(result):
     print(f"Upstream: {result['upstream']}")
-    print(f"Local: {result['branch']} ({result['local_commit'][:12]})"
-          f"; {'modified' if result['dirty'] else 'clean'}")
-    print(f"Remote main: {result['remote_commit'][:12]}; local history: {result['relation']}")
+    if result['relation'] == 'archive':
+        print('Archive installation. Only published releases are checked.')
+    else:
+        print(f"Local: {result['branch']} ({result['local_commit'][:12]})"
+              f"; {'modified' if result['dirty'] else 'clean'}")
+        print(f"Remote main: {result['remote_commit'][:12]}; local history: {result['relation']}")
     print(f"Local version: {result['local_version']}")
     print(f"Published release: {result['published_release'] or 'none found'}"
           + (' (newer version available)' if result['release_update'] else ''))
@@ -162,7 +172,10 @@ def notify(result, home, send=desktop_notice):
             new['release'] = result['published_release']
         if not messages:
             return False
-        messages.append('Review the repository manually. No checkout changes were made.')
+        if result['relation'] == 'archive':
+            messages.append('Review the signed release manually. No files were installed.')
+        else:
+            messages.append('Review the repository manually. No checkout changes were made.')
         if result['dirty']:
             messages.append('Your checkout has local changes.')
         send('\n'.join(messages))

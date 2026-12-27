@@ -25,6 +25,7 @@ updater_aur_check() {
     targets=$(aur_managed_targets "$profile") || return 1
     aur_prepare_update_snapshot "$profile" || die 'Managed AUR metadata check failed.'
     while IFS= read -r package; do
+        if [[ $package == brave-bin && -z ${local_versions[$package]:-} ]]; then continue; fi
         version=${AUR_UPDATE_VERSIONS[$package]:-}
         [[ -n $version ]] || die "Managed AUR metadata missing for $package."
         if [[ -n ${local_versions[$package]:-} ]]; then

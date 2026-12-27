@@ -75,6 +75,7 @@ HELP
 prepare_action() {
     (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'
     init_log
+    if [[ ${1:-base} != check ]]; then package_lock; fi
     if [[ ${1:-base} == check ]]; then
         log 'ArchCrafted Installer — checking local prerequisites.'
     fi
@@ -176,7 +177,10 @@ main() {
             # shellcheck disable=SC2016
             exec systemd-inhibit --what=idle:sleep --mode=block \
                 --who=ArchCrafted --why='ArchCrafted update' \
-                bash -c 'source "$1"; prepare_action; workflow_update "$2"' \
+                bash -c 'source "$1"
+                    prepare_action
+                    apps_refresh_package_browser || log "WARNING: Package browser guard refresh failed."
+                    workflow_update "$2"' \
                 archcrafted-update "$ROOT/install.sh" "$update_mode"
             ;;
         --install-updater)
