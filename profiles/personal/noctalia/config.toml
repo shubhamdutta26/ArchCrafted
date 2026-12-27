@@ -2,12 +2,12 @@
 
 ["bar"."default"]
 "auto_hide" = false
-"background_opacity" = 0.85
+"background_opacity" = 0.94
 "border_width" = 1.0
 "capsule" = false
 "center" = ["caffeine", "nightlight", "notifications", "clock_gap", "clock"]
 "end" = ["tray", "network", "bluetooth", "volume", "brightness", "battery", "session"]
-"margin_edge" = 8
+"margin_edge" = 10
 "margin_ends" = 10
 "padding" = 12
 "position" = "top"

@@ -41,6 +41,11 @@ launcher offer. A complete ArchCrafted installation record is required.
    Exact Stow links stay linked. Unknown versions and local edits are
    preserved by default. A missing file may be offered for installation.
    The previous safety patch still refreshes its known pre-lock browser.
+   On personal desktops with the previous stock bar, a separate one-time
+   choice after logout changes the top margin from 8 to 10 px and opacity
+   from 85% to 94%. Enter skips the bar change. Other settings, widget order
+   and GUI overrides are preserved. The ordinary desktop backup includes
+   config.toml if you accept the bar update.
 4. **Launchers and defaults.** Missing updater launchers and user unit files
    can be installed without enabling the notification timer. You may fill
    missing application associations and editor defaults. Existing explicit

@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 from cheatsheet_categories import CATEGORY_FILE, category_index
 from desktop_prompt import atomic_file, read_file, safe_path, write_changes
@@ -30,6 +31,7 @@ def load_script(name):
 
 
 desktop = load_script('apply-desktop')
+BAR_CONFIG = desktop.NOCT + 'config.toml'
 
 
 def digest(entry):
@@ -144,6 +146,40 @@ def defaults_migration(home, mode):
         atomic_file(stamp, version)
 
 
+def bar_update(home):
+    """Change only the two previous stock bar values, preserving TOML formatting."""
+    try:
+        old = desktop.current(home, BAR_CONFIG)
+        if not old:
+            return None
+        data = desktop.toml_data(old)
+        gui = desktop.toml_data(desktop.current(home, desktop.OVERRIDE))
+        if 'include' in data or 'include' in gui:
+            return None
+        bar = data['bar']['default']
+        overrides = gui.get('bar', {}).get('default', {})
+        if (bar.get('position') != 'top' or bar.get('margin_ends') != 10 or
+                {'position', 'margin_ends', 'margin_edge', 'background_opacity'} & overrides.keys()):
+            return None
+        if bar.get('margin_edge') != 8 or bar.get('background_opacity') != 0.85:
+            return None
+        # Target only the installer's serialized fields. Reject ambiguous matches
+        # or changes anywhere else, including multiline strings and other bars.
+        text = old[0].decode()
+        for key, value in (('margin_edge', 10), ('background_opacity', 0.94)):
+            pattern = rf'(?m)^("{key}" = ){re.escape(str(bar[key]))}(?=[ \t]*(?:#.*)?\r?$)'
+            text, count = re.subn(pattern, rf'\g<1>{value}', text)
+            if count != 1:
+                return None
+            bar[key] = value
+        if tomllib.loads(text) != data:
+            return None
+        return old, (text.encode(), old[1])
+    except (KeyError, ValueError, AttributeError, TypeError, OSError):
+        # An unsupported or user-managed bar must not block Lua updates.
+        return None
+
+
 def inspect_files(home, profile, root=ROOT):
     """Compare current bytes with the checkout without trusting stale pending entries."""
     path = safe_path(home, STATE)
@@ -167,6 +203,10 @@ def inspect_files(home, profile, root=ROOT):
             changes[name] = new
         else:
             conflicts.append(name)
+    if profile == 'personal' and not record.get('bar_inset_v1'):
+        update = bar_update(home)
+        if update:
+            before[BAR_CONFIG], changes[BAR_CONFIG] = update
     return path, saved, known, desired, before, changes, conflicts
 
 
@@ -180,19 +220,23 @@ def reconcile(home, profile, mode, root=ROOT):
         if mode == 'finish' and review(name, before[name], desired[name]):
             changes[name] = desired[name]
     for name in changes:
-        print(f'Proposed desktop update: {name}')
+        detail = ' (bar only, 10 px top margin and 94% opacity)' if name == BAR_CONFIG else ''
+        print(f'Proposed desktop update: {name}{detail}')
     if not changes and not conflicts:
         print('Managed desktop files are current.')
     if mode == 'plan':
         return
-    hypr = {name for name in changes if name in FILES}
-    if hypr and mode != 'finish':
+    offline = set(changes).intersection((*FILES, BAR_CONFIG))
+    if offline and mode != 'finish':
         try:
             desktop.require_offline()
         except ValueError:
-            print('Hyprland changes deferred until logout.')
-            for name in hypr:
+            print('Desktop appearance changes deferred until logout.')
+            for name in offline:
                 del changes[name]
+    if BAR_CONFIG in changes and not ask('Include the Noctalia bar (10 px top margin and 94% opacity)?'):
+        del changes[BAR_CONFIG]
+        pending.discard(BAR_CONFIG)
     if changes and not ask('Back up and apply the following files: ' + ', '.join(changes)):
         changes.clear()
     if changes:
@@ -200,6 +244,8 @@ def reconcile(home, profile, mode, root=ROOT):
             subprocess.run(['bash', '-n'], input=changes[desktop.PACKAGE_BROWSER][0], check=True)
         if set(changes) & set(FILES):
             validate(home, {**before, **changes})
+        if BAR_CONFIG in changes and bar_update(home) != (before[BAR_CONFIG], changes[BAR_CONFIG]):
+            raise ValueError('Bar configuration changed during review. Retry.')
         if any(desktop.current(home, name) != old for name, old in before.items()):
             raise ValueError('Configuration changed during review. Retry.')
         backup = desktop.snapshot(desktop.backup_root(home), {n: before[n] for n in changes})
@@ -208,10 +254,13 @@ def reconcile(home, profile, mode, root=ROOT):
         for name, new in changes.items():
             if desktop.current(home, name) != new:
                 raise ValueError(f'Cannot verify {name}. Check backup {backup}.')
-            known[name] = digest(new)
+            if name != BAR_CONFIG:
+                known[name] = digest(new)
         print(f'Applied {len(changes)} desktop file(s).')
     pending = sorted(pending.difference(changes))
     result = {'profile': profile, 'installed': known, 'pending': pending}
+    if profile == 'personal' and BAR_CONFIG not in pending:
+        result['bar_inset_v1'] = True
     entry = (json.dumps(result, sort_keys=True, indent=2).encode() + b'\n', 0o600)
     if saved != entry:
         atomic_file(path, entry)

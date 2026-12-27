@@ -119,6 +119,51 @@ migration_timers apply "$HOME" """
         self.assertEqual(custom.read_text(), 'custom')
         self.assertEqual(local.read_text(), '-- local')
 
+    def previous_bar(self):
+        bar = self.home / m.BAR_CONFIG
+        data = (ROOT / 'profiles/personal/noctalia/config.toml').read_bytes()
+        old = data.replace(b'"margin_edge" = 10', b'"margin_edge" = 8').replace(
+            b'"background_opacity" = 0.94', b'"background_opacity" = 0.85')
+        m.atomic_file(bar, (old, 0o600))
+        return bar, old, data
+
+    def test_bar_upgrade_only_after_logout(self):
+        bar, old, expected = self.previous_bar()
+        m.reconcile(self.home, 'personal', 'plan', self.root)
+        self.assertFalse(self.record.exists())
+        with patch.object(m.desktop, 'require_offline', side_effect=ValueError), patch.object(m, 'ask', return_value=False):
+            m.reconcile(self.home, 'personal', 'apply', self.root)
+        self.assertEqual(bar.read_bytes(), old)
+        self.assertIn(m.BAR_CONFIG, json.loads(self.record.read_bytes())['pending'])
+        with patch.object(m.desktop, 'require_offline'), patch.object(m, 'validate'), patch.object(m, 'ask', return_value=True):
+            m.reconcile(self.home, 'personal', 'finish', self.root)
+        self.assertEqual(bar.read_bytes(), expected)
+        backups = self.home / m.desktop.BACKUPS
+        backup, = backups.glob('backup-*')
+        self.assertEqual(m.desktop.load_snapshot(backups, backup.name)[m.BAR_CONFIG], (old, 0o600))
+        bar.write_bytes(old)
+        self.assertNotIn(m.BAR_CONFIG, m.inspect_files(self.home, 'personal', self.root)[-2])
+
+    def test_preserve_custom_bar(self):
+        bar, old, _ = self.previous_bar()
+        self.assertNotIn(m.BAR_CONFIG, m.inspect_files(self.home, 'vanilla', self.root)[-2])
+        bar.write_bytes(old.replace(b'0.85', b'0.73'))
+        self.assertIsNone(m.bar_update(self.home))
+        bar.write_bytes(old)
+        gui = self.home / m.desktop.OVERRIDE
+        m.atomic_file(gui, (b'[bar.default]\nmargin_edge = 7\n', 0o600))
+        self.assertIsNone(m.bar_update(self.home))
+        gui.unlink()
+        bar.write_bytes(old + b'\n[extra]\n"margin_edge" = 8\n')
+        self.assertIsNone(m.bar_update(self.home))
+
+    def test_bar_decline_preserves_settings(self):
+        bar, old, _ = self.previous_bar()
+        with patch.object(m.desktop, 'require_offline'), patch.object(m, 'ask', return_value=False):
+            m.reconcile(self.home, 'personal', 'finish', self.root)
+        self.assertEqual(bar.read_bytes(), old)
+        self.assertNotIn(m.BAR_CONFIG, m.inspect_files(self.home, 'personal', self.root)[-2])
+
     def test_missing_launchers(self):
         with patch.object(m, 'ask', return_value=True) as answer:
             m.launchers_migration(self.home, 'plan')

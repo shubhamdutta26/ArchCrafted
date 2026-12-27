@@ -694,6 +694,15 @@ fi
 pass 'personal packages manifest, plan, transaction and failure guards'
 bash tests/test-smart-package-updater.sh
 pass 'smart package updates, version filtering and AUR metadata fallback'
+if command -v lua >/dev/null 2>&1; then
+    lua tests/test-appearance.lua "$ROOT/dotfiles/hypr/.config/hypr"
+    pass 'personal window appearance and inherited scratchpad styling'
+elif command -v texlua >/dev/null 2>&1; then
+    texlua tests/test-appearance.lua "$ROOT/dotfiles/hypr/.config/hypr"
+    pass 'personal window appearance and inherited scratchpad styling'
+else
+    printf 'SKIP: Lua interpreter unavailable for personal appearance test\n'
+fi
 python3 tests/test-migrations.py
 pass 'profile-aware package, timer and desktop migrations'
 python3 tests/test-updater-safety.py

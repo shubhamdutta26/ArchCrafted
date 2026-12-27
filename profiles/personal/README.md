@@ -127,16 +127,21 @@ for active shortcuts, terminal-specific behavior, and deferred features.
 The personal profile loads shared integrations before replacing their default
 bindings. The vanilla keymap is unchanged.
 
-## Top bar (Phase 3.1)
+## Bar and window appearance
 
-The initial personal design uses a floating 34 logical-pixel top bar with square
-corners, bar shadow enabled, 8 px edge inset, 10 px end inset, 12 px padding, 6 px widget
-spacing and 96% opacity. The left lane shows workspaces only; the clock remains centered. The right
-lane retains the existing tray filters, status icons and session menu, but
-omits the control-center owl. Battery and volume show icons without numeric
-labels. The launcher and control center remain available via Super+Space
-and Super+Ctrl+O. Colors follow the existing palette. No fonts, global shell rounding,
-window shadows, window animations, monitor rules, shortcuts or vanilla defaults change.
+The 34 px personal bar has square corners, 10 px margins and widget spacing,
+12 px padding and a shadow. The bar and Kitty use 94% background opacity.
+Hyprland adds no global transparency. Adjacent tiles have two 5 px inner
+gaps and the outer gap is 10 px. The 2 px borders follow Noctalia, with a
+Nord fallback during startup. Inactive windows dim by 6%. The scratchpad
+keeps the same border with its existing 30 px inset.
+
+On an existing PC, preview with `archcrafted-update --plan`. After logout,
+run `archcrafted-update --finish` from a local TTY. Review the file list
+before confirming. The bar update only offers recognized previous defaults
+and skips GUI overrides. Use the printed desktop backup ID with
+`bash scripts/apply-desktop.sh --rollback BACKUP_ID` from a logged-out TTY
+to restore the previous files.
 
 After applying, check the bar on the smallest and largest displays, icon-only volume and battery,
 workspace indicators, tray drawer, remaining widgets, fullscreen behavior,

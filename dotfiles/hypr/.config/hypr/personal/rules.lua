@@ -49,16 +49,7 @@ hl.window_rule({
     float = true,
 })
 
--- Scratchpad border (independent of theme)
-hl.window_rule({
-    name = "scratchpad-border",
-    match = { workspace = "special:magic" },
-
-    -- border_color = "rgb(EE0000)",
-    border_size = 2
-})
-
--- Scratchpad window dimensions
+-- The scratchpad inherits the normal theme and border. Keep its larger inset.
 hl.workspace_rule({
     workspace = "special:magic",
     gaps_out = 30,

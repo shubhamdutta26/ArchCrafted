@@ -1,43 +1,36 @@
--- Refer to https://wiki.hypr.land/configuring/core/config-options/
+-- Match the 10 px bar inset. Adjacent tiles each supply half the gap.
 hl.config({
 	cursor = { zoom_factor = 1 },
 	general = {
 		gaps_in = 5,
 		gaps_out = 10,
-
 		border_size = 2,
 
+		-- Nord fallback before Noctalia applies the selected palette.
 		col = {
-			active_border = { colors = { "rgba(33ccffee)", "rgba(00ff99ee)" }, angle = 45 },
-			inactive_border = "rgba(595959aa)",
+			active_border = { colors = { "rgba(88c0d0ff)", "rgba(81a1c1ff)" }, angle = 45 },
+			inactive_border = "rgba(4c566a99)",
 		},
 
-		-- Set to true to enable resizing windows by clicking and dragging on borders and gaps
 		resize_on_border = false,
-
-		-- Please see https://wiki.hypr.land/configuring/extra/tearing/ before you turn this on
 		allow_tearing = false,
-
 		layout = "dwindle",
 	},
 
 	decoration = {
 		rounding = 0,
-		rounding_power = 2,
 
-		-- Change transparency of focused and unfocused windows
+		-- Keep text opaque and let each app control its background.
 		active_opacity = 1.0,
 		inactive_opacity = 1.0,
-
-		-- A faint dim makes the focused window easy to find.
 		dim_inactive = true,
-		dim_strength = 0.03,
+		dim_strength = 0.06,
 
 		shadow = {
 			enabled = true,
-			range = 4,
+			range = 5,
 			render_power = 3,
-			color = 0xee1a1a1a,
+			color = 0x662e3440,
 		},
 
 		blur = {

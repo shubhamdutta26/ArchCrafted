@@ -24,6 +24,10 @@ p = pathlib.Path(sys.argv[1])
 c = tomllib.loads((p / 'noctalia/config.toml').read_text())
 assert 'position' in c['bar']['default']
 assert c['bar']['default']['shadow'] is True
+bar = c['bar']['default']
+assert bar['margin_edge'] == bar['margin_ends'] == bar['widget_spacing'] == 10
+assert bar['background_opacity'] == 0.94 and bar['radius'] == 0
+assert 'background_opacity 0.94' in (p / 'kitty/kitty.conf').read_text().splitlines()
 assert c['wallpaper']['directory'] == '~/Pictures/Wallpapers'
 assert c['wallpaper']['default']['path'] == '~/Pictures/Wallpapers/nord/astronaut.png'
 assert c['wallpaper']['transition'] == ['fade']
@@ -369,6 +373,7 @@ else
     printf 'SKIP: luac not installed\n'
 fi
 if command -v lua >/dev/null 2>&1; then
+    lua "$ROOT/tests/test-appearance.lua" "$stage/hypr"
     lua "$ROOT/tests/test-laptop-lid.lua" "$stage/hypr/personal/monitors.lua"
     lua "$ROOT/tests/test-workspaces.lua" "$stage/hypr/personal/workspaces.lua"
     lua "$ROOT/tests/test-screen-controls.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/monitors.lua"
@@ -376,6 +381,7 @@ if command -v lua >/dev/null 2>&1; then
     lua "$ROOT/tests/test-terminal-clipboard.lua" "$stage/hypr/personal/keybindings.lua"
     lua "$ROOT/tests/test-keybind-cheatsheet.lua" "$stage/hypr"
 elif command -v texlua >/dev/null 2>&1; then
+    texlua "$ROOT/tests/test-appearance.lua" "$stage/hypr"
     texlua "$ROOT/tests/test-laptop-lid.lua" "$stage/hypr/personal/monitors.lua"
     texlua "$ROOT/tests/test-workspaces.lua" "$stage/hypr/personal/workspaces.lua"
     texlua "$ROOT/tests/test-screen-controls.lua" "$stage/hypr/personal/keybindings.lua" "$stage/hypr/personal/monitors.lua"
