@@ -107,15 +107,24 @@ cat > "$TMP/completion-fixture" <<'MOCK'
 set -Eeuo pipefail
 ROOT=$1
 HOME=$2
-LOG_FILE=$HOME/check.log
+LOG_FILE=$HOME/check.fixture.log
 mkdir -p "$HOME"
 source "$ROOT/modules/common.sh"
-LOG_FILE=$HOME/check.log
+LOG_FILE=$HOME/check.fixture.log
 source "$ROOT/modules/workflow.sh"
 source "$ROOT/modules/personal-packages.sh"
-workflow_guard() { :; }
+workflow_guard() {
+    [[ $FIXTURE != retry ]] || die 'Fresh-install guard ran before recovery'
+}
 workflow_inventory() { :; }
 sudo() { :; }
+if [[ $FIXTURE == interrupted ]]; then
+    workflow_required_packages() { :; }
+    desktop_install() { :; }
+    apps_install() { kill -TERM "$BASHPID"; }
+    workflow_install vanilla
+    exit 99
+fi
 workflow_steps() {
     if [[ $FIXTURE == fatal ]]; then die 'mock required failure'; fi
     if [[ $FIXTURE == optional ]]; then personal_failure localsend-bin 'mock build failure'; fi
@@ -133,16 +142,34 @@ required_package_stage() {
 pacman() { :; }
 workflow_install personal
 MOCK
-for fixture in success fallback optional fatal; do
+for fixture in success fallback optional fatal interrupted; do
     status=0
     FIXTURE=$fixture bash "$TMP/completion-fixture" "$ROOT" "$TMP/$fixture" > "$TMP/result-$fixture" 2>&1 || status=$?
     run=$(cat "$TMP/$fixture/install.lock/run")
-    [[ $(cat "$run/log-path") == "$TMP/$fixture/check.log" ]]
+    [[ $(cat "$run/log-path") == "$TMP/$fixture/check.fixture.log" ]]
     case "$fixture" in
         success) [[ $status == 0 && -f $run/complete && ! -e $run/personal-package-failures.txt ]]; grep -Fxq custom "$run/greeter-mode" ;;
         fallback) [[ $status == 0 && -f $run/complete ]]; grep -Fxq official-fallback "$run/greeter-mode"; grep -Fq 'Personal greeter customizations skipped' "$TMP/result-$fixture" ;;
         optional) [[ $status == 2 && -f $run/complete ]]; grep -Fxq 'localsend-bin: mock build failure' "$run/personal-package-failures.txt" ;;
-        fatal) [[ $status == 1 && ! -e $run/complete ]] ;;
+        fatal) [[ $status == 1 && ! -e $run/complete ]]; grep -Fq 'not recorded' "$TMP/result-$fixture" ;;
+        interrupted)
+            [[ $status == 143 && ! -e $run/complete ]]
+            grep -Fxq 'Stage 3: applications and reviewed packages.' "$run/last-stage"
+            grep -Fq "Diagnostic log: $TMP/$fixture/check.fixture.log" "$TMP/result-$fixture" ;;
+    esac
+    if [[ -f $run/complete ]]; then grep -q '^Stage 5:' "$run/last-stage"; fi
+    status=0
+    FIXTURE=retry bash "$TMP/completion-fixture" "$ROOT" "$TMP/$fixture" > "$TMP/retry" 2>&1 || status=$?
+    [[ $status == 1 && $(cat "$TMP/$fixture/install.lock/run") == "$run" ]]
+    case "$fixture" in
+        success|fallback) grep -Fq 'Use archcrafted-update' "$TMP/retry" ;;
+        optional) grep -Fq -- '--install-personal-packages' "$TMP/retry" ;;
+        fatal) grep -Fq 'Do not delete install.lock' "$TMP/retry" ;;
+        interrupted) grep -Fq 'Incomplete installation (vanilla). Last stage started: Stage 3' "$TMP/retry" ;;
     esac
 done
-printf '%s\n' 'PASS: complete, optional failure, and fatal installation status fixtures'
+mkdir -p "$TMP/invalid/install.lock"
+ln -s "$TMP/success/install.lock/run" "$TMP/invalid/install.lock/run"
+if FIXTURE=retry bash "$TMP/completion-fixture" "$ROOT" "$TMP/invalid" > "$TMP/retry" 2>&1; then exit 1; fi
+grep -Fq 'Invalid installation record' "$TMP/retry"
+printf '%s\n' 'PASS: completed, optional, interrupted, failed and invalid installation records'

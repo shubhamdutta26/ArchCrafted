@@ -123,6 +123,51 @@ esac""")
         self.assertEqual(self.status('transaction'), 'warn')
         self.assertNotIn('qt6ct', str(report))
 
+    def test_interrupted_record_is_read_only(self):
+        record = self.state / 'install.example'
+        log = self.state / 'check.example.log'
+        self.put(self.state / 'install.lock/run', str(record))
+        self.put(record / 'desktop-profile', 'personal')
+        self.put(record / 'last-stage', 'Stage 3: applications and reviewed packages.')
+        self.put(record / 'log-path', str(log))
+        self.put(log, 'private log contents')
+        self.runner.installation('installation')
+        row = self.runner.rows[-1]
+        self.assertEqual(row['status'], 'fail')
+        self.assertIn('personal', row['message'])
+        self.assertIn('Stage 3', row['message'])
+        self.assertIn(str(log), row['hint'])
+        self.assertNotIn('private log contents', str(row))
+        self.assertIsNone(self.runner.profile)
+        self.assertFalse((record / 'complete').exists())
+
+    def test_missing_stage_and_invalid_log(self):
+        record = self.state / 'install.older'
+        self.put(self.state / 'install.lock/run', str(record))
+        self.put(record / 'log-path', '/outside/check.other.log')
+        self.runner.installation('installation')
+        row = self.runner.rows[-1]
+        self.assertEqual(row['status'], 'fail')
+        self.assertIn('not recorded', row['message'])
+        self.assertNotIn('/outside', row['hint'])
+
+    def test_optional_history_is_not_an_active_failure(self):
+        self.install()
+        self.put(self.state / 'install.example/personal-package-failures.txt', 'old failure')
+        self.runner.installation('installation')
+        self.assertEqual(self.status('installation'), 'ok')
+        self.assertEqual(self.status('optional-history'), 'info')
+        self.assertEqual(self.runner.profile, 'personal')
+
+    def test_invalid_marker_link(self):
+        self.install()
+        marker = self.state / 'install.lock/run'
+        marker.rename(self.state / 'other')
+        marker.symlink_to(self.state / 'other')
+        self.runner.installation('installation')
+        self.assertEqual(self.status('installation'), 'fail')
+        self.assertIsNone(self.runner.profile)
+
     def test_outside_installation_record(self):
         self.put(self.state / 'install.lock/run', str(self.base / 'install.other'))
         self.put(self.base / 'install.other/complete', '')

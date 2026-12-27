@@ -178,17 +178,47 @@ Verify discovery and sending/receiving on the intended LAN; client isolation may
 
 ## Inventory and recovery
 
-Private state under `~/.local/state/arch-desktop/` records the package inventory
-before and after installation, the installer version and reviewed pins, the
-resulting LazyVim lockfile, selected desktop profile and the log location. A persistent `install.lock`
-prevents repeated/concurrent combined installs and points at the installation
-record. A `complete` file is written only after required stages succeed; optional
-package failures are recorded separately and yield status `2`. It is not
-an automatic rollback mechanism or a backup of your files. If anything fails,
-restore the pre-install VM snapshot, rather than deleting the lock or rerunning
-against a half-installed system. On real hardware take an independent verified
-backup before any installation; consult the component recovery guides for
-local console access. Do not blindly downgrade Arch packages.
+The combined installer keeps a private record under
+`~/.local/state/arch-desktop/`. The file `install.lock/run` points to the
+installation directory. Keep the lock even after a successful install.
+It prevents a second full installation and identifies the record used by
+the updater.
+
+### Check installation status
+
+If the installer is still running, let it finish. If it stopped, use your
+normal account in the trusted checkout to inspect the record without
+starting another installation. With Python available, run
+
+```bash
+bash scripts/archcrafted-doctor.sh --system
+```
+
+This works before the launcher is installed. If Python is unavailable,
+use the record and diagnostic log paths printed by the installer.
+To list the records and logs from a local TTY, run
+
+```bash
+ls -lt ~/.local/state/arch-desktop/
+```
+
+| Result | What to do |
+|---|---|
+| Desktop complete | Keep the record. Use `archcrafted-update` for future upgrades. |
+| Desktop complete with optional failures (exit 2) | Review `personal-package-failures.txt` in the record. This report captures the original install. If packages are still missing, resolve the reported errors and run `bash install.sh --install-personal-packages`. |
+| Incomplete installation | Save the record and diagnostic log before restoring the pre-install VM snapshot or verified physical backup. Do not remove the lock or retry on the partial installation. |
+| Invalid record | Check the account, state directory and backup before taking action. Keep the lock and avoid running the installer or updater until the record is understood. |
+
+The `complete` marker appears only after all required steps succeed.
+`last-stage` identifies the last stage entered. It cannot establish which
+command failed or whether a package transaction finished. Read the log
+named in `log-path` and, for package failures, review `/var/log/pacman.log`.
+Older installations and failures before stage 1 may have no stage recorded.
+
+The record also stores the profile, installer version, reviewed pins,
+package inventories and LazyVim lockfile as setup progresses. It cannot
+restore files or resume an interrupted install. Take an independent verified
+backup before installation and avoid blind package downgrades.
 
 ## Updates
 

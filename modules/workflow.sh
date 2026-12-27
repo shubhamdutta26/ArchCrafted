@@ -27,6 +27,59 @@ workflow_inventory() {
     pacman -Q > "$directory/$label.packages.txt"
     pacman -Qqe > "$directory/$label.explicit.txt"
 }
+# Record the last stage entered, never a checkpoint for resuming package writes.
+workflow_stage() {
+    local record=$1 label=$2
+    if [[ -n $record ]]; then
+        printf '%s\n' "$label" > "$record/last-stage.tmp"
+        mv -T -- "$record/last-stage.tmp" "$record/last-stage"
+    fi
+    log "$label"
+}
+
+# Only display recognized metadata. Never source a record or open a recorded log.
+workflow_record_value() {
+    local file=$1 pattern=$2 value=''
+    if [[ -f $file && ! -L $file ]] && { IFS= read -r value < "$file" || [[ -n $value ]]; } &&
+        [[ $value =~ $pattern ]]; then
+        printf '%s' "$value"
+    fi
+}
+
+workflow_recovery() {
+    local state=$1 lock=$1/install.lock record profile stage logfile
+    if [[ -d $lock && ! -L $lock ]]; then
+        record=$(workflow_record_value "$lock/run" '^[[:print:]]+$')
+    else
+        record=''
+    fi
+    if [[ $record == "$lock" || ${record%/*} != "$state" || ! ${record##*/} =~ ^install\.[A-Za-z0-9_-]+$ ||
+          ! -d $record || -L $record || -L $record/complete ||
+          ( -e $record/complete && ! -f $record/complete ) ]]; then
+        printf 'Invalid installation record at %s. Keep the lock and review docs/INSTALLATION.md.\n' "$lock"
+        return
+    fi
+    printf 'Installation record: %s\n' "$record"
+    if [[ -f $record/complete ]]; then
+        printf 'Desktop installation complete. Use archcrafted-update for upgrades.\n'
+        if [[ -f $record/personal-package-failures.txt && ! -L $record/personal-package-failures.txt ]]; then
+            printf 'Optional failures at install time: %s/personal-package-failures.txt\n' "$record"
+            printf 'If still needed, resolve the errors and run bash install.sh --install-personal-packages.\n'
+        fi
+        return
+    fi
+    profile=$(workflow_record_value "$record/desktop-profile" '^(personal|vanilla)$')
+    stage=$(workflow_record_value "$record/last-stage" '^Stage [1-5]: [a-zA-Z ,.-]+$')
+    logfile=$(workflow_record_value "$record/log-path" '^[[:print:]]+$')
+    printf 'Incomplete installation (%s). Last stage started: %s\n' "${profile:-unknown profile}" "${stage:-not recorded}"
+    if [[ ${logfile%/*} == "$state" && ${logfile##*/} =~ ^check\.[A-Za-z0-9_-]+\.log$ ]]; then
+        printf 'Diagnostic log: %s\n' "$logfile"
+    else
+        printf 'Review check.*.log files in %s.\n' "$state"
+    fi
+    printf 'Do not delete install.lock or rerun the installer. Review the log and restore the pre-install snapshot or verified backup.\n'
+}
+
 workflow_required_packages() (
     local profile=$1 work rules
     local -a files=("$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt" "$ROOT/packages/apps.txt" "$ROOT/packages/security.txt")
@@ -44,13 +97,13 @@ workflow_required_packages() (
         personal) files+=("$(personal_package_dir)/desktop-required.txt") ;;
         *) die 'Invalid desktop profile.' ;;
     esac
-    log 'Stage 1: full Arch upgrade and required package installation.'
     required_package_stage combined "${files[@]}" || die 'Required package stage failed; restore the snapshot.'
     required_package_stage prepared "${files[@]}"
 )
 workflow_steps() {
-    local profile=${1:-vanilla} auth_slot=${2:-keeper} repo installed
+    local profile=${1:-vanilla} auth_slot=${2:-keeper} record=${3:-} repo installed
     WORKFLOW_GREETER_MODE=official
+    workflow_stage "$record" 'Stage 1: full Arch upgrade and required package installation.'
     workflow_required_packages "$profile"
     if [[ $profile == personal ]]; then
         repo=$(greeter_checked_repository_version) || exit 1
@@ -63,13 +116,13 @@ workflow_steps() {
             log "WARNING: Official greeter $repo retained (unreviewed version or unavailable build dependencies); skipping personal greeter appearance and sync setup."
         fi
     fi
-    log 'Stage 2: desktop configuration.'
+    workflow_stage "$record" 'Stage 2: desktop configuration.'
     desktop_install prepared
     # Neither the outer installer nor the applications stage may keep sudo
     # authorization alive across AUR recipes.
     sudo_keepalive_stop "$auth_slot"
     sudo_forget
-    log 'Stage 3: applications and reviewed packages.'
+    workflow_stage "$record" 'Stage 3: applications and reviewed packages.'
     apps_install defer-lazyvim
     if [[ $profile == personal ]]; then
         sudo_keepalive_start "$auth_slot"
@@ -81,7 +134,7 @@ workflow_steps() {
     else
         sudo_keepalive_start "$auth_slot"
     fi
-    log 'Stage 4: hardware, services and security.'
+    workflow_stage "$record" 'Stage 4: hardware, services and security.'
     integration_install prepared
     security_install "$profile" prepared
     if [[ $WORKFLOW_GREETER_MODE == custom ]]; then
@@ -122,28 +175,33 @@ workflow_install() (
     # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
     local run keeper='' work='' lock lazy_commit profile=$1
     local WORKFLOW_GREETER_MODE=official
+    local state=${LOG_FILE%/*}
+    lock=$state/install.lock
+    if [[ -e $lock || -L $lock ]]; then
+        workflow_recovery "$state" >&2
+        exit 1
+    fi
     workflow_guard "$profile"
-    lock="$(dirname "$LOG_FILE")/install.lock"
     # Persistent lock on failure: a partial package transaction is not safe to retry blindly.
-    mkdir -- "$lock" || die 'Previous or concurrent installation detected; restore clean snapshot before retrying.'
-    run=$(mktemp -d -- "$(dirname "$LOG_FILE")/install.XXXXXXXX")
+    mkdir -- "$lock" || die 'Cannot reserve installation lock. Check for a concurrent installation and inspect the state directory.'
+    run=$(mktemp -d -- "$state/install.XXXXXXXX")
     printf '%s\n' "$run" > "$lock/run"
     # Keep the diagnostic log discoverable even when installation fails.
-    printf '%s\n' "$LOG_FILE" > "$run/log-path"
-    trap 'sudo_keepalive_stop keeper; if [[ -n $work ]]; then rm -rf -- "$work"; fi; sudo -k >/dev/null 2>&1 || true; if [[ ! -f $run/complete ]]; then printf "Incomplete install: %s. Restore the pre-install snapshot.\n" "$run" >&2; fi' EXIT
+    trap 'sudo_keepalive_stop keeper; if [[ -n $work ]]; then rm -rf -- "$work"; fi; sudo -k >/dev/null 2>&1 || true; if [[ ! -f $run/complete ]]; then workflow_recovery "$state" >&2; fi' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
+    printf '%s\n' "$LOG_FILE" > "$run/log-path"
+    printf '%s\n' "$profile" > "$run/desktop-profile"
     workflow_inventory "$run" before
     cp -- "$ROOT/VERSION" "$run/installer-version"
-    printf '%s\n' "$profile" > "$run/desktop-profile"
     cp -- "$ROOT/sources/"*.commit "$run/"
     log "Inventory and recovery record: $run"
     sudo_keepalive_start keeper
-    workflow_steps "$profile" keeper
+    workflow_steps "$profile" keeper "$run"
     # No sudo timestamp while executing the LazyVim bootstrap or its plugins.
     sudo_keepalive_stop keeper
     sudo_forget
-    log 'Stage 5: unprivileged editor and desktop profile setup.'
+    workflow_stage "$run" 'Stage 5: unprivileged editor and desktop profile setup.'
     strata_configure_portal
     lazy_commit=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit") || die 'Missing LazyVim pin.'
     work=$(mktemp -d)

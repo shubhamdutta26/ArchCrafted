@@ -68,14 +68,37 @@ class Doctor:
 
     def installation(self, key):
         marker = self.state / 'install.lock/run'
-        if self.state.is_symlink() or marker.parent.is_symlink() or not marker.is_file():
+        invalid = 'Keep install.lock and review docs/INSTALLATION.md before updating.'
+        if not os.path.lexists(marker.parent):
             self.add(key, 'warn', 'No usable installation record', 'Check the user account and XDG state directory.')
             return
+        if self.state.is_symlink() or marker.parent.is_symlink() or marker.is_symlink() or not marker.is_file():
+            self.add(key, 'fail', 'Invalid installation record', invalid)
+            return
         directory = Path(read(marker))
-        if (directory.parent != self.state or not re.fullmatch(r'install\.[A-Za-z0-9_-]+', directory.name)
-                or directory.is_symlink() or (directory / 'complete').is_symlink()
-                or not (directory / 'complete').is_file()):
-            self.add(key, 'fail', 'Invalid or incomplete installation', 'Review docs/INSTALLATION.md before updating.')
+        complete = directory / 'complete'
+        if (directory == marker.parent or directory.parent != self.state
+                or not re.fullmatch(r'install\.[A-Za-z0-9_-]+', directory.name)
+                or directory.is_symlink() or not directory.is_dir() or complete.is_symlink()
+                or (complete.exists() and not complete.is_file())):
+            self.add(key, 'fail', 'Invalid installation record', invalid)
+            return
+        if not complete.exists():
+            def detail(name, pattern):
+                try:
+                    value = read(directory / name)
+                    if re.fullmatch(pattern, value):
+                        return value
+                except (OSError, ValueError):
+                    pass
+                return ''
+
+            profile = detail('desktop-profile', 'personal|vanilla') or 'unknown profile'
+            stage = detail('last-stage', r'Stage [1-5]: [a-zA-Z ,.-]+') or 'not recorded'
+            log = detail('log-path', re.escape(str(self.state)) + r'/check\.[A-Za-z0-9_-]+\.log')
+            self.add(key, 'fail', f'Incomplete installation ({profile}). Last stage started: {stage}',
+                     f'Record: {directory}. Review {log or self.state / "check.*.log"}. '
+                     'If the installer stopped, keep install.lock and restore the pre-install snapshot or verified backup.')
             return
         path = directory / 'desktop-profile'
         profile = read(path) if os.path.lexists(path) else 'vanilla'
@@ -84,6 +107,10 @@ class Doctor:
             return
         self.profile = profile
         self.add(key, 'ok', f'Completed {profile} installation')
+        failures = directory / 'personal-package-failures.txt'
+        if not failures.is_symlink() and failures.is_file():
+            self.add('optional-history', 'info', 'Optional package failures recorded at install time',
+                     f'Historical report: {failures}. Packages may have been repaired since then.')
 
     def space(self, key, path):
         size = shutil.disk_usage(path)
