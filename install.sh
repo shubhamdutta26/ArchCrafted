@@ -116,7 +116,7 @@ main() {
             printf 'Desktop profile: %s\n' "$profile"
             printf 'User setup: Screenshots folder, Starship Bash prompt and Git defaults.\n'
             printf 'Fresh updater setup: Weather, World Clock and Arch Updater after the clock; repository notification timer enabled.\n'
-            printf 'Keybind cheatsheet: Noctalia community plugin enabled; Super+K opens the panel.\n'
+            printf 'Press Super+K to search keyboard shortcuts in Noctalia.\n'
             printf 'Shared app theming: Noctalia GTK 3/4 and btop templates.\n'
             if [[ $profile == personal ]]; then
                 printf 'Personal widgets: Tailscale and Home Assistant after Tray (local credentials/setup required).\n'

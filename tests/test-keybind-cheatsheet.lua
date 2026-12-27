@@ -49,7 +49,12 @@ local function check_all()
     end
     local help = assert(bindings['SUPER+K'], 'missing help binding')
     assert(help.action.action == 'dsp.exec_cmd')
-    assert(help.action.args[1] == 'noctalia msg panel-toggle kenn/keybind-cheatsheet:cheatsheet')
+    assert(help.opts.description == 'Show keyboard shortcuts')
+    assert(help.action.args[1]:find('noctalia dmenu', 1, true))
+    if arg[2] == '--picker' then
+        io.write(help.action.args[1])
+        os.exit(0)
+    end
     local browser = assert(bindings['ALT+SUPER+P'], 'missing package browser binding')
     assert(browser.opts.description == 'Package Manager')
     assert(browser.action.action == 'dsp.exec_cmd')

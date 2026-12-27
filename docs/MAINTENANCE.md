@@ -514,7 +514,7 @@ See [configuration ownership](DOTFILES.md) for linked files.
 ### Package Manager on existing PCs
 
 Use the [older-PC workflow](START-HERE.md#bring-an-older-pc-up-to-date)
-for both profiles. Review the package browser, shortcut categories and
+for both profiles. Review the package browser and
 Hyprland integration in the migration preview. Use the logged-out review
 step for pending files. Keep the existing profile. If the vanilla template
 is unrecognized, inspect its existing integration before making a manual edit.
@@ -523,11 +523,7 @@ For earlier test versions, check for duplicate Super+Alt+P bindings and
 `archcrafted-packages` window rules. Back up custom edits and remove only
 confirmed duplicates. The managed launcher lives at
 `~/.local/share/archcrafted/package-browser.sh`. An older personal script in
-`~/.local/bin` is left alone. After graphical login, refresh the cheatsheet if needed.
-
-```bash
-noctalia msg plugin kenn/keybind-cheatsheet:data all refresh
-```
+`~/.local/bin` is left alone.
 
 Press Super+Alt+P, search for an installed package (for example Kitty),
 check its marker and preview, and cancel with Esc. Verify "Package Manager"

@@ -19,46 +19,22 @@ all listed bindings use the same physical keys as the Lua configuration.
 
 ## Searchable keybind cheatsheet (both profiles)
 
-Press **Super+K** to toggle the [Noctalia Keybind Cheatsheet](https://noctalia.dev/plugins/community/keybind-cheatsheet).
-Fresh full installations enable `kenn/keybind-cheatsheet` alongside the other
-starter plugins; Noctalia fetches it on the first connected login. No bar widget
-or additional runtime package is required. Existing installations can enable it
-with `noctalia msg plugins enable kenn/keybind-cheatsheet`.
+Press **Super+K** to search the active shortcuts in Noctalia. Type an action
+such as `terminal` or `scratchpad`. Use the arrow keys to browse and Esc to
+close. Enter closes the picker without running the selected action.
+**Super+Space** still opens the regular launcher.
 
-The personal keymap and shared bindings use native Hyprland `description`
-metadata and numbered category headings. Inherited vanilla shortcuts and local
-overrides may still lack descriptions. Super+Shift+K still opens Zettlr.
-The installer points the plugin's Lua category scanner at the generated
-`~/.config/noctalia/archcrafted-keybind-categories.lua` file rather than
-recursively scanning Hyprland's configuration (upstream CPU-budget issue
-[#1263](https://github.com/noctalia-dev/community-plugins/issues/1263)). The
-actual shortcuts and descriptions still come from the live compositor. No
-extra process is started. Local descriptions without a matching category
-remain visible under Other.
+The shared Hyprland integration reads `hyprctl binds -j` each time and sends
+described bindings to `noctalia dmenu`. Add a description to custom bindings
+so they appear. If the picker does not open, try
+`printf 'Test\tSuper + K\n' | noctalia dmenu -p "Keyboard Shortcuts"`
+in the running desktop. Use a Noctalia version with dmenu support.
 
-For existing installations, generate the file from the matching repo profile:
-
-```bash
-python3 scripts/cheatsheet_categories.py personal  # or vanilla
-```
-
-In Noctalia Settings → Plugins → Keybind Cheatsheet, set Hyprland Lua config
-to the generated path and Hyprland parser to Lua. This preserves GUI overrides
-and all other settings.
-
-When adding a shortcut in the repo, include a description in its options table,
-preserving any existing flags. Regenerate the category index with the command
-above after editing tracked shortcuts, then reload Hyprland and refresh the
-plugin cache:
-
-```bash
-hyprctl reload
-noctalia msg plugin kenn/keybind-cheatsheet:data all refresh
-```
-
-Inspect the actual descriptions with `hyprctl binds -j`. Plugin updates remain
-manual. Run `bash tests/test-keybind-cheatsheet-live.sh --personal` for live
-personal-profile checks (omit `--personal` for vanilla).
+On existing PCs follow the [Super+K upgrade](MIGRATIONS.md#keyboard-shortcuts).
+The updater offers to retire the previous plugin after installing the picker.
+No category refresh or first-login helper is required.
+Run `bash tests/test-keybind-cheatsheet-live.sh --personal` to check the live
+bindings (omit `--personal` on vanilla).
 
 ## Essential shortcuts and applications
 
@@ -69,7 +45,7 @@ profile otherwise retains its original keymap.
 | Shortcut | Action |
 |---|---|
 | Super+Space | Noctalia launcher |
-| Super+K | Toggle searchable keybind cheatsheet |
+| Super+K | Search keyboard shortcuts |
 | Super+Alt+P | Package Manager (official repositories and AUR, both profiles) |
 | Super+Escape | Noctalia session menu |
 | Super+Ctrl+L | Lock session |
@@ -111,8 +87,7 @@ The launcher is deployed to `~/.local/share/archcrafted/package-browser.sh` on
 fresh installs and when applying the personal profile. The shared application
 binding and rule are in
 [applications.lua](../dotfiles/hypr/.config/hypr/arch-desktop/applications.lua).
-The live description is **Package Manager** in the cheatsheet's Applications
-category. See [existing-PC setup](MAINTENANCE.md#package-manager-on-existing-pcs)
+The live description is **Package Manager** in the picker. See [existing-PC setup](MAINTENANCE.md#package-manager-on-existing-pcs)
 for deployment, including the previous local test implementation.
 
 ## Windows and workspaces

@@ -19,7 +19,7 @@ All filenames are relative to `scripts/`. Preview commands do not change live co
 | `repository_updates.py` | Compares local history/version with upstream main and published releases; optionally sends deduplicated notifications. Never pulls or merges. | Internal checker; notification mode writes user state. | Normally use `archcrafted-checkrepo`. |
 | `install-updater.py` | Creates updater/checker symlinks in `~/.local/bin` and installs user service/timer unit files without enabling the timer. | Full-install step or manual user setup. | `bash install.sh --install-updater` |
 | `configure-updater-widget.py` | Configures Noctalia's existing Arch Updater plugin via IPC with ArchCrafted-specific commands. | Preview by default; confirmed changes in graphical session. | `python3 scripts/configure-updater-widget.py`; `bash install.sh --configure-updater-widget` |
-| `provision-updater-widget.py` | Seeds fresh Noctalia widget/plugin defaults, stages first-login cheatsheet activation and enables the repository timer. | Installer-only, fresh TTY; modifies user config and timer. | Called with `vanilla` or `personal`. |
+| `provision-updater-widget.py` | Seeds fresh Noctalia widget/plugin defaults and enables the repository timer. | Installer-only, fresh TTY; modifies user config and timer. | Called with `vanilla` or `personal`. |
 | `updater_widget_defaults.py` | Shared constants for the Arch Updater plugin and command/settings defaults. | Internal import; no standalone setup. | Do not run directly. |
 
 ## Desktop, profiles and dotfiles
@@ -55,8 +55,6 @@ All filenames are relative to `scripts/`. Preview commands do not change live co
 | `install_personal_wallpapers.py` | Copies bundled wallpapers into `~/Pictures/Wallpapers` without overwriting local images; also provides profile application helpers. | Personal profile or manual user setup. | `python3 scripts/install_personal_wallpapers.py` |
 | `install-personal-greeter.py` | Provisions personal greeter fonts, cursor, wallpapers and appearance; seeds Sync only once, verifies asset access, and leaves login authentication unchanged. | Privileged fresh personal install with reviewed custom greeter. | Installer-managed. |
 | `capture-personal-greeter-palette.py` | Extracts 16 reviewed Nord color roles from the greeter Sync export to tracked personal greeter TOML, without changing live settings. | Maintainer; writes checkout. | Pipe `sudo cat /var/lib/noctalia-greeter/sync.toml` to `python3 scripts/capture-personal-greeter-palette.py`. |
-| `cheatsheet_categories.py` | Generates compact category metadata from the profile's Lua keybinding descriptions for the Noctalia cheatsheet. | Internal provisioning or manual user generation; writes metadata, not live settings. | `python3 scripts/cheatsheet_categories.py personal` or `vanilla` |
-| `cheatsheet-first-login.py` | Restores pending cheatsheet categories and enables the plugin after Noctalia IPC becomes available; retries on subsequent login and respects explicit removal. | Automatic first-login helper; user plugin state. | Staged by fresh widget provisioning. |
 
 ## Security and optional system maintenance
 

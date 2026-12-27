@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Super+K searches live keyboard shortcuts in the native Noctalia launcher
+  on both profiles. Fresh installs check dmenu support. Existing PCs can
+  retire the former plugin with a backed-up review in `archcrafted-update --finish`.
+
 - Package updates now explain when to restart, sign out or review desktop
   settings. Routine checks remain available in the update log.
 
