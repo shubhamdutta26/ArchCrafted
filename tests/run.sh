@@ -143,6 +143,8 @@ render_hyprland tests/fixtures/hyprland.lua dotfiles/hypr/.config/hypr/arch-desk
 grep -Fq 'local terminal = "kitty"' "$TMP/hyprland.lua"
 grep -Fq 'noctalia msg panel-toggle session' "$TMP/hyprland.lua"
 grep -Fq 'noctalia msg panel-toggle launcher' "$TMP/hyprland.lua"
+grep -Fq 'noctalia dmenu -p "Keyboard Shortcuts"' "$TMP/hyprland.lua"
+if grep -Fq 'kenn/keybind-cheatsheet' "$TMP/hyprland.lua"; then fail 'legacy plugin in fresh desktop'; fi
 grep -Fq 'hl.exec_cmd("noctalia")' "$TMP/hyprland.lua"
 grep -Fq 'gaps_in = 5' "$TMP/hyprland.lua"
 if grep -Eq 'dolphin|hyprlauncher|hyprshutdown' "$TMP/hyprland.lua"; then fail 'alternate app retained'; fi
@@ -725,7 +727,7 @@ python3 tests/test-repository-updates.py
 pass 'GitHub metadata, repository history and deduplicated notifications'
 python3 tests/test-updater-widget.py
 pass 'Noctalia updater settings, explicit opt-in and recovery'
-python3 tests/test-cheatsheet-categories.py
+python3 tests/test-shortcut-picker.py
 python3 tests/test-fresh-updater-widget.py
 pass 'fresh Noctalia plugin defaults, profile separation and notification timer'
 printf '\n%d checks passed.\n' "$passed"

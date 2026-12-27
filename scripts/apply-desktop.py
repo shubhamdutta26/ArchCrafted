@@ -14,7 +14,6 @@ import tempfile
 import tomllib
 
 from install_personal_wallpapers import plan_wallpapers, install_wallpapers
-from cheatsheet_categories import CATEGORY_FILE
 from hypr_stow import HYPR, LUA, owned, without_owned
 
 from desktop_prompt import (atomic_file, prompt_entry, read_file, safe_path, verify_bash,
@@ -51,13 +50,17 @@ TOOLKIT_FONTS = ('.config/gtk-3.0/settings.ini', '.config/gtk-4.0/settings.ini',
                  '.config/qt5ct/qt5ct.conf', '.config/qt6ct/qt6ct.conf')
 OVERRIDE = '.local/state/noctalia/settings.toml'
 BACKUPS = '.local/state/arch-desktop/desktop-backups'
+# Keep older snapshots restorable even after retiring plugin metadata.
+CATEGORY_FILE = '.config/noctalia/archcrafted-keybind-categories.lua'
+RETIRED_FILES = (CATEGORY_FILE, '.local/share/archcrafted/cheatsheet-first-login.py',
+                 '.local/share/archcrafted/cheatsheet-first-login.lua')
 PACKAGE_BROWSER = '.local/share/archcrafted/package-browser.sh'
 NVIM_THEME = ('.config/nvim/colors/archcrafted_nord.lua',
               '.config/nvim/lua/plugins/zz_archcrafted_theme.lua')
 ALLOWED = {*(HYPR + name for name in LUA), NOCT + 'config.toml',
            NOCT + 'arch-desktop.toml', OVERRIDE, FONTCONF, KITTY, XDG_TERMINALS,
            '.config/mimeapps.list', '.config/environment.d/90-archcrafted-defaults.conf',
-           '.local/share/applications/archcrafted-lazyvim.desktop', CATEGORY_FILE, PACKAGE_BROWSER, *TOOLKIT_FONTS, *NVIM_THEME, '.bashrc'}
+           '.local/share/applications/archcrafted-lazyvim.desktop', *RETIRED_FILES, PACKAGE_BROWSER, *TOOLKIT_FONTS, *NVIM_THEME, '.bashrc'}
 
 
 def check_environment():

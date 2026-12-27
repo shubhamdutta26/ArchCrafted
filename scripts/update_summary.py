@@ -10,6 +10,8 @@ import time
 CORE = {'linux', 'amd-ucode', 'intel-ucode', 'systemd', 'glibc'}
 DESKTOP = {'hyprland', 'noctalia', 'mesa', 'aquamarine', 'libinput', 'wayland'}
 LABELS = {
+    '004-keyboard-shortcuts': 'Remove the old keyboard shortcuts plugin',
+    'integration.lua': 'Desktop shortcuts and launcher',
     'animations.lua': 'Window and workspace animations',
     'appearance.lua': 'Window appearance',
     'config.toml': 'Panel appearance',

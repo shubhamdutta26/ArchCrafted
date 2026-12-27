@@ -21,6 +21,32 @@ launchers yet, use `bash scripts/archcrafted-update.sh --plan` and then
 `bash scripts/archcrafted-update.sh` from the checkout. Accept the missing
 launcher offer. A complete ArchCrafted installation record is required.
 
+## Keyboard shortcuts
+
+Both fresh profiles include Super+K. No plugin setup is required. For an existing
+PC, first update its ArchCrafted checkout. Run `archcrafted-update --plan` to
+preview and `archcrafted-update` for the regular upgrade. The widget runs the
+same upgrade. The desktop review is separate because Noctalia writes settings
+while running.
+
+1. Save your work, log out, press Ctrl+Alt+F3 and sign in.
+2. Run `archcrafted-update --finish`. Review the shared integration file
+   (personal) or the appended section in `hyprland.lua` (vanilla). Accept
+   the new binding if offered. Keep local edits you still need.
+3. Accept the separate plugin removal prompt. The updater checks dmenu,
+   backs up both affected settings files and recognizes stock first-login
+   files by content. Plugin directories found under the standard author and
+   plugin names move to the printed backup under `retired/`. The shared
+   community source cache stays in place. Modified helpers are left alone.
+4. Run `exit`, return to the greeter and log in. Press Super+K and search for
+   Package Manager. Check that Super+Space still opens the application launcher.
+   Run `archcrafted-update --plan` to check for any remaining review.
+
+If you kept an older integration or the settings format is unsupported,
+review the reported files and retry `--finish`. The updater leaves the old
+plugin available until the managed integration is present. It does not remove
+a plugin you deliberately re-enable after the migration.
+
 ## What to expect
 
 1. **Packages.** The updater reads the recorded profile and lists missing official
@@ -34,8 +60,7 @@ launcher offer. A complete ArchCrafted installation record is required.
 2. **Maintenance.** A one-time prompt offers disabled fstrim and paccache timers.
    Choose **y** to enable the listed timers, **n** to keep current settings or
    Enter to decide later. Masked timers are left alone.
-3. **Desktop.** The updater compares the copied package browser, shortcut
-   categories and Hyprland files. The first run recognizes exact matches.
+3. **Desktop.** The updater compares the copied package browser and Hyprland files. The first run recognizes exact matches.
    Personal installations track the static Lua files. Vanilla keeps its
    upstream template prefix and checks the appended integration section.
    Exact Stow links stay linked. Unknown versions and local edits are
