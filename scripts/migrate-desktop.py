@@ -212,7 +212,11 @@ def inspect_files(home, profile, root=ROOT):
 
 def reconcile(home, profile, mode, root=ROOT):
     if mode == 'finish':
-        desktop.require_offline()
+        try:
+            desktop.require_offline()
+        except ValueError as exc:
+            raise ValueError(f'{exc} Save your work, log out, press Ctrl+Alt+F3, '
+                             'sign in and run archcrafted-update --finish again.') from exc
     path, saved, known, desired, before, changes, conflicts = inspect_files(home, profile, root)
     pending = set(conflicts) | set(changes)
     for name in conflicts:
@@ -231,7 +235,7 @@ def reconcile(home, profile, mode, root=ROOT):
         try:
             desktop.require_offline()
         except ValueError:
-            print('Desktop appearance changes deferred until logout.')
+            print('Desktop files in use. Save your work and log out when ready to review them.')
             for name in offline:
                 del changes[name]
     if BAR_CONFIG in changes and not ask('Include the Noctalia bar (10 px top margin and 94% opacity)?'):
@@ -256,7 +260,7 @@ def reconcile(home, profile, mode, root=ROOT):
                 raise ValueError(f'Cannot verify {name}. Check backup {backup}.')
             if name != BAR_CONFIG:
                 known[name] = digest(new)
-        print(f'Applied {len(changes)} desktop file(s).')
+        print(f'Desktop files updated and verified: {len(changes)}.')
     pending = sorted(pending.difference(changes))
     result = {'profile': profile, 'installed': known, 'pending': pending}
     if profile == 'personal' and BAR_CONFIG not in pending:
@@ -264,9 +268,12 @@ def reconcile(home, profile, mode, root=ROOT):
     entry = (json.dumps(result, sort_keys=True, indent=2).encode() + b'\n', 0o600)
     if saved != entry:
         atomic_file(path, entry)
-    if pending:
-        print(f'{len(pending)} desktop file(s) left unchanged. For review, log out and run '
-              'archcrafted-update --finish from a local TTY.')
+    if mode == 'finish':
+        if pending:
+            print(f'Kept your existing files: {len(pending)}. You can review them later with archcrafted-update --plan.')
+        else:
+            print('Desktop review complete. No desktop changes are pending.')
+        print('Type exit, then press Ctrl+Alt+F1 to return to the login screen on most PCs.')
 
 
 def main(profile, mode):

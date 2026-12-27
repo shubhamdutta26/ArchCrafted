@@ -180,7 +180,9 @@ main() {
             exec systemd-inhibit --what=idle:sleep --mode=block \
                 --who=ArchCrafted --why='ArchCrafted update' \
                 bash -c 'source "$1"
+                    update_display=true
                     prepare_action
+                    log "ArchCrafted update | System checks passed"
                     apps_refresh_package_browser || log "WARNING: Package browser guard refresh failed."
                     workflow_update "$2"' \
                 archcrafted-update "$ROOT/install.sh" "$update_mode"

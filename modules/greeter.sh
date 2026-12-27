@@ -184,13 +184,13 @@ greeter_record_fingerprint() (
 )
 
 greeter_package_intact() {
-    local output
+    local output intact='^noctalia-greeter: [1-9][0-9]* total files, 0 altered files$'
     output=$(sudo -n env LC_ALL=C pacman -Qkk -- noctalia-greeter 2>&1) || {
         log "$output" >&2
         return 1
     }
-    log "$output"
-    grep -Eq '^noctalia-greeter: [1-9][0-9]* total files, 0 altered files$' <<< "$output"
+    if [[ $output =~ $intact ]]; then log_detail "$output"; else log "$output"; fi
+    grep -Eq "$intact" <<< "$output"
 }
 
 # Only failures before a custom package write are recoverable on an update.
@@ -234,7 +234,10 @@ greeter_install_custom() (
         elif ! greeter_package_intact; then
             log 'Greeter package integrity check failed; rebuilding.'
         elif greeter_fingerprint_matches "$record"; then
-            log "Reviewed personal greeter $custom is current; skipping rebuild."
+            log_detail "Reviewed personal greeter $custom is current; skipping rebuild."
+            if [[ ${update_display:-false} == true ]]; then
+                log "Login screen verified. ArchCrafted uses a custom version ($custom), so Pacman may report it as newer than $repo."
+            fi
             return 0
         fi
     elif [[ $mode == update ]]; then

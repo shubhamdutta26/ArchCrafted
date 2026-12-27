@@ -35,6 +35,7 @@ workflow_pacdiff_report() { trace pacdiff; }
 sleep() { return 1; }
 pacman() {
     case "$*" in
+        '-Q') printf 'linux 1\nkitty 1\n' ;;
         '-Qq')
             local -a files=("$ROOT"/packages/{base,apps,security,desktop}.txt)
             if [[ $PROFILE == personal ]]; then files+=("$ROOT/profiles/personal/packages/desktop-required.txt"); fi
@@ -84,6 +85,11 @@ for profile, modes in (
                     details = (profile, mode, migrate, answer, trace, result.stdout)
                     assert result.returncode == (0 if answer == "y" else 1), details
                     assert (Path(tmp) / "upgrade-pending").exists() == (answer == "n"), details
+                    if answer == 'n':
+                        assert 'Update stopped.' in result.stdout and 'systemctl reboot' not in result.stdout, details
+                    else:
+                        assert 'No installed package versions changed.' in result.stdout, details
+                    assert 'Update log:' in result.stdout, details
                     expected = ["news"]
                     target = " -- pacman-contrib" if migrate == "yes" else ""
                     if profile == "personal":

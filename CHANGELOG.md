@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Package updates now explain when to restart, sign out or review desktop
+  settings. Routine checks remain available in the update log.
+
 - Preview changes on an existing PC with `archcrafted-update --plan`.
   The updater offers missing official packages, maintenance timers, launchers,
   application defaults and selected managed desktop files. Review deferred

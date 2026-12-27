@@ -45,7 +45,7 @@ personal_report() {
         if [[ -n ${1:-} ]]; then printf '%s\n' "${PERSONAL_FAILURES[@]}" > "$1"; fi
         log 'Retry optional packages later with --install-personal-packages after resolving the errors.'
     else
-        log 'All requested personal packages are installed.'
+        log_detail 'All requested personal packages are installed.'
     fi
 }
 personal_aur_install() {
@@ -140,7 +140,7 @@ personal_official_install() {
             unique=()
             if [[ -n $pending ]]; then mapfile -t unique <<< "$pending"; fi
             if (( ${#unique[@]} == 0 )); then
-                log 'Personal official packages are current; skipping optional package transactions.'
+                log_detail 'Personal official packages are current; skipping optional package transactions.'
                 return 0
             fi
             log "Personal official packages needing attention: ${#unique[@]}."

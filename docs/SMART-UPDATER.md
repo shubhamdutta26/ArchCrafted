@@ -442,6 +442,32 @@ Before merging, commit reviewed changes, confirm CI on that commit and record
 all pending native checks. Keep stable-signing and public-release licensing
 gates in [release readiness](RELEASE.md) intact.
 
+## Restart guidance
+
+Read the summary at the end of a package update. ArchCrafted never restarts
+the computer or closes your session automatically.
+
+| Message | What to do |
+| --- | --- |
+| No system restart recommended | Keep working. Reopen updated apps or sign out and back in if prompted to reload desktop components. |
+| Restart recommended | Save your work and restart to use the updated system components listed in the summary. |
+| Check the kernel or boot files | The running kernel's module index is missing. This can happen after a kernel upgrade. Check for errors during kernel installation and boot image generation. Stay signed in if unsure. |
+| Restart status unavailable | Read the package output and run `archcrafted-doctor --system`. Doctor cannot verify that the next boot will succeed. |
+| Optional desktop review | Keep your current files or [review the changes after logging out](START-HERE.md#finish-deferred-desktop-changes). |
+| Update stopped | Check the last error and the [recovery steps](#package-safety-and-interrupted-updates) before restarting. |
+
+The count compares installed names and versions before and after the run.
+It includes additions and removals and excludes same-version reinstalls.
+A second check compares local Pacman installation times for `linux`,
+`linux-firmware` and its split packages, Intel and AMD microcode, `systemd`
+and `glibc` against boot time. A previous update or reinstall can therefore
+trigger a recommendation even when this run changed nothing.
+
+This is conservative advice for the standard ArchCrafted kernel. It cannot
+cover every custom kernel, driver or running service. Always read package
+warnings. The log shown at the end includes routine checks and the plain
+summary. Set `NO_COLOR=1` to disable summary colors in the terminal.
+
 ## Package safety and interrupted updates
 
 Use the widget or `archcrafted-update` as usual. Close old package browser

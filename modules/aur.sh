@@ -262,7 +262,7 @@ aur_install_target() {
     local package=$1
     case "$package" in yay|yay-bin) ;; *) aur_app_supported "$package" || die 'Unsupported AUR target.' ;; esac
     if aur_target_current "$package"; then
-        log "AUR target $package is current; skipping Yay transaction."
+        log_detail "AUR target $package is current; skipping Yay transaction."
         return 0
     fi
     log "Installing/updating AUR target with Yay: $package"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Shared output, private logging and trusted-phase sudo authorization.
 LOG_FILE=''
+update_display=false
 package_pending=''
 log_record() {
     if [[ -n $LOG_FILE ]]; then
@@ -11,6 +12,14 @@ log() {
     local message="$*"
     printf '%s\n' "$message"
     log_record "$message"
+}
+# Keep routine detail available for diagnosis without hiding native package output.
+log_detail() {
+    if [[ $update_display == true ]]; then
+        log_record "$@"
+    else
+        log "$@"
+    fi
 }
 # Leave Pacman's stdin, stdout and stderr attached to the terminal. A pipe
 # disables its native progress bars. Pacman records transactions in its own
