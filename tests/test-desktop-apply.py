@@ -18,6 +18,27 @@ app = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(app)
 
 
+class EnvironmentTests(unittest.TestCase):
+    def test_desktop_paths(self):
+        with tempfile.TemporaryDirectory() as tmp, patch('os.getuid', return_value=1000), \
+                patch.dict(os.environ, {'HOME': tmp}, clear=True):
+            home = Path(tmp)
+            self.assertEqual(app.check_environment(), home)
+            os.environ.update(XDG_CONFIG_HOME=str(home / '.config'),
+                              XDG_STATE_HOME=str(home / '.local/state'), GIT_CONFIG_GLOBAL='custom')
+            self.assertEqual(app.check_environment(), home)
+            for key in ('XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'NOCTALIA_CONFIG_HOME', 'NOCTALIA_STATE_HOME'):
+                with self.subTest(key=key), patch.dict(os.environ, {key: str(home / 'other')}):
+                    with self.assertRaisesRegex(ValueError, 'XDG|Noctalia'):
+                        app.check_environment()
+            with patch('os.getuid', return_value=0), self.assertRaisesRegex(ValueError, 'normal user'):
+                app.check_environment()
+            (home / 'link').symlink_to(home)
+            for name in ('link', 'missing'):
+                with patch.dict(os.environ, HOME=str(home / name)), self.assertRaisesRegex(ValueError, 'regular home'):
+                    app.check_environment()
+
+
 class ApplyTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

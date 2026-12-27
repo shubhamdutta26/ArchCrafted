@@ -74,8 +74,14 @@ xdg-mime default org.gnome.gthumb.desktop image/jpeg image/png image/apng image/
 
 ### Theme verification
 
+Both profiles enable GTK3, GTK4, btop and Strata templates. Personal also
+enables Hyprland, Kitty, Qt and LazyVim. These are installation defaults.
+
 After the first graphical login, wait for Noctalia's initial template
-generation. Switch between light/dark and two different palettes:
+generation. With Strata open, switch from light to dark and back, then try
+a second palette. On Personal, keep Kitty and LazyVim open too. If an app
+looks unchanged, reopen it to distinguish a delayed refresh from a missing
+theme.
 
 - Celluloid: open a local MP4; check the interface (not the video content).
 - Baobab: scan a folder; check the interface (not necessarily the chart colors).

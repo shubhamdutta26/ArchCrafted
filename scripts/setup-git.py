@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 
-from desktop_prompt import atomic_file, read_file, safe_path
+from desktop_prompt import atomic_file, checked_user_home, read_file, safe_path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = '.config/git/config'
@@ -95,14 +95,7 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     try:
-        if os.getuid() == 0:
-            raise ValueError('Run as your normal user, not sudo.')
-        home = Path.home()
-        if home.is_symlink() or not home.is_dir():
-            raise ValueError('Expected a regular home directory.')
-        for var, path in [('XDG_CONFIG_HOME', '.config'), ('XDG_STATE_HOME', '.local/state')]:
-            if os.environ.get(var) and Path(os.environ[var]) != home / path:
-                raise ValueError('Only standard XDG paths are supported.')
+        home = checked_user_home()
         if 'GIT_CONFIG_GLOBAL' in os.environ:
             raise ValueError('Custom GIT_CONFIG_GLOBAL is set; review manually.')
         changes = build(home)

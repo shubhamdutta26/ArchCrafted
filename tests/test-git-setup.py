@@ -31,6 +31,22 @@ class GitSetupTests(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(['git', 'config', '--includes', *args], cwd=self.home, env=self.env).decode().strip()
 
+    def test_setup_path_guards(self):
+        env = {'HOME': str(self.home), 'NOCTALIA_CONFIG_HOME': 'custom'}
+        with (
+            patch('os.getuid', return_value=1000),
+            patch('os.umask'),
+            patch.object(sys, 'argv', ['setup-git.py']),
+            patch.dict(os.environ, env, clear=True),
+            patch.object(setup, 'build', return_value={}) as build,
+        ):
+            for key in ('XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'GIT_CONFIG_GLOBAL'):
+                with self.subTest(key=key), patch.dict(os.environ, {key: 'custom'}), patch('sys.stderr'):
+                    self.assertEqual(setup.main(), 1)
+            build.assert_not_called()
+            self.assertEqual(setup.main(), 0)
+            build.assert_called_once_with(self.home)
+
     def test_fresh_and_idempotent(self):
         changes = setup.build(self.home)
         self.assertFalse((self.home / '.config').exists())

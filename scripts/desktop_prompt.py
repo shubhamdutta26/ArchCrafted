@@ -15,6 +15,19 @@ END = b'# <<< arch-desktop starship <<<'
 BLOCK = BEGIN + b'\nif [[ $- == *i* ]] && command -v starship >/dev/null 2>&1; then\n    eval "$(starship init bash)"\nfi\n' + END + b'\n'
 
 
+def checked_user_home():
+    """Validate the shared desktop and Git setup paths before planning changes."""
+    if os.getuid() == 0:
+        raise ValueError('Run as your normal user, not sudo.')
+    home = Path.home()
+    if home.is_symlink() or not home.is_dir():
+        raise ValueError('Expected a regular home directory.')
+    for var, path in [('XDG_CONFIG_HOME', '.config'), ('XDG_STATE_HOME', '.local/state')]:
+        if os.environ.get(var) and Path(os.environ[var]) != home / path:
+            raise ValueError('Only standard XDG paths are supported.')
+    return home
+
+
 def safe_path(home, relative):
     path = home
     parts = Path(relative).parts

@@ -57,7 +57,12 @@ class PreferencesTests(unittest.TestCase):
                              relative.startswith('profiles/'))
             self.assertTrue(data['shell']['polkit_agent'])
             self.assertTrue(data['theme']['templates']['enable_community_templates'])
-            self.assertIn('strata', data['theme']['templates']['community_ids'])
+            templates = data['theme']['templates']
+            self.assertIn('strata', templates['community_ids'])
+            personal = relative.startswith('profiles/')
+            for name in ('hyprland', 'kitty', 'qt'):
+                self.assertEqual(name in templates['builtin_ids'], personal, (relative, name))
+            self.assertEqual('lazyvim' in templates['community_ids'], personal, relative)
 
 
 if __name__ == '__main__':

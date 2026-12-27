@@ -18,7 +18,7 @@ from cheatsheet_categories import CATEGORY_FILE
 from hypr_stow import HYPR, LUA, owned, without_owned
 
 from desktop_prompt import (atomic_file, prompt_entry, read_file, safe_path, verify_bash,
-                            locked_state, write_changes)
+                            checked_user_home, locked_state, write_changes)
 from personal_shell import personal_entry
 from desktop_preferences import (ensure_screenshots, screenshot_path, with_defaults,
                                  ensure_wallpapers, wallpaper_path, dump_toml as dump)
@@ -61,14 +61,7 @@ ALLOWED = {*(HYPR + name for name in LUA), NOCT + 'config.toml',
 
 
 def check_environment():
-    if os.getuid() == 0:
-        raise ValueError('Run as your normal user, not sudo.')
-    home = Path.home()
-    if home.is_symlink() or not home.is_dir():
-        raise ValueError('Expected a regular home directory.')
-    for var, path in [('XDG_CONFIG_HOME', '.config'), ('XDG_STATE_HOME', '.local/state')]:
-        if os.environ.get(var) and Path(os.environ[var]) != home / path:
-            raise ValueError('Only standard XDG paths are supported.')
+    home = checked_user_home()
     if any(os.environ.get(v) for v in ('NOCTALIA_CONFIG_HOME', 'NOCTALIA_STATE_HOME')):
         raise ValueError('Custom Noctalia directories are not supported.')
     return home
