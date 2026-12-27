@@ -5,7 +5,32 @@ support promise is implied. Use [Start here](START-HERE.md) for normal
 installation and [Package maintenance](PACKAGE-MAINTENANCE.md) for future
 package and greeter changes.
 
-## Evidence to date
+## Current decision
+
+**Keep this revision as a candidate.** The maintainer reported 89 passing
+checks after the installation recovery work. On an existing Personal PC,
+`archcrafted-doctor --system` found a completed installation with no
+warnings or failures. Both boot hooks were present, but restoration was
+untested. These observations predate this documentation change and have
+no recorded final commit ID here. Repeat checks on the revision you plan
+to ship. Check counts can vary with the available tools.
+
+### Evidence still needed
+
+| Test | Where to run it | What to record |
+| --- | --- | --- |
+| Source and CI | Clean checkout with all assets and [test tools](#local-verification) | Commit ID, workflow result and every skip. Investigate missing coverage. |
+| Fresh install | Separate clean vanilla and Personal VM snapshots | Exit code, prompts, greeter mode, first login and second reboot. Confirm the desktop works without manual repairs. |
+| Upgrade | Backed-up older installation with a local edit | Record old and new revisions. Review `archcrafted-update --plan`, run the update, finish deferred files after logout and confirm the edit survived. |
+| Recovery | Disposable VM or spare disk | Test an interruption outside a package write. Confirm the record and log, restore the clean snapshot and verify boot. Test a real file restore and the [supported boot recovery procedure](SNAPSHOTS.md) separately. |
+| Hardware and security | Supported physical hardware | Record monitor and lid behavior, password fallback, live firewall and browser checks. Report untested devices explicitly. |
+| Distribution | Maintainer review | Resolve [asset permissions and notices](LICENSING.md), including bundled wallpapers, before a public archive or tag. Verify release keys and a signed bootstrap in isolation. |
+
+Use [the native test matrix](ACCEPTANCE.md) and the [record template](#test-record-template).
+Keep the [stable checklist](#before-stable-tagging) open until the evidence
+covers the candidate. Keep the signing guard in place while any item remains open.
+
+## Historical evidence
 
 The following are maintainer-reported results from December 15, 2026. They
 are historical evidence, not a certification of the final documentation commit
@@ -39,7 +64,11 @@ branch (not certification of the final revision):
 The earlier 5m40s update included a greeter rebuild and a Brave download;
 these are not equivalent benchmark workloads. Re-run tests on the final
 revision; use the [smart updater acceptance checklist](SMART-UPDATER.md#final-acceptance-checklist-test-pc).
-The plugin is optional and should not be enabled automatically on new installs.
+Both fresh profiles now enable the [Arch Updater widget](SMART-UPDATER.md#noctalia-widget-on-fresh-installations).
+Verify the widget opens the expected interactive updater and the timer
+delivers a repository notice when a change is available. On an existing PC,
+[adding the widget](SMART-UPDATER.md#existing-installations-optional-widget-migration)
+is optional. Confirm updates preserve the user's existing choices.
 
 ## Beginner release workflow
 
@@ -123,6 +152,25 @@ resolved; no stable tag or release is implied by preparing this version.
 
 ## Local verification
 
+Use a clean clone including the wallpaper files. Run each command separately
+from the project root and stop on a failure. Compare the commands with
+[GitHub Actions](../.github/workflows/ci.yml). The main suite runs the
+documentation check, but the additional suites below remain separate.
+Check for skipped tools before recording a pass.
+
+```bash
+git status --short --branch
+git rev-parse HEAD
+bash install.sh --version
+for tool in shellcheck lua luac git gpg gpgv stow python3; do
+    command -v "$tool" || printf 'Missing test tool: %s\n' "$tool"
+done
+```
+
+Use the CI environment for consistent tool names and Lua 5.4. The release
+layout tests skip when Git, GnuPG or `gpgv` is unavailable. The offline
+tests use temporary keys. They do not establish trust in a real release key.
+
 ```bash
 bash tests/run.sh
 bash tests/test-desktop-profile.sh
@@ -133,6 +181,7 @@ python3 tests/test-personal-fonts.py
 python3 tests/test-release-layout.py
 bash tests/test-r-system-dependencies.sh
 git diff --check
+git diff --cached --check
 ```
 
 On the installed graphical desktop run `bash tests/acceptance.sh`. Review the

@@ -1,9 +1,20 @@
 # ArchCrafted: start here
 
-ArchCrafted is a setup and maintenance script for ordinary Arch Linux, not a
-separate Linux distribution or package repository. Arch supplies the operating
-system; Hyprland manages windows; Noctalia supplies the desktop shell. This
-repository selects packages and configures the pieces to work together.
+ArchCrafted adds a desktop to Arch Linux. Hyprland arranges your windows.
+Noctalia provides the bar, launcher and lock screen.
+
+| My situation | Start here |
+| --- | --- |
+| I have a fresh, minimal Arch installation | [Choose a profile and install](#2-first-installation-fresh-test-pc-only) |
+| My desktop is already working | [Routine updates](#4-weekly-updates-installed-archcrafted-pc) |
+| Another PC is missing recent changes | [Update an older PC](#bring-an-older-pc-up-to-date) |
+| Something went wrong | [Find the symptom](TROUBLESHOOTING.md) |
+| I maintain the project | [Development workflow](#5-maintain-the-github-repository-test-pc) |
+
+Run commands one line at a time. Stop on an unexpected error. Use your
+normal account. When `sudo` asks for your password, type it and press Enter
+even if no characters appear. A TTY is a text console on the PC itself.
+A checkout is the local folder containing this project.
 
 ## 1. Know which PC you are using
 
@@ -34,60 +45,83 @@ another desktop environment. Reboot into the new Arch text console (TTY).
 Connect to the internet. For Wi-Fi, `nmtui` provides a text interface to
 NetworkManager. Read [Arch news](https://archlinux.org/news/) before upgrading.
 
-Clone the repository as your normal user. For the current development test,
-use this branch; after a release, use the explicitly tested tag or commit
-instead. Do not install an unknown moving branch blindly.
+### Get the installer
+
+Use a permanent folder. The updater will use this copy after installation.
+If you already have the folder, inspect it before proceeding. Do not clone
+over it. The examples use `~` for your home directory.
 
 ```bash
-git clone -b refactor/dotfiles-first https://github.com/shubhamdutta26/ArchCrafted.git
+mkdir -p ~/Projects
+cd ~/Projects
+git clone --branch main https://github.com/shubhamdutta26/ArchCrafted.git
 cd ArchCrafted
 git log -1 --oneline
 ```
 
-Compare the displayed commit with the revision selected for your test. For a
-specific reviewed commit, use `git checkout --detach COMMIT` (replace COMMIT
-with the actual hash). Return to a named branch before doing development.
+The short string at the start of the Git log line identifies the revision.
+Compare it with the one you reviewed before running scripts. The main branch can change.
+For a repeatable test, use `git switch --detach COMMIT` with the reviewed
+commit ID in place of `COMMIT`. Keep a record of `git rev-parse HEAD`.
 
-```bash
-bash install.sh --plan --profile personal
-bash install.sh --check
-```
+### Choose one profile
 
-The plan shows intended components. The check examines local prerequisites
-and creates a private log; it does not guarantee internet, disk space or
-hardware compatibility. When both look correct, and after reviewing the
-[AUR trust limitations](MAINTENANCE.md#2-aur-applications-and-yay), run **one**
-installation command:
+| Profile | Choose it if you want | Preview |
+| --- | --- | --- |
+| Vanilla | The standard desktop with fewer personal customizations | `bash install.sh --plan` |
+| Personal | The tracked layout, extra apps, keyboard shortcuts and greeter preferences | `bash install.sh --plan --profile personal` |
 
-```bash
-bash install.sh --install --profile personal
-```
+Run the preview for your choice, then run `bash install.sh --check`. This
+checks local prerequisites and writes a private log. Verify your connection,
+available disk space and backup separately. A preview for a fresh install
+is different from the migration preview on an existing PC.
 
-For vanilla appearance instead, use `bash install.sh --install` in place of
-that command. Do not run both. Never run the full installer over a working PC.
-Enter the sudo password when requested. The installer reuses authorization
+Pacman installs official Arch packages. The Arch User Repository (AUR)
+contains community build instructions. Yay helps build those packages.
+Read [how to review recipes](SMART-UPDATER.md#aur-authorization-and-review)
+before proceeding. If you are unsure about a prompt, pause and investigate.
+
+**Only on the fresh test machine**, run one command from this table.
+Never run both or add `sudo` in front of the installer.
+
+| Choice | Install |
+| --- | --- |
+| Vanilla | `bash install.sh --install` |
+| Personal | `bash install.sh --install --profile personal` |
+
+Stay at the console. The installer reuses authorization
 only during trusted system setup. Review AUR recipes and package transactions
 when prompted; additional authentication is expected during AUR installation.
 
-Immediately check the exit code with `echo $?`. A result of `0` means the
-required workflow completed; read warnings, especially about the greeter.
-`2` means optional personal packages failed. Other nonzero results mean stop
-and investigate. Do not delete the installation lock or blindly restart the
-installer. See [installation and recovery](INSTALLATION.md).
+Run `echo $?` immediately after the installer returns. It shows the result
+of the last command.
 
-After successful installation, save work and run `sudo reboot`. Log in through
-the greeter. Open Kitty with **Super+Return**, go to the checkout and run:
+| Result | Next action |
+| --- | --- |
+| 0 | Read warnings. The desktop is installed. |
+| 2 | The required desktop finished. Review the [optional package report](INSTALLATION.md#check-installation-status) before retrying missing apps. |
+| Other nonzero result | Stop. Keep the installation lock. Follow [installation recovery](INSTALLATION.md#inventory-and-recovery). |
+
+### First login
+
+Once the required installation has completed and you have reviewed the
+result, save your work and run `systemctl reboot`. Sign in on the graphical
+login screen. Open Kitty with **Super+Return** on Personal or launch Kitty
+from the application menu. The Super key usually has a Windows logo.
 
 ```bash
-bash tests/acceptance.sh
+cd ~/Projects/ArchCrafted
+archcrafted-doctor --issues
 hyprctl configerrors
 systemctl --failed --no-pager
 systemctl --user --failed --no-pager
+bash tests/acceptance.sh
 ```
 
-Expect zero failures and no Hyprland configuration errors. A custom greeter
-fallback is an explicitly different appearance mode, not proof that custom
-features work. See [native acceptance](ACCEPTANCE.md) for manual tests.
+Expect zero failures and no Hyprland configuration errors. Read any
+warnings and skipped checks. If you see an official greeter fallback warning,
+the standard login screen may look different. Record that result separately
+when testing the custom greeter. See [native acceptance](ACCEPTANCE.md) for manual tests.
 
 ## 3. Everyday desktop use
 
@@ -97,6 +131,8 @@ Super is the Windows/logo key. These are personal-profile shortcuts; see the
 | Shortcut | Action |
 | --- | --- |
 | Super+Space | App launcher |
+| Super+K | Keyboard shortcut guide |
+| Super+Alt+P | Package manager |
 | Super+Return | Kitty terminal |
 | Super+Shift+B | Brave |
 | Super+Shift+F | Strata file manager |
@@ -112,27 +148,99 @@ files are not restored by the installer.
 
 ## 4. Weekly updates (installed ArchCrafted PC)
 
-Read [Arch news](https://archlinux.org/news/), make a backup, close important
-applications, and go to your trusted repository checkout. Stay on the branch
-or revision that you have reviewed and tested. On a named branch with no
-conflicting changes:
+Back up important files, read [Arch news](https://archlinux.org/news/)
+and save your work. Close other package managers. For ordinary updates,
+open the Noctalia update widget **or** run this in Kitty from any folder.
 
 ```bash
-git status --short
-git pull --ff-only
+archcrafted-update
+echo $?
 ```
 
-Review incoming changes before executing the script. Do not pull into a dirty
-checkout or use a force reset to discard local changes. A detached release
-checkout needs an explicit switch to another reviewed revision, not a pull.
+Stay at the terminal and review the proposed changes. The second command
+shows the updater result if you run it immediately afterward.
+
+| Result | What to do |
+| --- | --- |
+| 0 | Review warnings and any deferred changes. Reboot when required. |
+| 2 | The official upgrade finished with follow-up work. Check for optional package failures or a migration warning. |
+| Other nonzero result | Some packages may already have changed. Read the [interrupted update guide](SMART-UPDATER.md#package-safety-and-interrupted-updates). |
+
+After reboot, run `archcrafted-doctor --issues`. If an update reports that
+desktop changes were deferred, follow the [logout steps](#finish-deferred-desktop-changes).
+A routine package update uses your current local checkout.
+
+### Bring an older PC up to date
+
+A migration brings selected new settings and packages to an existing
+installation. For example, a new shortcut may require both a new package
+and a changed Hyprland file. First update the project folder on **that PC**,
+then let the updater offer the changes. Back up your files and read
+[Arch news](https://archlinux.org/news/) first. You do not need to reinstall.
+
+1. Find the local copy. If you used the folder above, run the following.
+   Otherwise use your actual folder. The last command shows the source of
+   the installed launcher if it exists.
+
+   ```bash
+   cd ~/Projects/ArchCrafted
+   git status --short --branch
+   readlink -e ~/.local/bin/archcrafted-update || echo "Launcher missing or broken"
+   ```
+
+2. For a clean checkout tracking `main`, expect a line like
+   `## main...origin/main` with no changed files below it. If you see edits,
+   a different branch, a detached commit or a different launcher location,
+   stop and review before proceeding. Do not discard your edits.
+   For a release archive without Git, use a reviewed replacement revision
+   and follow [launcher relocation](MAINTENANCE.md#native-updater-commands).
+
+3. Fetch the history and inspect incoming changes. Press **q** to leave the
+   viewer. A linked configuration may change as soon as you update the files.
+
+   ```bash
+   git fetch origin
+   git log --oneline HEAD..origin/main
+   git diff --stat HEAD..origin/main
+   git diff HEAD..origin/main
+   ```
+
+4. After reviewing the revision, advance to that fetched copy. A failed
+   fast-forward means you should stop and inspect branch history.
+
+   ```bash
+   git merge --ff-only origin/main
+   archcrafted-update --plan
+   ```
+
+   The preview reads the local checkout without installing anything.
+   Use `archcrafted-checkupdates` to list ordinary package updates.
+   If an older PC has no launcher yet, use
+   `bash scripts/archcrafted-update.sh --plan` from this folder.
+
+5. Run `archcrafted-update` once, or `bash scripts/archcrafted-update.sh`
+   if the launcher is missing. Review missing packages, timers, desktop
+   files and defaults. Accept missing launchers if offered. Pressing Enter
+   may defer a decision. Follow the text at each prompt. Read the exit code
+   and warnings as described above.
+
+### Finish deferred desktop changes
+
+Only when the updater asks, save your work and **log out of Hyprland**.
+Locking the screen leaves the desktop running. Press **Ctrl+Alt+F3**,
+sign in with your usual account at the text console and run
 
 ```bash
-bash install.sh --update
+archcrafted-update --finish
 ```
 
-Read the result and check `echo $?` immediately. Reboot when required, then
-run the checks from section 2 again. Never use the full installer for routine
-updates. Arch updates must be full-system upgrades, not partial upgrades.
+Review the differences. Press Enter to keep an edited file. Confirm only
+changes you want. This step does not repeat the full package upgrade.
+Type `exit`, return to the graphical login screen (usually **Ctrl+Alt+F1**)
+and sign in again. Run `archcrafted-update --plan` to check what remains.
+A preserved local edit can appear again. See [migrations and rollback](MIGRATIONS.md).
+
+### What updates separately?
 
 | Software | How it updates |
 | --- | --- |
@@ -143,9 +251,10 @@ updates. Arch updates must be full-system upgrades, not partial upgrades.
 | LazyVim plugins | Back up `lazy-lock.json`, review changes, then `:Lazy update` |
 | R libraries and separate personal dotfiles | Independent maintenance |
 
-The updater does not automatically apply all new repository configurations to
-your home directory. See [dotfiles ownership](DOTFILES.md) before applying
-changes. See [maintenance](MAINTENANCE.md) for details and exit codes.
+Use `bash scripts/apply-desktop.sh` to preview a deliberate Personal profile
+restore. The `--apply` option can replace tracked settings. A routine update
+does not require a full profile restore. Review [configuration ownership](DOTFILES.md)
+before restoring a profile.
 
 ## 5. Maintain the GitHub repository (test PC)
 
@@ -174,31 +283,7 @@ for every regular Arch upgrade. Commit source changes only when needed.
 
 ## 6. If something breaks
 
-Use Ctrl+Alt+F3 to switch to a local text console. Log in and inspect:
-
-```bash
-systemctl status greetd --no-pager
-systemctl --failed --no-pager
-journalctl -b -p warning --no-pager
-```
-
-Exit the console with `exit` and switch back to the graphical VT (usually
-Ctrl+Alt+F1 on ArchCrafted). Do not restart greetd from an active graphical
-session. See [recovery](MAINTENANCE.md#7-troubleshooting-and-recovery).
-
-With the default state path, the original installation log can be found with:
-
-```bash
-run=$(cat ~/.local/state/arch-desktop/install.lock/run)
-cat "$run/log-path"
-```
-
-For updates, list recent logs using `ls -lt ~/.local/state/arch-desktop/*.log`.
-The installation record points at the original install, not the most recent
-update. Logs and backups may contain private information; inspect and redact
-before sharing. Do not publish your home directory, keyring, passwords, VPN
-tokens, private keys or generated private Compose rules.
-
-Configuration backups are not a full system backup. A failed or interrupted
-installation should be recovered from a verified independent backup or clean
-VM snapshot. Keep a bootable recovery ISO available.
+Start with `archcrafted-doctor --issues`. If the desktop will not open, use
+**Ctrl+Alt+F3** to sign in on a text console. The [troubleshooting guide](TROUBLESHOOTING.md)
+covers missing commands, failed updates, login problems and recovery.
+Keep logs private and remove personal details before sharing excerpts.

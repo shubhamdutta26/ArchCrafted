@@ -1,13 +1,18 @@
 # Smart updater: setup, use and acceptance
 
 ArchCrafted manages official Arch packages, selected AUR targets, additional installed AUR upgrades and the
-reviewed personal Noctalia Greeter. The optional Noctalia Arch Updater plugin
-is a front end, not a separate package manager. Repository notifications are
+reviewed personal Noctalia Greeter. Fresh installations enable the Noctalia Arch Updater plugin
+in both profiles. It opens the same updater you can run in a terminal. Repository notifications are
 independent of package updates. Nothing installs automatically in the background.
 Optional [Snapper setup](SNAPSHOTS.md) uses native Pacman hooks, so snapshots
 and EFI backup protection also cover direct Pacman transactions.
 
 ## Existing installation
+
+For a working launcher, start with `archcrafted-update --plan` and use
+`archcrafted-update` when ready. To bring an older copy up to date, follow
+[the Git and migration steps](START-HERE.md#bring-an-older-pc-up-to-date).
+The following setup is for missing launchers.
 
 Keep a reviewed checkout at a stable path. Run as your ordinary user on a
 completed ArchCrafted installation, preferably on a backed-up test PC first.
@@ -43,8 +48,8 @@ Package checker: exit 0 with empty output means no results within its scope;
 exit 1 means incomplete or failed. Managed AUR rows represent version differences; additional installed AUR rows
 only represent newer published versions. The checker does not detect missing
 optional *official* packages, greeter rebuild needs, commit-only development
-package changes or Git changes. The system updater uses exit 2 for optional package failures; any
-nonzero status requires review. Some packages may already have changed.
+package changes or Git changes. The system updater returns 2 for optional package failures or migration
+warnings. Review the output for any nonzero status. Some packages may already have changed.
 
 ### Official upgrade confirmation
 

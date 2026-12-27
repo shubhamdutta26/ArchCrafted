@@ -33,6 +33,8 @@ pass 'help'
 [[ $(bash install.sh --version) == "$(cat VERSION)" ]]
 grep -Fxq "## $(cat VERSION)" CHANGELOG.md
 pass 'version'
+python3 tests/test-documentation.py
+pass 'documentation links, CLI options and release instructions'
 bash install.sh --plan > "$TMP/plan.out"
 grep -q 'noctalia-greeter' "$TMP/plan.out"
 grep -q 'kitty' "$TMP/plan.out"

@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- Preview changes on an existing PC with `archcrafted-update --plan`.
+  The updater offers missing official packages, maintenance timers, launchers,
+  application defaults and selected managed desktop files. Review deferred
+  changes with `archcrafted-update --finish` after logout. Local edits are
+  preserved by default.
+- Add read-only `archcrafted-doctor` diagnostics for installation state,
+  packages, services, desktop configuration, security and hardware.
+- Refine Personal window spacing, focus, shadows, bar appearance and animations.
+  Protect the different theme defaults of both profiles with regression tests.
+- Share home directory and XDG checks between desktop and Git setup. Validate
+  LocalSend backup paths and clear temporary sudo authorization on exit.
+- Record the last installation stage entered and report the original log
+  location after an interruption. Distinguish optional failures from an
+  incomplete installation and preserve the installation lock.
+- Separate first installation, everyday updates and older-PC upgrades in
+  [Start here](docs/START-HERE.md). Add [troubleshooting by symptom](docs/TROUBLESHOOTING.md)
+  and checks for documentation links, command options and release instructions.
+
 ## 0.8.0-rc.1
 
 - Add a lightweight Super+Alt+P Package Manager to both profiles using existing Kitty, fzf, Pacman and Yay. Search official/AUR package names, mark installed packages, preview details and select multiple packages. Launch centered at 80% monitor width and 75% height; retain Noctalia's terminal theme and the native cheatsheet description. Deploy through fresh application installation and personal-profile apply/rollback; preserve the previous local test script and interactive AUR authorization. Add offline and documented native acceptance checks.

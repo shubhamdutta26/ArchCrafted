@@ -8,7 +8,9 @@ Strata, Zathura (Poppler PDF plugin), LazyVim (Neovim in Kitty), gThumb
 HEIC/HEIF, AVIF and JPEG XL), and Celluloid (common audio/video files). Chromium is in `packages/apps.txt` for rendering;
 it is not the default browser.
 
-On an existing ArchCrafted installation, run as your normal user from the repo:
+On an existing PC, the [updater](MIGRATIONS.md) offers missing associations.
+To inspect defaults separately, use the following commands from the checkout.
+Run the preview first and use the second command only if you want its changes.
 
 ```bash
 python3 scripts/setup-default-apps.py --plan
@@ -31,7 +33,7 @@ xdg-mime default archcrafted-lazyvim.desktop text/plain text/markdown
 systemd user session after logout/login. It does not rewrite shell configuration;
 for shells that do not inherit the user environment, set `EDITOR` and `VISUAL`
 in your own shell startup file. The terminal keybinding and Strata portal are
-unchanged. The defaults are not reapplied by normal system updates.
+unchanged. The migration leaves existing explicit choices in place.
 
 ## Everyday applications and theme synchronization
 
@@ -51,18 +53,13 @@ launcher edits, custom palettes, or background services are installed.
 
 ### Existing PC
 
-After reviewing Arch news and backing up, run this one-time installation on an
-existing PC (not the fresh-system installer):
+Use the [older-PC steps](START-HERE.md#bring-an-older-pc-up-to-date) to
+update the checkout and preview missing packages. During `archcrafted-update`,
+accept the reviewed missing official apps and the missing defaults you want.
+An existing default viewer stays selected. To fill associations separately
+after adding an app, use the preview and apply commands above.
 
-```bash
-sudo pacman -Syu --needed gthumb celluloid baobab btop adw-gtk-theme gtk4 gsettings-desktop-schemas
-python3 scripts/setup-default-apps.py --plan
-python3 scripts/setup-default-apps.py --apply
-```
-
-The normal updater does not automatically install new core manifest entries.
-The commands above require the updated checkout and preserve explicit existing
-user application choices. In Noctalia Settings → Templates, enable GTK 3, GTK 4
+In Noctalia Settings → Templates, enable GTK 3, GTK 4
 and btop while retaining other selections. Enable color-scheme synchronization.
 Open btop, press F2, select the `noctalia` theme, and exit with q if needed.
 If another viewer is already selected and you want to

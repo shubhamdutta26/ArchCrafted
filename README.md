@@ -1,10 +1,12 @@
 # ArchCrafted
 
-Minimal, modular, security-focused Arch Linux + Hyprland + Noctalia, with
-a reproducible personal desktop profile.
-Status: **v0.8.0-rc.1** (release candidate; final clean-install validation pending). A fresh personal installation
-on physical hardware has been reported working. See [release readiness](docs/RELEASE.md)
-for verified results and outstanding stable-release gates.
+ArchCrafted sets up a Hyprland desktop with Noctalia on a minimal Arch Linux
+installation. Choose the standard desktop (vanilla) or the customized Personal
+profile. Both use the same updater.
+
+**v0.8.0-rc.1** is a release candidate. Use a fresh test PC or disposable
+virtual machine for installation trials. See [release readiness](docs/RELEASE.md)
+for test results and remaining work.
 
 ## Start here
 
@@ -22,17 +24,29 @@ It separates installing a fresh test PC from maintaining a working PC.
 | Change shortcuts | [Keybindings](docs/KEYBINDINGS.md) |
 | Choose default apps, sync themes or add apps on an existing PC | [Default applications](docs/DEFAULT-APPLICATIONS.md) |
 | Save and synchronize settings | [Dotfiles](docs/DOTFILES.md) |
-| Recover from a problem | [Installation and recovery](docs/INSTALLATION.md) |
+| Find a problem by symptom | [Troubleshooting](docs/TROUBLESHOOTING.md) |
+| Recover an interrupted installation | [Installation record and recovery](docs/INSTALLATION.md#inventory-and-recovery) |
 | Review security trade-offs | [Security](docs/SECURITY.md) |
 | Test and publish a revision | [Release readiness](docs/RELEASE.md) |
 
-**Git pull updates the source checkout, not your installed packages.** On a
-completed ArchCrafted installation, use `archcrafted-update` (or
-`bash install.sh --update` from a reviewed checkout) after reading Arch news
-and backing up. See [smart updater setup](docs/SMART-UPDATER.md) for existing
-installations, read-only checks and desktop notifications. Fresh installations
-preconfigure the Noctalia update widgets and enable repository notifications. Do not rerun the full
-installer for maintenance.
+### Already installed?
+
+Open a terminal as your usual user. Choose the command that fits your task.
+
+| Task | Command |
+| --- | --- |
+| Check for problems without changing anything | `archcrafted-doctor --issues` |
+| Check for newer ArchCrafted source code | `archcrafted-checkrepo` |
+| List available package updates | `archcrafted-checkupdates` |
+| Preview changes offered by the local checkout | `archcrafted-update --plan` |
+| Perform a full update and review proposed changes | `archcrafted-update` |
+
+Back up important files and read [Arch news](https://archlinux.org/news/)
+before updating. Keep the local ArchCrafted folder in place. The launchers
+point into it. The updater never pulls Git commits. To bring another PC to
+a newer revision, follow [the existing-PC steps](docs/START-HERE.md#bring-an-older-pc-up-to-date).
+If desktop changes are deferred, log out and run `archcrafted-update --finish`
+from a local text console. **Never repeat the full install for maintenance.**
 
 ## Target
 
@@ -50,25 +64,19 @@ Essential dependencies may be pulled in by the selected packages.
 
 ## Quick start
 
-Start with a fresh x86_64 Arch installation, the standard `linux` kernel,
-a working NetworkManager connection and an ordinary sudo-capable user.
-Use a local TTY, not SSH or an existing graphical session. Take a VM snapshot
-or a verified independent backup before installation. In archinstall choose
-Minimal, standard `linux`, NetworkManager and a sudo-capable user; add `git sudo curl`.
-Clone the reviewed branch/tag of this repository before proceeding (see the
-[beginner guide](docs/START-HERE.md#2-first-installation-fresh-test-pc-only)).
-From the repository:
+On a fresh x86_64 Arch test machine, follow [first installation](docs/START-HERE.md#2-first-installation-fresh-test-pc-only)
+for prerequisites, backup, cloning, profile selection and first login.
+From the reviewed checkout, these commands preview the standard installation
+and check local prerequisites. Neither installs the desktop.
 
 ```bash
+bash install.sh --plan
 bash install.sh --check
-bash install.sh --install
 ```
 
-For the same installation with the tracked personal desktop, replace the last
-command with `bash install.sh --install --profile personal` (preview it with
-`bash install.sh --plan --profile personal`). Both combined modes configure
-Starship and portable Git defaults. Git identity and login are configured by
-the user, never stored in the installer.
+For the Personal preview, use `bash install.sh --plan --profile personal`.
+The installer needs an interactive local text console and a normal account
+with sudo access. Expect prompts for package review and authentication.
 
 For a dotfiles-first personal setup, keep the checkout at a stable path and
 use the optional, reversible Hyprland Stow migration after testing the normal
@@ -114,6 +122,8 @@ for updating Git remotes, retained internal identifiers and signed release layou
 | `bash install.sh --install-personal-packages` | Install personal official and Yay-managed AUR applications on an existing Arch system (full upgrade). |
 | `bash install.sh --plan --profile personal` | Preview the personalized installation without changes. |
 | `bash install.sh --update` | Upgrade official packages, managed AUR apps and other installed AUR packages interactively on a completed installation (including personal packages for personal profiles). |
+| `bash install.sh --install-updater` | Add missing launcher links and user unit files without running an upgrade. |
+| `bash install.sh --configure-updater-widget` | Configure an existing Arch Updater widget after review in a graphical session. |
 | `bash install.sh --help` | Show all options. |
 | `bash install.sh --version` | Print the installer version. |
 
@@ -136,7 +146,9 @@ commands or blindly retry a partial installation. Restore the clean snapshot
 or backup if installation fails. Mutating commands check effective official
 repository signature policy. If Git/curl/sudo are missing, provision them during
 base installation or use a full upgrade (`pacman -Syu --needed`).
-Strata and LazyVim updates are separate. Yay is installed automatically for Brave and the personal AUR apps; current community recipes are trusted without interactive review during the installer. Use normal interactive Yay for manual recipe review.
+Strata and LazyVim updates are separate. The installer asks you to review the Yay build recipe and confirm it before
+building. Review the subsequent AUR prompts and expect separate authorization
+for privileged package operations. See [AUR review](docs/SMART-UPDATER.md#aur-authorization-and-review).
 
 The personal profile includes scientific Compose shortcuts and the base LazyVim setup.
 Portable editor settings and Quarto shell flags belong to a separate dotfiles repository.
@@ -162,7 +174,8 @@ and verification are still pending.
 
 See [profile capture, restoration and rollback](profiles/personal/README.md) and the
 [complete personal keyboard shortcut reference](docs/KEYBINDINGS.md). The base
-installer applies this profile only when requested with `--install --profile personal`. On an existing desktop, preview with `bash scripts/apply-desktop.sh`;
+installer applies this profile only when requested with `--install --profile personal`. Use [migrations](docs/MIGRATIONS.md) for routine changes.
+Only for an intentional, broader Personal profile restore, preview with `bash scripts/apply-desktop.sh`;
 apply from a local TTY after logging out with `bash scripts/apply-desktop.sh --apply`.
 Both combined installations create `~/Pictures/Screenshots`; the personal profile
 also manages supported Noctalia screenshot output and widget rounding preferences.
@@ -208,17 +221,8 @@ failure-path tests, OS fixture tests and private log tests. ShellCheck runs if
 installed; GitHub Actions provisions it and Lua 5.4 to exercise the Lua
 fixtures and syntax checks. CI is not an Arch installation test.
 
-Run the profile and Git fixture suites as well:
-
-```bash
-bash tests/test-desktop-profile.sh
-bash tests/test-desktop-capture.sh
-python3 tests/test-desktop-apply.py
-python3 tests/test-git-setup.py
-python3 tests/test-personal-fonts.py
-python3 tests/test-release-layout.py
-bash tests/test-r-system-dependencies.sh
-```
+Follow the [full local verification checklist](docs/RELEASE.md#local-verification)
+for the additional profile, Git, release and R tests run by CI.
 
 For fresh-VM installation, post-reboot checks, failure recovery and release gates,
 see [native acceptance testing](docs/ACCEPTANCE.md). Run `bash tests/acceptance.sh`

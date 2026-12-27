@@ -13,7 +13,7 @@ databases, contacts GitHub, restarts services or changes desktop settings.
 
 ## Getting the command
 
-Fresh installations include it. On an existing installation the Phase 2 updater
+Fresh installations include it. On an existing installation the updater
 offers to add missing launchers. To install the command immediately from the
 reviewed checkout, run `bash install.sh --install-updater`. This installs
 missing launcher links and user unit files without enabling timers. Keep the
@@ -51,6 +51,12 @@ share one line. JSON keeps the original per-check layout.
 - **INFO** includes observations such as custom files, which the updater preserves.
 - **SKIP** means the check did not run or its data was unavailable.
 - **OK** means that specific check passed.
+
+For an incomplete install, `archcrafted-doctor --system` reports the last
+recorded stage and log location when available. Older records can lack this
+detail. An optional-package report is historical and appears as INFO even
+if you have since installed the packages. Use [installation recovery](INSTALLATION.md#check-installation-status)
+for a stopped installer or [troubleshooting](TROUBLESHOOTING.md) for other symptoms.
 
 If an update marker is present, wait for a running update to finish. After an
 interruption, inspect the Pacman log and follow [recovery guidance](SMART-UPDATER.md).

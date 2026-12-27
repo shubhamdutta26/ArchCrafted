@@ -11,6 +11,7 @@ recipe reviews and a step-by-step custom greeter maintenance workflow.
 
 Run `archcrafted-doctor --issues` from a terminal. Use `archcrafted-doctor` for the full report.
 See [Doctor](DOCTOR.md) for installation, focused checks and exit codes.
+Use [troubleshooting by symptom](TROUBLESHOOTING.md) for recovery steps.
 
 ## Native updater commands
 
@@ -22,7 +23,13 @@ installation, from the trusted checkout run `bash install.sh --install-updater`.
 The symlinks point to that checkout; keep it in place and review changes before
 pulling or executing them. Existing unrelated launchers are never overwritten.
 If the shell cannot find the commands, log in again or invoke the absolute path.
-If moving the checkout, inspect/remove only the old updater symlinks and rerun setup.
+If you moved the checkout, inspect the four links with
+`ls -l ~/.local/bin/archcrafted-{update,checkupdates,checkrepo,doctor}`.
+The simplest fix is to move the folder back to its original location.
+For a permanent move, remove only symlinks you verified point to the old
+checkout. Leave regular files and unrelated links untouched. Run
+`bash install.sh --install-updater` from the new folder and verify
+`readlink -e ~/.local/bin/archcrafted-update` points there.
 
 | Command | Behavior |
 | --- | --- |
@@ -52,9 +59,9 @@ acquire a temporary systemd idle/sleep inhibitor, including direct
 ## Periodic SSD TRIM
 
 Fresh installations enable the packaged `fstrim.timer` for supported mounted
-filesystems, using its default schedule. Existing installations are not changed
-automatically by package updates. Enable and start the timer once on an existing
-PC:
+filesystems, using its default schedule. On existing installations, the updater offers disabled
+maintenance timers together. See [timer choices](MIGRATIONS.md#what-to-expect).
+To enable TRIM manually after reviewing device support, run
 
 ```bash
 sudo systemctl enable --now fstrim.timer
@@ -68,7 +75,8 @@ Do not rerun the installer to enable this timer.
 
 Fresh installations also enable the packaged `paccache.timer`, provided by the
 existing `pacman-contrib` dependency. The upstream cleanup schedule and cache
-retention settings are unchanged. Existing PCs can enable it once with:
+retention settings are unchanged. Accept the migration offer or enable this
+timer separately on an existing PC with
 
 ```bash
 sudo systemctl enable --now paccache.timer
@@ -197,20 +205,21 @@ or unmanaged launcher/unit files are rejected rather than overwritten.
 1. Read [Arch news](https://archlinux.org/news/) for manual interventions.
 2. Back up important files independently; use a disposable snapshot or spare
    PC to test changes to the installer itself. Close important applications.
-3. In your trusted ArchCrafted checkout, inspect and update the Git branch:
+3. Decide whether this PC needs newer ArchCrafted source. For ordinary
+   package maintenance, continue with the current reviewed checkout.
+   For a newer project revision, follow [the older-PC workflow](START-HERE.md#bring-an-older-pc-up-to-date)
+   instead. That procedure already includes the upgrade.
+4. As your normal user, preview local changes and run one upgrade.
 
    ```bash
-   git status --short
-   git pull --ff-only
+   archcrafted-update --plan
+   archcrafted-update
+   echo $?
    ```
 
-   Pull only when on the intended branch with a clean working tree; review
-   incoming changes. Git pull does not update the installed system.
-4. Review AUR trust and current Arch news, then run as your regular user:
-
-   ```bash
-   bash install.sh --update
-   ```
+   The preview is optional. The equivalent upgrade from the trusted checkout
+   is `bash install.sh --update`. Follow [migration prompts](MIGRATIONS.md)
+   and use `archcrafted-update --finish` after logout if requested.
 
    The command requires a completed installation record and an interactive
    terminal. It upgrades official packages (and newly selected personal
@@ -232,13 +241,14 @@ or unmanaged launcher/unit files are rejected rather than overwritten.
    unavailable metadata falls back to the existing per-package Yay workflow.
    The helper usability check and Brave policy verification still run. This
    is a version optimization, not a recipe trust or AUR integrity check.
-   Newly listed personal official/AUR packages are included; the updater does
-   not reconcile every changed core manifest or deploy all changed dotfiles.
+   Newly listed personal targets are included. Missing required official apps
+   are offered for inclusion in the full upgrade. Unknown desktop files are
+   preserved by default.
 
    | Exit/result | Response |
    | --- | --- |
    | 0 | Review warnings too; an unsupported or failed custom greeter build can fall back to official. |
-   | 2 | Required update completed but optional packages failed. Read the report and correct the cause. |
+   | 2 | Official upgrade completed with optional package failures or migration warnings. Inspect the report and preview pending changes. |
    | Other nonzero | Stop and inspect terminal output, the updater log and Pacman’s log. Some changes may already be installed. |
 
    A required Yay or Brave failure can occur **after official updates**.
@@ -494,59 +504,27 @@ bash tests/test-desktop-profile.sh
 ```
 
 Inspect every captured file for private data. Commit only intended changes.
-Preview the tracked profile before applying to an existing PC. Log out to a
-local TTY for the actual apply:
-
-```bash
-bash scripts/apply-desktop.sh
-bash scripts/apply-desktop.sh --apply
-```
-
-For shortcuts alone, review the diff between the tracked and live keybindings,
-back up the live file, copy the intended file and run `hyprctl reload` in the
-graphical session. Do not overwrite unrelated machine-specific settings.
-Keep the text defaults and expanded keybindings covered by their tests.
+Use [managed migrations](MIGRATIONS.md) for routine shortcut and desktop updates.
+For an intentional Personal profile restore, preview with
+`bash scripts/apply-desktop.sh`. Review its full scope, save local edits and
+log out before using `bash scripts/apply-desktop.sh --apply` at a local TTY.
+See [configuration ownership](DOTFILES.md) for linked files.
 
 ### Package Manager on existing PCs
 
-After reviewing and pulling the updated repository, personal-profile users can
-preview, then apply the profile from a local text console after logging out:
+Use the [older-PC workflow](START-HERE.md#bring-an-older-pc-up-to-date)
+for both profiles. Review the package browser, shortcut categories and
+Hyprland integration in the migration preview. Use the logged-out review
+step for pending files. Keep the existing profile. If the vanilla template
+is unrecognized, inspect its existing integration before making a manual edit.
+
+For earlier test versions, check for duplicate Super+Alt+P bindings and
+`archcrafted-packages` window rules. Back up custom edits and remove only
+confirmed duplicates. The managed launcher lives at
+`~/.local/share/archcrafted/package-browser.sh`. An older personal script in
+`~/.local/bin` is left alone. After graphical login, refresh the cheatsheet if needed.
 
 ```bash
-bash scripts/apply-desktop.sh
-bash scripts/apply-desktop.sh --apply
-python3 scripts/cheatsheet_categories.py personal
-```
-
-This deploys the managed launcher and shared window rule/binding without
-installing new dependencies on an otherwise complete ArchCrafted installation.
-On logging in, refresh the cheatsheet:
-
-```bash
-noctalia msg plugin kenn/keybind-cheatsheet:data all refresh
-```
-
-If you previously tested a personal `Super+Alt+P` binding or
-`archcrafted-packages` window rule, remove the temporary blocks from
-`personal/keybindings.lua` and `personal/rules.lua` before retaining the
-shared versions. Applying a regular copied profile replaces those tracked
-modules with tracked versions while backing up the originals; for Stow-managed or locally customized
-files, review the diff and remove only the duplicate blocks. The old
-`~/.local/bin/archcrafted-packages` script is not overwritten and can be
-removed or kept after the managed launcher works.
-
-Existing vanilla installations use the monolithic Hyprland configuration;
-do not apply the personal profile just to get this feature. Review and merge
-only the new Package Manager binding and window rule from
-`dotfiles/hypr/.config/hypr/arch-desktop/applications.lua` into your
-`~/.config/hypr/hyprland.lua`, backing it up first and avoiding duplicate
-bindings. Deploy the launcher as your normal user:
-
-```bash
-install -D -m 700 scripts/archcrafted-packages.sh "$HOME/.local/share/archcrafted/package-browser.sh"
-python3 scripts/cheatsheet_categories.py vanilla
-hyprctl reload
-hyprctl configerrors
 noctalia msg plugin kenn/keybind-cheatsheet:data all refresh
 ```
 

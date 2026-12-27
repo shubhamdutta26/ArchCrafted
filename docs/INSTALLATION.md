@@ -12,13 +12,18 @@ acceptance guides remain relevant. LUKS2/Secure Boot belong to base install.
 
 ## Combined installation
 
-```bash
-bash tests/run.sh
-bash install.sh --plan
-bash install.sh --check
-bash install.sh --install
-sudo reboot
-```
+For a first installation, use the [step-by-step guide](START-HERE.md#2-first-installation-fresh-test-pc-only).
+On a fresh test PC, preview the intended profile and check prerequisites
+before selecting one installation command. Run [source tests](RELEASE.md#local-verification)
+on the development machine with the test tools installed.
+
+| Profile | Preview | Install after a successful `bash install.sh --check` |
+| --- | --- | --- |
+| Vanilla | `bash install.sh --plan` | `bash install.sh --install` |
+| Personal | `bash install.sh --plan --profile personal` | `bash install.sh --install --profile personal` |
+
+Read the result before rebooting. See [installation status](#check-installation-status)
+if the installer stopped or reported optional failures.
 
 `--install` runs desktop, apps, integration, security, LazyVim and user setup
 (Starship and Git defaults). To install the tracked personal appearance as well,
@@ -26,7 +31,7 @@ use `--install --profile personal` **instead** of `--install`. The profile
 is validated and restored after the base components, before the completion
 marker and first login. Preview with `--plan --profile personal`. No other
 action accepts `--profile`. Never run the combined installer again on an
-existing desktop; use the standalone profile and Git setup scripts instead.
+existing desktop. Use [the migration workflow](MIGRATIONS.md) for maintenance.
 The installer reuses the normal sudo timestamp during trusted official package
 and system setup stages only, without changing sudoers. Before each AUR phase
 it stops the background refresh and invalidates cached authorization. Yay and
@@ -227,12 +232,12 @@ Noctalia plugin defaults, GitHub notifications and installed-system acceptance t
 The fresh personal bar also includes Tailscale and Home Assistant; credentials
 and service authentication remain local and are never copied into the profile.
 
-From a trusted, reviewed installer checkout on a system successfully installed
-with `--install`:
-
-```bash
-bash install.sh --update
-```
+On a completed installation, run `archcrafted-update` from a terminal.
+For a newer project revision, follow the [existing-PC guide](START-HERE.md#bring-an-older-pc-up-to-date).
+Use `archcrafted-update --plan` for a local migration preview. If requested,
+review pending desktop changes with `archcrafted-update --finish` from a
+logged-out local TTY. The equivalent full update from a trusted checkout is
+`bash install.sh --update`. Choose one update entry point.
 
 This performs a full official Arch upgrade, then updates the managed Yay
 helper and Brave and, for the personal profile, the five optional AUR apps.
