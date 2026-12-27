@@ -45,17 +45,17 @@ setup(1, 0, false); window = nil; binding(); assert(#calls == 0)
 setup(1, 0, false); monitor = nil; binding(); assert(#calls == 0)
 setup(0, 0, false); binding(); assert(#calls == 0)
 assert(load(read(arg[2])))()
-assert(leaves.windowsMove.enabled and leaves.windowsMove.speed == 4.0)
+assert(leaves.windowsMove.enabled and leaves.windowsMove.speed == 3.2 and leaves.windowsMove.bezier == "easeOutQuint")
 for _, leaf in ipairs({"specialWorkspace", "specialWorkspaceIn", "specialWorkspaceOut"}) do
     assert(leaves[leaf].enabled and leaves[leaf].style == "slidefadevert -50%")
 end
 -- Opening and closing use matched geometry and opacity durations.
 for _, entry in ipairs({
-    {"windowsIn", "fadeIn", 3.0, "easeOutQuint"},
-    {"windowsOut", "fadeOut", 2.0, "easeInOutCubic"},
+    {"windowsIn", "fadeIn", 2.5, "easeOutQuint"},
+    {"windowsOut", "fadeOut", 1.8, "easeInOutCubic"},
 }) do
     local geometry, fade = leaves[entry[1]], leaves[entry[2]]
-    assert(geometry.enabled and geometry.style == "popin 90%" and geometry.spring == nil)
+    assert(geometry.enabled and geometry.style == "popin 95%" and geometry.spring == nil)
     assert(fade.enabled and geometry.speed == entry[3] and fade.speed == entry[3])
     assert(geometry.bezier == entry[4] and fade.bezier == entry[4])
 end
@@ -63,11 +63,12 @@ assert(leaves.border.enabled and leaves.border.speed == 2.0 and leaves.border.be
 -- Normal workspace entry and exit use the same directional slide and easing.
 for _, leaf in ipairs({"workspaces", "workspacesIn", "workspacesOut"}) do
     local a = leaves[leaf]
-    assert(a.enabled and a.style == "slide" and a.speed == 3.0)
+    assert(a.enabled and a.style == "slide" and a.speed == 2.5)
     assert(a.bezier == "easeInOutCubic" and a.spring == nil)
 end
-assert(leaves.specialWorkspaceIn.speed == 3.5 and leaves.specialWorkspaceIn.bezier == "easeOutQuint")
-assert(leaves.specialWorkspaceOut.speed == 2.8 and leaves.specialWorkspaceOut.bezier == "easeInOutCubic")
+assert(leaves.specialWorkspace.speed == 3.0 and leaves.specialWorkspace.bezier == "easeOutQuint")
+assert(leaves.specialWorkspaceIn.speed == 3.0 and leaves.specialWorkspaceIn.bezier == "easeOutQuint")
+assert(leaves.specialWorkspaceOut.speed == 2.3 and leaves.specialWorkspaceOut.bezier == "easeInOutCubic")
 for _, entry in ipairs({
     {"layersIn", "fadeLayersIn", 2.0, "easeOutQuint"},
     {"layersOut", "fadeLayersOut", 1.5, "easeInOutCubic"},
