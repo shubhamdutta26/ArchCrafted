@@ -94,7 +94,7 @@ if (( EUID != 0 )); then
         grep -Fxq -- --needed "$TMP/yay-args"
         grep -Fxq -- --confirm "$TMP/yay-args"
         grep -Fxq -- --diffmenu "$TMP/yay-args"
-        grep -Fxq -- --nosudoloop "$TMP/yay-args"
+        if grep -Fxq -- --nosudoloop "$TMP/yay-args"; then exit 1; fi
         grep -Fxq -- --sudoflags=-k "$TMP/yay-args"
         if grep -Eq -- '^--(noconfirm|answerdiff|sudoflags=-n)$' "$TMP/yay-args"; then exit 1; fi
         [[ $(tail -1 "$TMP/yay-args") == brave-bin ]]

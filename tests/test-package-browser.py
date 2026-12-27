@@ -118,7 +118,7 @@ class BrowserTests(unittest.TestCase):
         transaction = records[4]
         self.assertEqual(transaction['args'][transaction['args'].index('--') + 1:],
                          ['already', 'new-aur'])
-        for flag in ('--needed', '--confirm', '--diffmenu', '--nosudoloop', '--sudoflags=-k'):
+        for flag in ('--needed', '--confirm', '--diffmenu', '--sudoflags=-k'):
             self.assertIn(flag, transaction['args'])
         self.assertNotIn('--noconfirm', transaction['args'])
         self.assertNotIn('-y', transaction['args'])

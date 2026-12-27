@@ -83,7 +83,7 @@ yay() {
     [[ ,$3, == *,noctalia-greeter,* && ,$3, == *,yay,* && ,$3, == *,yay-bin,* && ,$3, == *,brave-bin,* ]] || return 99
     [[ ,$3, != *,extra-app,* ]] || return 99
     if [[ $PROFILE == personal ]]; then [[ ,$3, == *,localsend-bin,* ]] || return 99; fi
-    [[ " $* " == *' --diffmenu '* && " $* " == *' --nosudoloop '* && " $* " == *' --confirm '* ]] || return 99
+    [[ " $* " == *' --diffmenu '* && " $* " != *' --nosudoloop '* && " $* " == *' --confirm '* ]] || return 99
     [[ " $* " != *' --noconfirm '* && " $* " != *' --answerdiff '* && " $* " == *' --sudoflags=-k '* ]] || return 99
     [[ $MAKEPKG_CONF == /etc/makepkg.conf && $(cat "$XDG_CONFIG_HOME/pacman/makepkg.conf") == 'PACMAN_AUTH=(sudo -k)' ]] || return 99
     [[ $SCENARIO != declined && $SCENARIO != bad-db ]] || return 1

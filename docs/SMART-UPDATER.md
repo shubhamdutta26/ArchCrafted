@@ -105,7 +105,7 @@ which case the updater stops with a fatal error.
 
 All installation and update paths stop and reap trusted-phase sudo refresh
 processes and invalidate cached authorization before any AUR transaction.
-Yay uses a private configuration with `--nosudoloop --sudoflags=-k`,
+Yay uses a private configuration with `--sudoflags=-k`,
 `--diffmenu --confirm` and no automatic diff-menu answers. Bootstrap and Yay
 builds use a temporary makepkg configuration with `PACMAN_AUTH=(sudo -k)`;
 a command invoked with sudo's `-k` flag ignores the cached timestamp and

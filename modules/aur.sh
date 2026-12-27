@@ -106,7 +106,7 @@ aur_yay_install() (
     # Keep interactive recipe review, transaction approval and privilege prompts
     # on the terminal. Yay and makepkg use separate, non-caching sudo calls.
     XDG_CONFIG_HOME="$work" MAKEPKG_CONF=/etc/makepkg.conf \
-        yay -S --aur --needed --redownloadall --diffmenu --nosudoloop --confirm \
+        yay -S --aur --needed --redownloadall --diffmenu --confirm \
         --noremovemake --sudoflags=-k --builddir "$work/build" -- "$package" || return 1
     sudo_forget
     pacman -Q -- "$package" || return 1
@@ -249,7 +249,7 @@ aur_upgrade_unmanaged() (
     mkdir -p "$work/build" || return 1
     aur_makepkg_config "$work"
     XDG_CONFIG_HOME="$work" MAKEPKG_CONF=/etc/makepkg.conf \
-        yay -Sua --ignore "$ignored" --diffmenu --nosudoloop --confirm \
+        yay -Sua --ignore "$ignored" --diffmenu --confirm \
         --noremovemake --sudoflags=-k --builddir "$work/build"
 )
 aur_target_current() {

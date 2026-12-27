@@ -95,6 +95,6 @@ mkdir -p "$work/config/pacman" "$work/build"
 printf '%s\n' 'PACMAN_AUTH=(sudo -k)' > "$work/config/pacman/makepkg.conf"
 printf '\nReview the transaction and any AUR recipes before confirming.\n'
 XDG_CONFIG_HOME="$work/config" MAKEPKG_CONF=/etc/makepkg.conf \
-    yay -S --needed --redownloadall --diffmenu --nosudoloop --confirm \
+    yay -S --needed --redownloadall --diffmenu --confirm \
     --noremovemake --sudoflags=-k --builddir "$work/build" -- "${packages[@]}" \
     || fail 'Package installation failed or was declined. Review the output above.' "$?"

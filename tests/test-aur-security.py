@@ -43,7 +43,7 @@ yay() {
     [[ -t 0 && -z ${PACMAN_AUTH:-} && $MAKEPKG_CONF == /etc/makepkg.conf ]] || return 81
     [[ $(cat "$XDG_CONFIG_HOME/pacman/makepkg.conf") == 'PACMAN_AUTH=(sudo -k)' ]] || return 82
     [[ " $* " == *' --sudoflags=-k '* && " $* " == *' --diffmenu '* &&
-       " $* " == *' --nosudoloop '* && " $* " == *' --confirm '* ]] || return 83
+       " $* " != *' --nosudoloop '* && " $* " == *' --confirm '* ]] || return 83
     [[ " $* " != *' --noconfirm '* && " $* " != *' --answerdiff '* ]] || return 84
     trace yay
     # Fake a temporary credential appearing during the transaction; wrapper
