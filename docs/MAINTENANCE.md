@@ -255,8 +255,9 @@ or unmanaged launcher/unit files are rejected rather than overwritten.
    Review the log and retry after resolving the cause; do not leave an old
    browser indefinitely. See [installation and recovery](INSTALLATION.md).
 5. Read Pacman warnings and inspect `.pacnew` files if present. Compare and
-   merge manually; never replace all of `/etc` with old backups. Reboot after
-   kernel/firmware or major desktop/library updates. Verify after login:
+   merge manually; never replace all of `/etc` with old backups. Follow the
+   [restart guidance](SMART-UPDATER.md#restart-guidance) in the update summary.
+   After signing back in, run the following checks.
 
    ```bash
    systemctl --failed --no-pager

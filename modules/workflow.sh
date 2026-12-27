@@ -260,11 +260,13 @@ workflow_pacdiff_report() {
         log 'WARNING: Could not check pending package configuration files. Run sudo pacdiff -o manually.'
         [[ -z $pending ]] || log "$pending"
     elif [[ -n $pending ]]; then
+        config_status=pending
         log 'WARNING: Package configuration files need review (no changes made):'
         log "$pending"
         log 'Compare and merge manually; see docs/MAINTENANCE.md.'
     else
-        log 'No pending .pacnew, .pacsave or .pacorig files reported by pacdiff.'
+        config_status=clear
+        log_detail 'No pending .pacnew, .pacsave or .pacorig files reported by pacdiff.'
     fi
 }
 
@@ -281,6 +283,7 @@ workflow_noctalia_maintenance() {
         log 'WARNING: Noctalia configuration validation failed; review the output. Plugin updates skipped; package update result unchanged.'
         return 0
     fi
+    shell_status=valid
     if [[ -z ${WAYLAND_DISPLAY:-} ]] ||
        ! timeout --kill-after=5s 10s noctalia msg status >/dev/null 2>&1; then
         log 'Noctalia graphical session unavailable; plugin updates skipped. Retry from the desktop or use Noctalia Settings.'
@@ -289,20 +292,23 @@ workflow_noctalia_maintenance() {
     # All package operations (including pacdiff) have finished. Do not run
     # newly fetched plugin code with an updater-maintained sudo ticket.
     if ! sudo -k; then
+        shell_status=plugins
         log 'WARNING: Could not invalidate sudo authorization; skipping Noctalia plugin updates.'
         return 0
     fi
     log 'Updating Noctalia official plugins.'
     if ! run_logged timeout --kill-after=5s 120s noctalia msg plugins update official; then
+        shell_status=plugins
         log 'WARNING: Noctalia official plugin update failed or timed out; retry in Noctalia Settings.'
     fi
     if [[ $community == true ]]; then
         log 'Updating Noctalia community plugins (explicitly requested).'
         if ! run_logged timeout --kill-after=5s 120s noctalia msg plugins update community; then
+            shell_status=plugins
             log 'WARNING: Noctalia community plugin update failed or timed out; retry in Noctalia Settings.'
         fi
     else
-        log 'Noctalia community plugins unchanged; use archcrafted-update --community-plugins or update manually.'
+        log_detail 'Noctalia community plugins unchanged; use archcrafted-update --community-plugins or update manually.'
     fi
     return 0
 }
@@ -311,6 +317,7 @@ workflow_update() (
     # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
     local keeper='' personal=false profile mode=${1:-routine} package_mode=update greeter_mode='' community_plugins=false
     local unmanaged rows unmanaged_failed=false
+    local before after config_status=unknown shell_status=unknown warnings='' result=0 status
     local -a candidates=()
     local -a upgrade_targets=()
     profile=$(workflow_installed_profile "$(dirname "$LOG_FILE")") || exit 1
@@ -331,8 +338,17 @@ workflow_update() (
     if ! pacman -Q -- pacman-contrib >/dev/null 2>&1; then upgrade_targets+=(pacman-contrib); fi
     workflow_news_review || die 'Arch news review incomplete; update stopped before package changes.'
     migration_packages "$profile" apply upgrade_targets
+    # Never pipe a transaction. Only these two read-only queries are captured.
+    before=$(LC_ALL=C pacman -Q) || before=''
+    log 'Checking official packages...'
     sudo_keepalive_start keeper
-    trap 'sudo_keepalive_stop keeper; sudo -k >/dev/null 2>&1 || true' EXIT
+    trap 'status=$?
+        sudo_keepalive_stop keeper
+        sudo -k >/dev/null 2>&1 || true
+        if [[ $status != 0 && $result == 0 ]]; then
+            printf "\nUpdate stopped. Some packages may already have changed.\n" >&2
+            printf "Check the error above and /var/log/pacman.log before restarting.\nUpdate log: %s\n" "$LOG_FILE" >&2
+        fi' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
     if [[ $personal == true ]]; then
@@ -360,6 +376,7 @@ workflow_update() (
     elif ! aur_prepare_update_snapshot "$profile"; then
         log 'AUR metadata unavailable; checking managed targets individually with Yay.'
     fi
+    log 'Checking community packages (AUR)...'
     aur_update_helper
     if pacman -Q brave-bin >/dev/null 2>&1; then
         brave_install
@@ -373,7 +390,7 @@ workflow_update() (
         log 'WARNING: Cannot read installed foreign package inventory; retry the updater.'
         unmanaged_failed=true
     elif [[ -z $unmanaged ]]; then
-        log 'No additional installed AUR candidates.'
+        log_detail 'No additional installed AUR candidates.'
     else
         mapfile -t candidates <<< "$unmanaged"
         if ! rows=$(aur_unmanaged_update_rows "${candidates[@]}"); then
@@ -389,7 +406,7 @@ workflow_update() (
                 unmanaged_failed=true
             fi
         else
-            log 'Additional installed AUR packages have no newer published versions.'
+            log_detail 'Additional installed AUR packages have no newer published versions.'
         fi
     fi
     if [[ $personal == true ]]; then
@@ -398,16 +415,24 @@ workflow_update() (
     workflow_pacdiff_report
     workflow_noctalia_maintenance "$community_plugins"
     if ! migration_desktop "$profile" apply; then
+        warnings+=' desktop'
         log 'WARNING: Desktop migration incomplete. Check archcrafted-update --plan and retry.'
         migration_failed=true
     fi
     if [[ $migration_failed == true ]]; then
-        log 'Official upgrade completed with migration warnings. Review the output above.'
-        exit 2
+        warnings+=' migration'
+        result=2
     fi
     if (( ${#PERSONAL_FAILURES[@]} )) || [[ $unmanaged_failed == true ]]; then
-        log 'System update completed with optional package failures; inspect the log and any optional failure report.'
-        exit 2
+        warnings+=' packages'
+        result=2
     fi
-    log 'System update finished. Use Strata Settings > Updates for signed in-app updates; LazyVim updates are separate. See docs/INSTALLATION.md. Reboot if required.'
+    if [[ $config_status != clear || $shell_status != valid ]]; then warnings+=' review'; fi
+    after=$(LC_ALL=C pacman -Q) || after=''
+    # Empty inventories are treated as unknown. Summary errors must not change package status.
+    if ! printf '%s\n\n%s\n' "$before" "$after" |
+        python3 -I -B "$ROOT/scripts/update_summary.py" "$LOG_FILE" "$profile" "$warnings" "$config_status" "$shell_status"; then
+        printf 'Update summary unavailable. Review warnings and run archcrafted-doctor --system before restarting.\nUpdate log: %s\n' "$LOG_FILE" >&2
+    fi
+    exit "$result"
 )

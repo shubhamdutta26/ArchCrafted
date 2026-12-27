@@ -708,6 +708,8 @@ fi
 python3 tests/test-migrations.py
 pass 'profile-aware package, timer and desktop migrations'
 python3 tests/test-updater-safety.py
+python3 tests/test-update-summary.py
+pass 'restart guidance, pending desktop review and partial results'
 python3 tests/test-update-confirmation.py
 pass 'interactive full upgrade confirmation and decline guards'
 python3 tests/test-unmanaged-aur.py

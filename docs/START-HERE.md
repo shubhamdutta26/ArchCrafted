@@ -162,12 +162,20 @@ shows the updater result if you run it immediately afterward.
 
 | Result | What to do |
 | --- | --- |
-| 0 | Review warnings and any deferred changes. Reboot when required. |
+| 0 | Read the summary at the end. Follow the restart advice and review any warnings. |
 | 2 | The official upgrade finished with follow-up work. Check for optional package failures or a migration warning. |
 | Other nonzero result | Some packages may already have changed. Read the [interrupted update guide](SMART-UPDATER.md#package-safety-and-interrupted-updates). |
 
-After reboot, run `archcrafted-doctor --issues`. If an update reports that
-desktop changes were deferred, follow the [logout steps](#finish-deferred-desktop-changes).
+If you see **Restart recommended**, save your work and choose Restart in
+the session menu. If the updater asks you to check boot files, resolve any
+errors first. After restarting, run `archcrafted-doctor --issues`.
+
+**Optional desktop review** means you can keep your current settings.
+For example, a proposed change to window animations needs no restart.
+To review it, follow the [logout steps](#finish-deferred-desktop-changes).
+Restarting alone will not apply it. See [restart guidance](SMART-UPDATER.md#restart-guidance)
+for details.
+
 A routine package update uses your current local checkout.
 
 ### Bring an older PC up to date

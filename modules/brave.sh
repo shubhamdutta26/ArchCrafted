@@ -12,5 +12,9 @@ brave_install() (
         sudo -k install -d -m 755 /etc/brave/policies/managed
         sudo -k install -o root -g root -m 644 "$ROOT/config/brave/desktop.json" "$policy"
     fi
-    pacman -Q brave-bin
+    if [[ ${update_display:-false} == true ]]; then
+        pacman -Q brave-bin >> "$LOG_FILE"
+    else
+        pacman -Q brave-bin
+    fi
 )

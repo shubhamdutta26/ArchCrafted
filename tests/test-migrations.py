@@ -1,5 +1,7 @@
 """Offline migration tests. No host package manager, systemd or live display."""
+import contextlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -126,6 +128,17 @@ migration_timers apply "$HOME" """
             b'"background_opacity" = 0.94', b'"background_opacity" = 0.85')
         m.atomic_file(bar, (old, 0o600))
         return bar, old, data
+
+    def test_finish_gives_context_specific_instructions(self):
+        self.seed()
+        with patch.object(m.desktop, 'require_offline', side_effect=ValueError('Desktop running')):
+            with self.assertRaisesRegex(ValueError, 'Ctrl\\+Alt\\+F3'):
+                m.reconcile(self.home, 'personal', 'finish', self.root)
+        with patch.object(m.desktop, 'require_offline'), contextlib.redirect_stdout(io.StringIO()) as out:
+            m.reconcile(self.home, 'personal', 'finish', self.root)
+        self.assertIn('Desktop review complete', out.getvalue())
+        self.assertIn('Ctrl+Alt+F1', out.getvalue())
+        self.assertNotIn('log out', out.getvalue())
 
     def test_bar_upgrade_only_after_logout(self):
         bar, old, expected = self.previous_bar()

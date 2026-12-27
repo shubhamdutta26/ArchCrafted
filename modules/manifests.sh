@@ -29,7 +29,7 @@ validate_manifests() {
         done < <(package_targets "$personal/aur.txt")
     fi
     (( count > 0 )) || die 'Package manifests are empty.'
-    log "PASS: $count unique package names across selected manifests (syntax only)."
+    log_detail "PASS: $count unique package names across selected manifests (syntax only)."
 }
 show_plan() {
     local directory=$1 name line
