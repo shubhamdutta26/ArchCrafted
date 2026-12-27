@@ -108,6 +108,9 @@ source "$ROOT/modules/personal-packages.sh"
 source "$ROOT/modules/greeter.sh"
 # shellcheck source=modules/workflow.sh
 source "$ROOT/modules/workflow.sh"
+migration_packages() { :; }
+migration_timers() { :; }
+migration_desktop() { :; }
 LOG_FILE="$TMP/log"
 GREETER_FINGERPRINT_FILE="$TMP/fingerprint"
 touch "$LOG_FILE" "$GREETER_FINGERPRINT_FILE" "$TMP/trace"

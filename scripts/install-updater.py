@@ -9,7 +9,7 @@ NAMES = ('archcrafted-update', 'archcrafted-checkupdates', 'archcrafted-checkrep
 UNITS = ('archcrafted-repository-check.service', 'archcrafted-repository-check.timer')
 
 
-def setup(home, root):
+def setup(home, root, *, preview=False):
     directory = safe_path(home, '.local/bin')
     links = [(directory / name, root / 'scripts' / (name + '.sh')) for name in NAMES]
     for link, source in links:
@@ -29,6 +29,9 @@ def setup(home, root):
         if old is not None and old[0] != content:
             raise ValueError(f'Existing unmanaged or modified unit: {path}; review manually.')
         unit_entries.append((path, content, old))
+    if preview:
+        return ([link for link, _ in links if not link.is_symlink()] +
+                [path for path, _, old in unit_entries if old is None])
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     created = []
     created_units = []

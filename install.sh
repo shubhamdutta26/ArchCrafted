@@ -43,6 +43,8 @@ source "$ROOT/modules/security.sh"
 source "$ROOT/modules/greeter.sh"
 # shellcheck source=modules/workflow.sh
 source "$ROOT/modules/workflow.sh"
+# shellcheck source=modules/migrations.sh
+source "$ROOT/modules/migrations.sh"
 
 usage() {
     printf 'ArchCrafted Installer (%s)\n' "$(cat "$ROOT/VERSION")"

@@ -15,6 +15,9 @@ source "$ROOT/modules/manifests.sh"
 source "$ROOT/modules/personal-packages.sh"
 source "$ROOT/modules/aur.sh"
 source "$ROOT/modules/workflow.sh"
+migration_packages() { :; }
+migration_timers() { :; }
+migration_desktop() { :; }
 source "$ROOT/modules/update-check.sh"
 LOG_FILE=$TMP/log
 trace() { printf '%s\n' "$*" >> "$TMP/trace"; }

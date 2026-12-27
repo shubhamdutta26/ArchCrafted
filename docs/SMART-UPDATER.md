@@ -27,6 +27,8 @@ point to the checkout, so moving or deleting it breaks the commands. Follow
 
 | Command | Use |
 | --- | --- |
+| `archcrafted-update --plan` | [Preview local migrations](MIGRATIONS.md) without making changes. |
+| `archcrafted-update --finish` | Review pending desktop files from a logged-out local TTY. |
 | `archcrafted-update` | Full official upgrade; managed AUR and interactive additional AUR updates; conditional greeter rebuild; validate Noctalia and update official plugins in a running session. |
 | `archcrafted-update --full` | Recheck all managed optional and AUR targets; retain fingerprint checks. |
 | `archcrafted-update --rebuild-greeter` | Explicitly rebuild the reviewed personal greeter; not for vanilla. |

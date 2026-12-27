@@ -13,6 +13,10 @@ source "$ROOT/modules/common.sh"
 source "$ROOT/modules/manifests.sh"
 source "$ROOT/modules/personal-packages.sh"
 source "$ROOT/modules/workflow.sh"
+source "$ROOT/modules/migrations.sh"
+MISSING=${7:-none}
+migration_timers() { :; }
+migration_desktop() { :; }
 LOG_FILE=$TMP/log
 trace() { printf '%s\n' "$*" >> "$TMP/trace"; }
 workflow_installed_profile() { printf '%s\n' "$PROFILE"; }
@@ -31,8 +35,13 @@ workflow_pacdiff_report() { trace pacdiff; }
 sleep() { return 1; }
 pacman() {
     case "$*" in
+        '-Qq')
+            local -a files=("$ROOT"/packages/{base,apps,security,desktop}.txt)
+            if [[ $PROFILE == personal ]]; then files+=("$ROOT/profiles/personal/packages/desktop-required.txt"); fi
+            package_targets "${files[@]}" | grep -Fxv "$MISSING" ;;
+        '-Q -- btop') [[ -f $TMP/upgraded ]] ;;
         '-Q brave-bin') [[ $BRAVE == present ]] ;;
-        '-Q -- pacman-contrib') [[ $MIGRATE != yes ]] ;;
+        '-Q -- pacman-contrib') [[ $MIGRATE != yes || -f $TMP/upgraded ]] ;;
         *) return 99 ;;
     esac
 }
@@ -49,7 +58,8 @@ sudo() {
             local answer
             printf 'Remove conflicting package? [y/N] '
             IFS= read -r answer || return 1
-            [[ $answer == y ]] || return 1 ;;
+            [[ $answer == y ]] || return 1
+            touch "$TMP/upgraded" ;;
         *) printf 'Unexpected mock sudo call: %s\n' "$*" >&2; return 99 ;;
     esac
 }
@@ -105,4 +115,14 @@ for profile in ("vanilla", "personal"):
         trace = (Path(tmp) / "trace").read_text().splitlines()
         assert result.returncode == 0 and 'brave' not in trace, (trace, result.stdout)
         assert 'pacdiff' in trace and 'Skipping Brave' in result.stdout, result.stdout
-print("PASS: upgrade prompts, pending state and missing Brave (22 PTY fixtures, both profiles)")
+for profile in ("vanilla", "personal"):
+    for decision in ("y", "n"):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = run_pty(["bash", "-c", FIXTURE, "fixture", str(ROOT), profile,
+                              "routine", tmp, "no", "present", "btop"], (decision + "\ny\n").encode())
+            trace = (Path(tmp) / "trace").read_text().splitlines()
+            upgrades = [line for line in trace if line.startswith('upgrade:')]
+            assert result.returncode == 0 and len(upgrades) == 1, (trace, result.stdout)
+            assert ('btop' in upgrades[0].split()) == (decision == 'y'), trace
+            assert 'Missing official packages' in result.stdout, result.stdout
+print("PASS: upgrade prompts, missing packages and decline guards (26 PTY fixtures)")

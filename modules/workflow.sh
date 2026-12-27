@@ -272,6 +272,7 @@ workflow_update() (
     # Migrate existing installs during the full transaction, never with a partial upgrade.
     if ! pacman -Q -- pacman-contrib >/dev/null 2>&1; then upgrade_targets+=(pacman-contrib); fi
     workflow_news_review || die 'Arch news review incomplete; update stopped before package changes.'
+    migration_packages "$profile" apply upgrade_targets
     sudo_keepalive_start keeper
     trap 'sudo_keepalive_stop keeper; sudo -k >/dev/null 2>&1 || true' EXIT
     trap 'exit 130' INT
@@ -282,6 +283,14 @@ workflow_update() (
         greeter_update "$greeter_mode"
     else
         package_pacman -Syu --needed -- "${upgrade_targets[@]}" || die 'Required system upgrade failed; cannot safely continue.'
+    fi
+    if (( ${#upgrade_targets[@]} )); then
+        pacman -Q -- "${upgrade_targets[@]}" >/dev/null || die 'Requested packages missing after upgrade. Inspect the transaction.'
+    fi
+    local migration_failed=false
+    if ! migration_timers apply "${LOG_FILE%/*}"; then
+        log 'WARNING: Timer migration incomplete. Check systemctl status and retry.'
+        migration_failed=true
     fi
     # All AUR stages run without a background sudo refresh or a cached ticket.
     sudo_keepalive_stop keeper
@@ -330,6 +339,14 @@ workflow_update() (
     fi
     workflow_pacdiff_report
     workflow_noctalia_maintenance "$community_plugins"
+    if ! migration_desktop "$profile" apply; then
+        log 'WARNING: Desktop migration incomplete. Check archcrafted-update --plan and retry.'
+        migration_failed=true
+    fi
+    if [[ $migration_failed == true ]]; then
+        log 'Official upgrade completed with migration warnings. Review the output above.'
+        exit 2
+    fi
     if (( ${#PERSONAL_FAILURES[@]} )) || [[ $unmanaged_failed == true ]]; then
         log 'System update completed with optional package failures; inspect the log and any optional failure report.'
         exit 2

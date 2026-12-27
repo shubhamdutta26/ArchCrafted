@@ -14,6 +14,7 @@ It separates installing a fresh test PC from maintaining a working PC.
 | I want to… | Read this |
 | --- | --- |
 | Install or learn the desktop | [Start here](docs/START-HERE.md) |
+| Bring an older PC up to date | [Migrations and preview](docs/MIGRATIONS.md) |
 | Update my PC or troubleshoot | [Maintenance](docs/MAINTENANCE.md) |
 | Set up update notifications and Noctalia widget | [Smart updater](docs/SMART-UPDATER.md) |
 | Maintain packages and the custom Noctalia Greeter on GitHub | [Package maintenance](docs/PACKAGE-MAINTENANCE.md) |

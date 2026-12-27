@@ -14,6 +14,7 @@ import tempfile
 import tomllib
 
 from install_personal_wallpapers import plan_wallpapers, install_wallpapers
+from cheatsheet_categories import CATEGORY_FILE
 from hypr_stow import HYPR, LUA, owned, without_owned
 
 from desktop_prompt import (atomic_file, prompt_entry, read_file, safe_path, verify_bash,
@@ -55,7 +56,8 @@ NVIM_THEME = ('.config/nvim/colors/archcrafted_nord.lua',
               '.config/nvim/lua/plugins/zz_archcrafted_theme.lua')
 ALLOWED = {*(HYPR + name for name in LUA), NOCT + 'config.toml',
            NOCT + 'arch-desktop.toml', OVERRIDE, FONTCONF, KITTY, XDG_TERMINALS,
-           PACKAGE_BROWSER, *TOOLKIT_FONTS, *NVIM_THEME, '.bashrc'}
+           '.config/mimeapps.list', '.config/environment.d/90-archcrafted-defaults.conf',
+           '.local/share/applications/archcrafted-lazyvim.desktop', CATEGORY_FILE, PACKAGE_BROWSER, *TOOLKIT_FONTS, *NVIM_THEME, '.bashrc'}
 
 
 def check_environment():

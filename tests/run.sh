@@ -694,6 +694,8 @@ fi
 pass 'personal packages manifest, plan, transaction and failure guards'
 bash tests/test-smart-package-updater.sh
 pass 'smart package updates, version filtering and AUR metadata fallback'
+python3 tests/test-migrations.py
+pass 'profile-aware package, timer and desktop migrations'
 python3 tests/test-updater-safety.py
 python3 tests/test-update-confirmation.py
 pass 'interactive full upgrade confirmation and decline guards'

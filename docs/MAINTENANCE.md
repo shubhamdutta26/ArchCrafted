@@ -21,6 +21,8 @@ If moving the checkout, inspect/remove only the old updater symlinks and rerun s
 
 | Command | Behavior |
 | --- | --- |
+| `archcrafted-update --plan` | [Preview local migrations](MIGRATIONS.md) without making changes. |
+| `archcrafted-update --finish` | Review pending desktop files from a logged-out local TTY. |
 | `archcrafted-update` | Full official upgrade, optimized managed package maintenance and interactive additional AUR upgrades. |
 | `archcrafted-update --full` | Full official upgrade and recheck every managed optional/AUR package, retaining greeter fingerprint checks. |
 | `archcrafted-update --rebuild-greeter` | Full upgrade, then force a reviewed personal greeter rebuild; version and downgrade guards still apply. Vanilla profile is rejected; an unreviewed upstream version retains the official fallback. |
