@@ -131,7 +131,7 @@ init_log() {
 # existing symlink or use a directory writable by unprivileged users.
 create_system_backup() {
     local kind=$1 parent=/var/backups metadata owner mode
-    case "$kind" in greeter) kind=greetd ;; firewall) ;; *) die 'Invalid backup type.' ;; esac
+    case "$kind" in greeter) kind=greetd ;; firewall|localsend) ;; *) die 'Invalid backup type.' ;; esac
     if sudo -n test -L "$parent"; then die 'Unsafe backup directory (symlink).'; fi
     if sudo -n test ! -e "$parent"; then
         sudo -n mkdir -p -m 0755 -- "$parent" || die 'Cannot create system backup directory.'

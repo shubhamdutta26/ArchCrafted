@@ -167,8 +167,14 @@ transfer approval. VPN, bridge or nonstandard interface names and IPv6 are not
 covered by the exception. No service autostart is added. Existing personal
 installations can migrate the exact managed firewall using
 `bash scripts/enable-localsend-firewall.sh`, then reboot. The script validates
-and backs up the original rules and refuses unmanaged files. Verify discovery
-and sending/receiving on the intended LAN; client isolation may prevent it.
+the rules and refuses unmanaged files. Before replacing the managed rules, it
+checks that `/var/backups` is a root-owned directory, is not a symlink and
+does not allow group or other users to write. It saves the original rules
+in a private `/var/backups/arch-desktop-localsend.*` directory. Once sudo
+authentication starts, the script clears the terminal's cached sudo authorization
+on exit, including after an error. Your next sudo command may prompt again.
+
+Verify discovery and sending/receiving on the intended LAN; client isolation may prevent it.
 
 ## Inventory and recovery
 
