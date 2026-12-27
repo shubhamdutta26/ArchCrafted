@@ -7,6 +7,11 @@ follow [Start here](START-HERE.md); maintainers should use the
 [PC and GitHub package guide](PACKAGE-MAINTENANCE.md) for file locations,
 recipe reviews and a step-by-step custom greeter maintenance workflow.
 
+## Diagnose a problem
+
+Run `archcrafted-doctor --issues` from a terminal. Use `archcrafted-doctor` for the full report.
+See [Doctor](DOCTOR.md) for installation, focused checks and exit codes.
+
 ## Native updater commands
 
 For a consolidated setup, widget configuration, troubleshooting and final

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from desktop_prompt import safe_path, read_file, atomic_file
 
-NAMES = ('archcrafted-update', 'archcrafted-checkupdates', 'archcrafted-checkrepo')
+NAMES = ('archcrafted-update', 'archcrafted-checkupdates', 'archcrafted-checkrepo', 'archcrafted-doctor')
 UNITS = ('archcrafted-repository-check.service', 'archcrafted-repository-check.timer')
 
 

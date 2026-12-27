@@ -704,6 +704,8 @@ pass 'additional installed AUR upgrades and read-only detection'
 bash tests/test-updater-cli.sh
 python3 tests/test-updater-launchers.py
 pass 'native updater CLI, read-only checks and launcher ownership'
+python3 tests/test-doctor.py
+pass 'read-only doctor, profiles, diagnostics and JSON output'
 python3 tests/test-update-inhibitor.py
 pass 'shared update inhibitor, interactive CLI, fail-closed behavior and exit status'
 python3 tests/test-repository-updates.py

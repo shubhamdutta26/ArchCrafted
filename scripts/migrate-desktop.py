@@ -144,7 +144,8 @@ def defaults_migration(home, mode):
         atomic_file(stamp, version)
 
 
-def reconcile(home, profile, mode, root=ROOT):
+def inspect_files(home, profile, root=ROOT):
+    """Compare current bytes with the checkout without trusting stale pending entries."""
     path = safe_path(home, STATE)
     saved = read_file(path)
     record = json.loads(saved[0]) if saved else {}
@@ -155,8 +156,6 @@ def reconcile(home, profile, mode, root=ROOT):
                                           not re.fullmatch('[a-f0-9]{64}', v)
                                           for v in known.values()):
         raise ValueError('Invalid desktop file fingerprints.')
-    if mode == 'finish':
-        desktop.require_offline()
     desired = candidates(home, profile, root)
     before = {name: desktop.current(home, name) for name in desired}
     changes, conflicts = {}, []
@@ -168,6 +167,13 @@ def reconcile(home, profile, mode, root=ROOT):
             changes[name] = new
         else:
             conflicts.append(name)
+    return path, saved, known, desired, before, changes, conflicts
+
+
+def reconcile(home, profile, mode, root=ROOT):
+    if mode == 'finish':
+        desktop.require_offline()
+    path, saved, known, desired, before, changes, conflicts = inspect_files(home, profile, root)
     pending = set(conflicts) | set(changes)
     for name in conflicts:
         print(f'Local or unknown version preserved by default: {name}')
