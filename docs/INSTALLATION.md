@@ -276,14 +276,24 @@ user profile is applied with `--no-greeter-sync`; use that flag if manually
 reapplying the profile until greeter provisioning and authorization are completed.
 On `--update`, normal Arch upgrades take priority. If the official version is
 still reviewed, the custom greeter is rebuilt only when the reviewed version,
-PKGBUILD or patches, tracked dependency versions, installed executables, or
+PKGBUILD or patches, compiled inputs, installed executables, linkage checks or
 package integrity change; when the trusted record is missing or invalid; or
 when explicitly requested with `archcrafted-update --rebuild-greeter`.
 
-The tracked dependencies are the greeter's installed runtime dependency tree
-(queried with `pactree` from `pacman-contrib`) and the reviewed compiled-in
-inputs `nlohmann-json`, `stb` and `wayland-protocols`. Runtime dependency
-version changes remain a conservative rebuild trigger. Updating build-only
+Fingerprint v3 tracks exact versions of `nlohmann-json`, `stb`,
+`tomlplusplus` and `wayland-protocols` because the build uses their headers
+or generated code. The updater checks the installed runtime tree with
+`pactree` and Pacman. Routine runtime package revisions alone no longer
+trigger a rebuild. After verifying package integrity and matching the trusted
+record, the updater runs `ldd -r` in a clean environment on the greeter,
+compositor and appearance helper. Missing libraries, unresolved symbols and
+failed probes trigger rebuilding. Failure after installation stops the update
+before recording a fingerprint. Inspect the log before logging out.
+This check cannot detect every ABI change, including changed structure layouts
+or libraries loaded dynamically at runtime. Use `archcrafted-update --rebuild-greeter`
+for a known incompatibility that passes the linkage checks.
+
+Updating build-only
 tools such as Meson, Ninja, Git, GnuPG or `base-devel` alone does not trigger a
 rebuild. Those tools are still installed and checked when a build is actually
 required. Keep `GREETER_COMPILED_INPUTS` in `modules/greeter.sh` aligned with
@@ -329,7 +339,7 @@ sudo -v
     source modules/greeter.sh
     inputs=$(greeter_build_inputs) || exit 1
     record=$(greeter_installed_record "$inputs") || exit 1
-    greeter_fingerprint_matches "$record" && greeter_package_intact
+    greeter_package_intact && greeter_fingerprint_matches "$record" && greeter_runtime_compatible
 )
 ```
 

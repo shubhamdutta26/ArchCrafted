@@ -20,6 +20,7 @@ cases = {
     'wrong-artifact': (0, True, True),
     'already-official': (0, True, True),
     'success': (0, False, True),
+    'link-failure': (1, False, False),
     'release-success': (0, False, True),
     'release-fallback': (0, True, True),
     'release-change-during-build': (1, False, False),
@@ -82,13 +83,16 @@ for scenario, (status, fallback, continued) in cases.items():
                     assert trace.count('db-check') == 2, detail
                     expected = '1.7.3-2' if scenario == 'release-fallback' else '1.7.3-1'
                     assert f'Official greeter {expected} restored' in result.stdout, detail
+            if scenario == 'link-failure':
+                assert 'Installed greeter linkage could not be verified' in result.stdout, detail
+                assert not (pathlib.Path(tmp) / 'fingerprint').exists(), detail
             if scenario == 'release-success':
                 assert 'Installed reviewed personal greeter 1.7.3-2.2' in result.stdout, detail
                 assert (pathlib.Path(tmp) / 'installed').read_text().strip() == '1.7.3-2.2', detail
                 assert 'pkgrel=2.2' in (pathlib.Path(tmp) / 'isolated/recipe/PKGBUILD').read_text().splitlines(), detail
                 assert (pathlib.Path(tmp) / 'makepkg-calls').read_text().splitlines() == [
                     '--verifysource --noconfirm', '--cleanbuild --noconfirm'], detail
-            if scenario not in ('success', 'release-success', 'custom-write'):
+            if scenario not in ('success', 'release-success', 'custom-write', 'link-failure'):
                 assert 'custom-install' not in trace, detail
 print('PASS: failed greeter rebuild recovery, AUR continuation, all update modes and fatal guards')
 PY
@@ -153,6 +157,10 @@ greeter_repository_version() {
         printf '%s\n' "$FIXTURE_BASE"
     fi
 }
+greeter_relocations() {
+    [[ $SCENARIO != link-failure ]] || return 1
+    echo 'libc.so.6 => /usr/lib/libc.so.6 (0x1234)'
+}
 greeter_build_inputs() { return 1; } # Force the real rebuild decision.
 vercmp() { printf '1\n'; }
 # shellcheck disable=SC2032
@@ -210,7 +218,7 @@ MOCK
                         /usr/bin/bash -Eeuc "${@: -5:1}" _ "$ROOT/packages/custom/noctalia-greeter" \
                         "${@: -2:1}" "${@: -1}"
                     ;;
-                artifact|wrong-artifact|success|custom-write) return 0 ;;
+                artifact|wrong-artifact|success|link-failure|custom-write) return 0 ;;
                 release-change-during-build) touch "$TMP/repo-changed"; return 7 ;;
                 release-change-before-install) touch "$TMP/repo-changed"; return 0 ;;
                 interrupted) return 130 ;;

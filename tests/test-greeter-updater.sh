@@ -24,6 +24,9 @@ gnupg 1-1
 nlohmann-json 1-1
 stb 1-1
 wayland-protocols 1-1
+tomlplusplus 1-1
+libngtcp2 1.27.0-1
+seatd 0.9.3-1
 glibc 1-1
 libgcc 1-1
 brave-bin 1-1
@@ -36,7 +39,7 @@ pactree() {
         empty) return 0 ;;
         unrelated) printf '%s\n' brave-bin; return 0 ;;
     esac
-    printf '%s\n' noctalia-greeter glibc libgcc
+    printf '%s\n' noctalia-greeter glibc libgcc libngtcp2 seatd tomlplusplus
 }
 # Direct pacman calls are mocked here; privileged calls use the separate sudo mock.
 # shellcheck disable=SC2032
@@ -60,19 +63,20 @@ grep -Fxq 'reviewed 1.7.3-2 1.7.3-2.2' <<< "$(greeter_build_inputs 1.7.3-2 1.7.3
 
 # The original regression: updating build tools or unrelated applications must
 # not change the fingerprint of an already built greeter.
-for package in base-devel git meson ninja gnupg brave-bin; do
+for package in base-devel git meson ninja gnupg brave-bin glibc libgcc; do
     sed -i "s/^$package 1-1$/$package 2-1/" "$TMP/inventory"
     [[ $(greeter_build_fingerprint) == "$base" ]]
     sed -i "s/^$package 2-1$/$package 1-1/" "$TMP/inventory"
 done
-# Changes to runtime dependencies or compiled-in inputs still require a build.
-for package in glibc libgcc nlohmann-json stb wayland-protocols; do
+# Changes to compiled-in inputs still require a build.
+for package in "${GREETER_COMPILED_INPUTS[@]}"; do
     sed -i "s/^$package 1-1$/$package 2-1/" "$TMP/inventory"
     [[ $(greeter_build_fingerprint) != "$base" ]]
     sed -i "s/^$package 2-1$/$package 1-1/" "$TMP/inventory"
 done
 [[ $(greeter_build_fingerprint) == "$base" ]]
 for package in "${GREETER_COMPILED_INPUTS[@]}"; do
+    [[ $package != tomlplusplus ]] || continue
     grep -Fxq "$package" "$ROOT/profiles/personal/packages/greeter-build.txt"
 done
 printf '\n# fixture comment\n' >> "$ROOT/modules/greeter.sh"
@@ -122,16 +126,19 @@ printf '%s\n' "$base" > "$GREETER_FINGERPRINT_FILE"
 chmod 600 "$GREETER_FINGERPRINT_FILE"
 if greeter_fingerprint_matches "$record" > "$TMP/result"; then exit 1; fi
 grep -Fq 'legacy or invalid format' "$TMP/result"
+printf '%s\n' "${record/fingerprint-v3/fingerprint-v2}" > "$GREETER_FINGERPRINT_FILE"
+if greeter_fingerprint_matches "$record" > "$TMP/result"; then exit 1; fi
+grep -Fq 'legacy or invalid format' "$TMP/result"
 greeter_record_fingerprint "$record"
 greeter_fingerprint_matches "$record"
 [[ $(cat "$GREETER_FINGERPRINT_FILE") == "$record" ]]
 # The detailed record reports exact changed package versions, while a changed
 # executable stamp with unchanged inputs gets its own message.
-changed_inputs=${base_inputs/package glibc 1-1/package glibc 2-1}
+changed_inputs=${base_inputs/package stb 1-1/package stb 2-1}
 changed_record=$(printf '%s\n%s\n' "$base" "$changed_inputs")
 if greeter_fingerprint_matches "$changed_record" > "$TMP/result"; then exit 1; fi
-grep -Fq -- '-package glibc 1-1' "$TMP/result"
-grep -Fq -- '+package glibc 2-1' "$TMP/result"
+grep -Fq -- '-package stb 1-1' "$TMP/result"
+grep -Fq -- '+package stb 2-1' "$TMP/result"
 changed_record=$(printf '%064d\n%s\n' 1 "$base_inputs")
 if greeter_fingerprint_matches "$changed_record" > "$TMP/result"; then exit 1; fi
 grep -Fq 'installed executable fingerprint changed' "$TMP/result"
@@ -169,6 +176,30 @@ greeter_installed_stamp() {
 record=$(greeter_installed_record "$(greeter_build_inputs)")
 greeter_record_fingerprint "$record"
 : > "$TMP/build-calls"
+greeter_relocations() {
+    printf '%s\n' "$1" >> "$TMP/checked"
+    printf '%s\n' 'libc.so.6 => /usr/lib/libc.so.6 (0x1234)'
+    if [[ $1 == /usr/bin/noctalia-greeter-compositor ]]; then
+        case ${LINK_MODE:-ok} in
+            missing) echo 'libseat.so.1 => not found' ;;
+            symbol) echo 'undefined symbol: seat_open' >&2 ;;
+            version) echo 'version LIB_2 not found' >&2 ;;
+            failed) return 1 ;;
+        esac
+    fi
+}
+# Reproduce both runtime upgrades from the December 28 update.
+sed -i 's/libngtcp2 1.27.0-1/libngtcp2 1.27.1-1/;s/seatd 0.9.3-1/seatd 0.9.3-2/' "$TMP/inventory"
+greeter_update > "$TMP/result"
+grep -Fq 'skipping rebuild' "$TMP/result"
+[[ ! -s $TMP/build-calls && $(sort -u "$TMP/checked" | wc -l) == 3 ]]
+for mode in missing symbol version failed; do
+    if (LINK_MODE=$mode; greeter_update) > "$TMP/result" 2>&1; then exit 1; fi
+    grep -Fq 'runtime linkage check failed for /usr/bin/noctalia-greeter-compositor' "$TMP/result"
+    grep -Fq 'fixture reached build dependency transaction' "$TMP/result"
+done
+: > "$TMP/build-calls"
+printf '%s\n' 'PASS: libngtcp2 and seatd update skip, unresolved libraries, symbols, versions and failed probes'
 # Test the exact Meson update that caused unnecessary compilation.
 sed -i 's/^meson 1-1$/meson 2-1/' "$TMP/inventory"
 greeter_update > "$TMP/result"
@@ -179,7 +210,7 @@ for scenario in missing changed binary damaged inventory executable legacy versi
     (
         case "$scenario" in
             missing) rm "$GREETER_FINGERPRINT_FILE" ;;
-            changed) sed -i 's/^glibc 1-1$/glibc 2-1/' "$TMP/inventory" ;;
+            changed) sed -i 's/^stb 1-1$/stb 2-1/' "$TMP/inventory" ;;
             binary) BINARY_STAMP=$(printf '%064d' 2) ;;
             damaged) ALTERED=1 ;;
             inventory) TREE_MODE=broken ;;
@@ -203,7 +234,7 @@ for scenario in missing changed binary damaged inventory executable legacy versi
     grep -Fq 'rebuilding' "$TMP/result"
     grep -Fq 'fixture reached build dependency transaction' "$TMP/result"
     # File mutations in a subshell persist; reset for the next scenario.
-    sed -i 's/^glibc 2-1$/glibc 1-1/' "$TMP/inventory"
+    sed -i 's/^stb 2-1$/stb 1-1/' "$TMP/inventory"
     sed -i "s/^noctalia-greeter .*/noctalia-greeter $GREETER_CUSTOM_VERSION/" "$TMP/inventory"
 done
 [[ $(wc -l < "$TMP/build-calls") == 8 ]]
