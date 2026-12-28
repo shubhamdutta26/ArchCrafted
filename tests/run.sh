@@ -39,7 +39,7 @@ bash install.sh --plan > "$TMP/plan.out"
 grep -q 'noctalia-greeter' "$TMP/plan.out"
 grep -q 'kitty' "$TMP/plan.out"
 grep -q 'brave-bin' "$TMP/plan.out"
-for package in gthumb celluloid baobab btop adw-gtk-theme gtk4 gsettings-desktop-schemas; do
+for package in gthumb celluloid baobab btop gnome-calculator adw-gtk-theme gtk4 gsettings-desktop-schemas; do
     grep -Eq "^[[:space:]]+$package$" "$TMP/plan.out"
 done
 grep -Fq 'fstrim.timer' "$TMP/plan.out"
@@ -54,7 +54,7 @@ grep -Fxq 'Desktop profile: vanilla' "$TMP/plan.out"
 grep -Fq 'Fresh updater setup: Weather, World Clock and Arch Updater' "$TMP/plan.out"
 if grep -Fq 'Personal widgets:' "$TMP/plan.out"; then fail 'vanilla plan includes personal widgets'; fi
 bash install.sh --plan --profile personal > "$TMP/personal-plan.out"
-for package in gthumb celluloid baobab btop adw-gtk-theme gtk4 gsettings-desktop-schemas; do
+for package in gthumb celluloid baobab btop gnome-calculator adw-gtk-theme gtk4 gsettings-desktop-schemas; do
     grep -Eq "^[[:space:]]+$package$" "$TMP/personal-plan.out"
 done
 grep -Fxq 'Desktop profile: personal' "$TMP/personal-plan.out"

@@ -146,7 +146,7 @@ assert len(shared_keys) == len(set(shared_keys)), 'duplicate shared shortcuts'
 retained_keys = {canonical_chord(key) for key in retained}
 assert set(shared_keys) - retained_keys == {canonical_chord(key) for key in removed}
 assert not retained_keys.intersection(expanded), 'duplicate retained shared shortcut'
-for key in ('SUPER+L', 'SUPER+ALT+L',
+for key in ('SUPER+ALT+L',
             'SUPER+CTRL+COMMA', 'SUPER+SHIFT+ALT+COMMA'):
     assert canonical_chord(key) not in expanded, f'deferred binding active: {key}'
 # Phase 2.2c.1: monitor-only bindings; exact dispatchers and all ten chords.
@@ -189,7 +189,7 @@ for key, action in essential.items():
     assert any(key == re.sub(r'\s+', '', m.group(1)).upper() and action in line
                for line in binds.splitlines()
                if (m := re.match(r'hl\.bind\("([^"]+)"', line))), f'wrong action for {key}'
-for key in ('SUPER+L', 'SUPER+B', 'SUPER+E', 'SUPER+M', 'SUPER+R'):
+for key in ('SUPER+B', 'SUPER+E', 'SUPER+M', 'SUPER+R'):
     assert key not in normalized, f'old shortcut remains: {key}'
 # Phase 2.3: verify each panel opens without changing hardware state.
 panels = {
@@ -333,9 +333,10 @@ for key, command in capture_notifications.items():
 assert 'notification-clear-history' not in binds
 for key in ('SUPER+CTRL+COMMA', 'SUPER+ALT+COMMA', 'SUPER+SHIFT+ALT+COMMA', 'SUPER+CTRL+PRINT', 'ALT+SHIFT+D'):
     assert key not in normalized, f'deferred or retired shortcut unexpectedly assigned: {key}'
-# Phase 2.8: native calculator and activity panel, with no optional apps.
+# Keep the physical Calculator key on Noctalia.
+assert normalized.count('SUPER+SHIFT+Q') == 1
+assert 'hl.bind("SUPER + SHIFT + Q", hl.dsp.exec_cmd("gnome-calculator"))' in binds
 optional = {
-    'SUPER + SHIFT + Q': 'panel-toggle launcher /calc',
     'XF86Calculator': 'panel-toggle launcher /calc',
     'SUPER + SHIFT + T': 'panel-toggle control-center system',
 }

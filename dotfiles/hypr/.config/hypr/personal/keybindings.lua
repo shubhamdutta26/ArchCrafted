@@ -62,8 +62,7 @@ hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("gtk-launch positron"), { descripti
 hl.bind("SUPER + SHIFT + K", hl.dsp.exec_cmd("gtk-launch zettlr"), { description = "Open Zettlr" })
 hl.bind("SUPER + SHIFT + Z", hl.dsp.exec_cmd("gtk-launch zotero"), { description = "Open Zotero" })
 
--- Phase 2.8: native calculator and activity monitor; no optional app dependencies.
-hl.bind("SUPER + SHIFT + Q", hl.dsp.exec_cmd("noctalia msg panel-toggle launcher /calc"), { description = "Open calculator" })
+hl.bind("SUPER + SHIFT + Q", hl.dsp.exec_cmd("gnome-calculator"), { description = "Open GNOME Calculator" })
 hl.bind("XF86Calculator", hl.dsp.exec_cmd("noctalia msg panel-toggle launcher /calc"), { description = "Open calculator" })
 hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd("noctalia msg panel-toggle control-center system"), { description = "Open activity monitor" })
 
@@ -92,12 +91,48 @@ hl.bind("SUPER + T", function()
     -- resize a tiled window or a different window if the transition fails.
     local active = hl.get_active_window()
     if not active or active.address ~= window.address or not active.floating then return end
+    -- Restore the calculator's portrait shape when returning from tiling.
+    if active.class == "org.gnome.Calculator" then
+        w, h = 420, 600
+    end
     hl.dispatch(hl.dsp.window.resize({ x = w, y = h, relative = false }))
     hl.dispatch(hl.dsp.window.center())
 end, { description = "Toggle centered floating window" })
 
 -- Phase 2.2a: fullscreen and window navigation.
--- Retain the existing dwindle split and pseudo actions until layout review.
+-- Keep the global default and monitor assignments intact. Never target the
+-- workspace behind a visible scratchpad.
+local function regular_workspace()
+    if hl.get_active_special_workspace() then return end
+    local ws = hl.get_active_workspace()
+    if ws and ws.id > 0 then return ws end
+end
+
+local function toggle_layout()
+    local ws = regular_workspace()
+    if not ws then return end
+    local next_layout = { dwindle = "scrolling", scrolling = "dwindle" }
+    local layout = next_layout[ws.tiled_layout]
+    if layout then
+        hl.workspace_rule({ workspace = tostring(ws.id), layout = layout })
+    end
+end
+
+local function scrolling_action(message)
+    return function()
+        local ws = regular_workspace()
+        if ws and ws.tiled_layout == "scrolling" then
+            hl.dispatch(hl.dsp.layout(message))
+        end
+    end
+end
+
+hl.bind("SUPER + L", toggle_layout, { description = "Toggle Dwindle / Scrolling on this workspace" })
+hl.bind("SUPER + CTRL + mouse_up", scrolling_action("focus l"), { description = "Scrolling: focus left column" })
+hl.bind("SUPER + CTRL + mouse_down", scrolling_action("focus r"), { description = "Scrolling: focus right column" })
+hl.bind("SUPER + ALT + bracketleft", scrolling_action("colresize -conf"), { description = "Scrolling: narrower column preset" })
+hl.bind("SUPER + ALT + bracketright", scrolling_action("colresize +conf"), { description = "Scrolling: wider column preset" })
+
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo(), { description = "Toggle pseudotiling" })
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Toggle split orientation" }) -- dwindle only
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }), { description = "Toggle fullscreen" })

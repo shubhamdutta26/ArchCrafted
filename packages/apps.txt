@@ -35,5 +35,7 @@ gthumb
 celluloid
 baobab
 btop
+# Scientific calculator
+gnome-calculator
 # LazyVim clipboard integration uses wl-clipboard from desktop.txt.
 # Neovim, udisks2 and xdg-utils are already listed in other manifests.

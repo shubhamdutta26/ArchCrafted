@@ -37,7 +37,7 @@ unchanged. The migration leaves existing explicit choices in place.
 
 ## Everyday applications and theme synchronization
 
-The shared application manifest installs gThumb, Celluloid, Baobab and btop
+The shared application manifest installs gThumb, Celluloid, Baobab, GNOME Calculator and btop
 in fresh vanilla and personal installations. gThumb may appear as
 **Thumbnails** and supports crop, resize, rotation and color adjustments.
 Celluloid is the media player, Baobab analyzes disk usage, and btop monitors

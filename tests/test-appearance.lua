@@ -1,4 +1,5 @@
 -- Evaluate the actual profile settings with a minimal Hyprland API.
+local calculator
 local settings, scratchpad
 hl = {
     config = function(options) settings = options end,
@@ -6,6 +7,7 @@ hl = {
         if rule.workspace == "special:magic" then scratchpad = rule end
     end,
     window_rule = function(rule)
+        if rule.name == "archcrafted-gnome-calculator" then calculator = rule end
         if rule.match.workspace == "special:magic" then
             assert(rule.border_size == nil and rule.border_color == nil)
         end
@@ -13,6 +15,9 @@ hl = {
 }
 dofile(arg[1] .. "/personal/appearance.lua")
 dofile(arg[1] .. "/personal/rules.lua")
+assert(calculator and calculator.float and calculator.center)
+assert(calculator.match.class == "^org[.]gnome[.]Calculator$")
+assert(calculator.size[1] == "420" and calculator.size[2] == "600")
 local geometry, decor = settings.general, settings.decoration
 assert(geometry.gaps_in * 2 == geometry.gaps_out and geometry.gaps_out == 10)
 assert(geometry.border_size == 2 and decor.rounding == 0)

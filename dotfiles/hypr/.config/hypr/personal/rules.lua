@@ -40,6 +40,15 @@ hl.window_rule({
 -- })
 -- overlayLayerRule:set_enabled(false)
 
+-- Set only the initial geometry. Super+T can still tile this window.
+hl.window_rule({
+    name = "archcrafted-gnome-calculator",
+    match = { class = "^org[.]gnome[.]Calculator$" },
+    float = true,
+    center = true,
+    size = { "420", "600" },
+})
+
 -- Hyprland-run windowrule
 hl.window_rule({
     name  = "move-hyprland-run",
