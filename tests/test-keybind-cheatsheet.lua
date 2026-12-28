@@ -82,6 +82,36 @@ else
     assert(bindings['SUPER+0'].opts.description == 'Focus workspace 10')
     assert(bindings['XF86AUDIORAISEVOLUME'].opts.repeating and bindings['XF86AUDIORAISEVOLUME'].opts.locked)
     assert(bindings['SUPER+MOUSE:272'].opts.mouse)
+    local ws, special, rule, message = { id = 6, tiled_layout = 'dwindle' }
+    hl.get_active_workspace = function() return ws end
+    hl.get_active_special_workspace = function() return special end
+    hl.workspace_rule = function(value) rule = value end
+    hl.dispatch = function(value)
+        assert(value.action == 'dsp.layout')
+        message = value.args[1]
+    end
+    local function press(key) bindings[canonical(key)].action() end
+    local actions = {
+        ['SUPER+CTRL+mouse_up'] = 'focus l', ['SUPER+CTRL+mouse_down'] = 'focus r',
+        ['SUPER+ALT+bracketleft'] = 'colresize -conf',
+        ['SUPER+ALT+bracketright'] = 'colresize +conf',
+    }
+    for key in pairs(actions) do press(key) end
+    assert(message == nil)
+    press('SUPER+L')
+    assert(rule.workspace == '6' and rule.layout == 'scrolling' and not rule.monitor)
+    ws.tiled_layout = rule.layout
+    for key, expected in pairs(actions) do
+        press(key)
+        assert(message == expected, key)
+    end
+    press('SUPER+L')
+    assert(rule.workspace == '6' and rule.layout == 'dwindle')
+    special, rule, message = {}, nil, nil
+    press('SUPER+L')
+    for key in pairs(actions) do press(key) end
+    assert(not rule and not message)
+    assert(bindings['CTRL+SUPER+L'].action.args[1] == 'noctalia msg session lock')
     local n = 0
     for _ in pairs(bindings) do n = n + 1 end
     print('PASS: ' .. n .. ' personal shortcuts have native descriptions; shared help and flags verified')

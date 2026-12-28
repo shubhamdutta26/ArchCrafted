@@ -30,7 +30,7 @@ class DefaultAppsTests(unittest.TestCase):
 
     def test_shared_app_packages_and_templates(self):
         manifest = (ROOT / 'packages/apps.txt').read_text().splitlines()
-        for name in ('gthumb', 'celluloid', 'baobab', 'btop'):
+        for name in ('gthumb', 'celluloid', 'baobab', 'btop', 'gnome-calculator'):
             self.assertEqual(manifest.count(name), 1)
         for rel in ('config/noctalia/arch-desktop.toml', 'profiles/personal/noctalia/config.toml'):
             theme = tomllib.loads((ROOT / rel).read_text())['theme']

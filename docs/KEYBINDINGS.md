@@ -97,6 +97,9 @@ for deployment, including the previous local test implementation.
 | Super+F | Toggle fullscreen |
 | Super+Ctrl+F | Client fullscreen inside the existing tile (app support varies) |
 | Alt+Tab / Alt+Shift+Tab | Cycle next / previous window |
+| Super+L | Toggle Dwindle and Scrolling on the current numbered workspace |
+| Super+Ctrl+Wheel up / down | Focus the left / right column in Scrolling |
+| Super+Alt+[ / ] | Cycle to the narrower / wider column preset in Scrolling |
 | Super+P | Toggle pseudotiling |
 | Super+J | Toggle split orientation (Dwindle only) |
 | Super+Left Mouse (drag) | Move window |
@@ -112,7 +115,15 @@ for deployment, including the previous local test implementation.
 
 Numbered workspaces retain Hyprland global IDs, not Omarchy's monitor-local
 numbering. Cross-monitor swaps and client fullscreen depend on layout and app
-behavior. Full-width and layout cycling are deferred.
+behavior. Full-width mode remains deferred.
+
+To try Scrolling, press Super+L on an empty workspace and open three terminals
+with Super+Enter. Hold Super+Ctrl and roll the wheel to move between columns.
+A single column fills the display. With several columns, the bracket shortcuts
+cycle through the width presets. Super+L returns to Dwindle. The switch is
+temporary and resets on a configuration reload or new session. Close the
+scratchpad before switching. Super+Ctrl+L still locks the personal session.
+The vanilla profile keeps Super+L for locking.
 
 ## Multiple monitor management
 
@@ -191,7 +202,7 @@ require corresponding devices and services. Power needs UPower or
 power-profiles-daemon; the System tab requires the system monitor service to be
 enabled in Noctalia. Hidden or unavailable tabs may fall back to another tab.
 These bindings open panels, not radio, power or other hardware toggles.
-Layout cycling remains deferred; monitor movement, focus, zoom and scaling are separate shortcuts.
+Monitor movement, focus, zoom and scaling are separate shortcuts.
 See [Noctalia 5.7 Control Center](https://docs.noctalia.dev/noctalia/v5.7.0/control-center/).
 
 ## Clipboard
@@ -237,7 +248,7 @@ These media keys remain available while locked, as in the previous profile.
 Brightness needs a supported writable display backlight and may be quantized by
 hardware. The 5% minimum shortcut is not a global brightness floor. Playback
 requires an application exposing MPRIS; player cycling needs multiple players.
-Keyboard backlight, touchpad toggle, audio output cycling and layout cycling
+Keyboard backlight, touchpad toggle and audio output cycling
 are deferred. See [system controls](https://docs.noctalia.dev/noctalia/v5.7.0/ipc/system-controls/)
 and [media IPC](https://docs.noctalia.dev/noctalia/v5.7.0/ipc/media-and-ui/).
 
@@ -294,21 +305,21 @@ made; no new dependencies. The vanilla profile remains unchanged.
 
 | Shortcut | Action |
 | --- | --- |
-| Super + Shift + Q | Open Noctalia launcher in calculator mode (`/calc`) |
-| Calculator key (XF86Calculator) | Same calculator mode, when present |
+| Super + Shift + Q | Open GNOME Calculator |
+| Calculator key (XF86Calculator) | Open Noctalia calculator mode (`/calc`) |
 | Super + Shift + T | Open Noctalia system/activity panel (same panel as Super + Ctrl + H) |
 
-The calculator uses the default launcher provider prefix `/calc` and the
-activity panel uses the already enabled Noctalia system monitoring service.
-No new packages or plugins are installed. These are native alternatives to
-Omacalc and btop, not exact replacements. The calculator shortcut assumes
-Noctalia's default provider prefix; custom prefixes require updating the bind.
+GNOME Calculator comes with both installation profiles. The personal profile binds Super + Shift + Q to `gnome-calculator`.
+New GNOME Calculator windows open centered and floating (420 × 600 logical pixels).
+With the calculator focused, press Super + T to tile it. Press it again to
+restore the centered portrait size. You can resize it freely while floating.
+The activity panel uses Noctalia’s system monitoring service.
 Optional apps, terminal working-directory detection, advanced
 layout cycling, reminders and OCR remain deferred.
 
 ## Deferred and disabled shortcuts
 
-These are intentionally not active: layout cycling (Super+L / Super+Alt+L),
+These are intentionally not active: advanced layout cycling (Super+Alt+L),
 full-width mode, sticky floating windows,
 saved window widths, fullscreen scratchpad, monitor-local workspace numbering,
 keyboard backlight and touchpad controls, audio-output cycling, notification
