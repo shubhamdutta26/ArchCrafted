@@ -273,8 +273,11 @@ installing `pacman-contrib` can change the dependency fingerprint method and
 trigger another one-time rebuild. A subsequent unchanged run should report
 `Reviewed personal greeter ... is current; skipping rebuild.` The fingerprint
 is root-owned at `/var/lib/archcrafted-greeter.fingerprint` (mode 0600).
-Changes to reviewed build inputs, tracked dependency versions, installed
-executables or failed integrity checks can trigger rebuilding. An incomplete
+The first update from v2 rebuilds once to establish the v3 record.
+Changes to reviewed sources, compiled inputs or installed executables
+trigger rebuilding, as do failed integrity or runtime linkage checks.
+Routine runtime package updates alone no longer trigger compilation.
+See [installation](INSTALLATION.md) for linkage check limits. An incomplete
 `pactree` inventory cannot authorize a skip. Unreviewed
 upstream greeter versions retain the official fallback; do not downgrade or
 bypass the guard to keep appearance features. Ordinary integer Arch package

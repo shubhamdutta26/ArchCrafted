@@ -44,32 +44,45 @@ greeter_prepare_build_dependencies() {
     required_package_stage prepared "$ROOT/profiles/personal/packages/greeter-build.txt"
 }
 
-# Track installed runtime dependencies and reviewed sources compiled into the
-# binary. Build-only tools (Git, Meson, Ninja, base-devel, GnuPG) are still
-# installed when needed, but updating them cannot change an existing binary.
-# Keep this list aligned with the compiled-in makedepends in PKGBUILD.
-GREETER_COMPILED_INPUTS=(nlohmann-json stb wayland-protocols)
+# Track headers and generated code by version, including tomlplusplus from
+# depends. Check dynamic linkage separately against the installed binaries.
+GREETER_COMPILED_INPUTS=(nlohmann-json stb tomlplusplus wayland-protocols)
 
 greeter_dependency_inventory() {
-    local tree inventory
-    local -a dependencies=()
-
-    tree=$(LC_ALL=C pactree -lu -- noctalia-greeter) || {
-        printf '%s\n' 'Cannot resolve greeter runtime dependencies.' >&2
-        return 1
-    }
-    # Do not accept an empty or unrelated tree, or fall back to all packages.
+    local tree inventory package
+    local -a dependencies
+    tree=$(LC_ALL=C pactree -lu -- noctalia-greeter) || return 1
     grep -Fxq noctalia-greeter <<< "$tree" || return 1
-    mapfile -t dependencies < <(
-        printf '%s\n' "$tree" "${GREETER_COMPILED_INPUTS[@]}" |
-            LC_ALL=C sort -u
-    )
-    inventory=$(LC_ALL=C pacman -Q -- "${dependencies[@]}") || return 1
-    [[ -n $inventory ]] || return 1
+    grep -Fxq glibc <<< "$tree" || return 1
+    mapfile -t dependencies <<< "$tree"
+    # Keep the installed-tree guard without recording transitive versions.
+    LC_ALL=C pacman -Q -- "${dependencies[@]}" >/dev/null || return 1
+    inventory=$(LC_ALL=C pacman -Q -- "${GREETER_COMPILED_INPUTS[@]}") || return 1
+    for package in "${GREETER_COMPILED_INPUTS[@]}"; do
+        grep -Eq "^$package [^[:space:]]+$" <<< "$inventory" || return 1
+    done
+    printf '%s\n' "$inventory" | LC_ALL=C sort -u | awk '{print "package " $0}'
+}
 
-    printf '%s\n' "$inventory" |
-        LC_ALL=C sort -u |
-        awk '$1 != "noctalia-greeter" {print "package " $0}'
+# Only inspect verified installed ELF programs, never a downloaded artifact.
+# Run as the updating user without session library overrides.
+greeter_relocations() {
+    /usr/bin/env -i PATH=/usr/bin LC_ALL=C /usr/bin/ldd -r "$1"
+}
+
+greeter_runtime_compatible() {
+    local binary report
+    for binary in /usr/bin/noctalia-greeter /usr/bin/noctalia-greeter-compositor \
+        /usr/bin/noctalia-greeter-apply-appearance; do
+        # ldd can return success even for missing libraries or symbols.
+        if ! report=$(greeter_relocations "$binary" 2>&1) ||
+            [[ $report != *' => /'* ]] ||
+            grep -Eiq 'not found|undefined symbol|symbol lookup error|relocation error|cannot open|wrong ELF|no version information|different size' <<< "$report"; then
+            log "Greeter runtime linkage check failed for $binary."
+            log_detail "$report"
+            return 1
+        fi
+    done
 }
 
 # The fingerprint describes the actual build inputs, not the updater source
@@ -84,7 +97,7 @@ greeter_build_inputs() (
         packages/custom/noctalia-greeter/noctalia-greeter-session-theme.patch) || return 1
     inventory=$(greeter_dependency_inventory) || return 1
     [[ -n $inventory ]] || return 1
-    printf '%s\n' 'archcrafted-greeter-fingerprint-v2' \
+    printf '%s\n' 'archcrafted-greeter-fingerprint-v3' \
         "reviewed $base $custom" "$recipe" "$inventory"
 )
 
@@ -124,7 +137,7 @@ greeter_installed_record() (
 greeter_record_valid() {
     local digest=${1%%$'\n'*} inputs=${1#*$'\n'}
     [[ $digest =~ ^[a-f0-9]{64}$ &&
-        $inputs == archcrafted-greeter-fingerprint-v2$'\n'* ]]
+        $inputs == archcrafted-greeter-fingerprint-v3$'\n'* ]]
 }
 
 greeter_fingerprint_matches() {
@@ -233,7 +246,11 @@ greeter_install_custom() (
             log 'Greeter installed executable fingerprint unavailable; rebuilding.'
         elif ! greeter_package_intact; then
             log 'Greeter package integrity check failed; rebuilding.'
-        elif greeter_fingerprint_matches "$record"; then
+        elif ! greeter_fingerprint_matches "$record"; then
+            : # The fingerprint check logged the rebuild reason.
+        elif ! greeter_runtime_compatible; then
+            log 'Greeter runtime linkage could not be verified; rebuilding.'
+        else
             log_detail "Reviewed personal greeter $custom is current; skipping rebuild."
             if [[ ${update_display:-false} == true ]]; then
                 log "Login screen verified. ArchCrafted uses a custom version ($custom), so Pacman may report it as newer than $repo."
@@ -335,6 +352,7 @@ greeter_install_custom() (
         die 'Custom greeter package transaction failed; stop and inspect.'
     [[ $(pacman -Q noctalia-greeter) == "$candidate" ]] || die 'Custom greeter installation failed.'
     greeter_package_intact || die 'Custom greeter package integrity check failed.'
+    greeter_runtime_compatible || die 'Installed greeter linkage could not be verified. Inspect the log before logging out.'
     after=$(greeter_build_inputs "$repo" "$custom") || after=''
     if [[ -z $inputs || -z $after ]]; then
         log 'WARNING: Greeter input inventory unavailable; verified fingerprint not recorded.'
