@@ -47,7 +47,10 @@ assert 'enable_hyprcursor = false' in env and 'sync_gsettings_theme = true' in e
 assert env.count('if /usr/bin/protonvpn-app;') == 1
 assert '[ -x /usr/bin/protonvpn-app ]' in env
 assert env.index('dbus-update-activation-environment') < env.index('gdbus call') < env.index('if /usr/bin/protonvpn-app;')
-assert env.count('hl.on("hyprland.start"') == 1
+assert env.count('hl.on("hyprland.start"') == 2
+assert 'systemctl --user start archcrafted-fcitx5.service' in env
+assert 'systemctl --user stop archcrafted-fcitx5.service' in env
+assert 'hl.env("GTK_IM_MODULE"' not in env and 'hl.env("QT_IM_MODULE"' not in env
 assert 'hl.on("hyprland.start"' in env
 assert all('protonvpn-app' not in (p / f'hypr/arch-desktop/{module}.lua').read_text() for module in ('integration', 'applications', 'services'))
 for toolkit in ('gtk-3.0', 'gtk-4.0'):

@@ -65,6 +65,7 @@ printf '%s\\n' "${targets_for_test[@]}" > "$HOME/set" """
                 else:
                     self.assertIn('kitty', items)
                     self.assertEqual('qt6ct' in items, profile == 'personal')
+                    self.assertEqual('fcitx5' in items, profile == 'personal')
                     self.assertFalse({'git','btop','brave-bin','zotero','vulkan-nouveau'} & set(items))
         self.assertNotEqual(self.shell('pacman() { return 1; }; migration_missing vanilla').returncode, 0)
 
@@ -137,8 +138,14 @@ migration_timers apply "$HOME" """
         with patch.object(m.desktop, 'require_offline', side_effect=ValueError('Desktop running')):
             with self.assertRaisesRegex(ValueError, 'Ctrl\\+Alt\\+F3'):
                 m.reconcile(self.home, 'personal', 'finish', self.root)
-        with patch.object(m.desktop, 'require_offline'), contextlib.redirect_stdout(io.StringIO()) as out:
-            m.reconcile(self.home, 'personal', 'finish', self.root)
+        reconcile = m.reconcile
+        with patch.object(m.desktop, 'require_offline'), \
+             patch.object(m.desktop, 'check_environment', return_value=self.home), \
+             patch.object(m, 'reconcile', side_effect=lambda home, profile, mode:
+                          reconcile(home, profile, mode, self.root)), \
+             patch.dict(os.environ, {'XDG_DATA_HOME': str(self.home / '.local/share')}), \
+             contextlib.redirect_stdout(io.StringIO()) as out:
+            m.main('personal', 'finish')
         self.assertIn('Desktop review complete', out.getvalue())
         self.assertIn('Ctrl+Alt+F1', out.getvalue())
         self.assertNotIn('log out', out.getvalue())
@@ -189,6 +196,37 @@ migration_timers apply "$HOME" """
             answer.assert_called_once()
         self.assertEqual((self.home / '.local/bin/archcrafted-update').resolve(),
                          ROOT / 'scripts/archcrafted-update.sh')
+
+    def test_wayland_migration_preview_and_one_time_apply(self):
+        compat = m.load_script('app-compat')
+        system = self.home / 'system-apps'
+        system.mkdir()
+        (system / 'zettlr.desktop').write_bytes(b'Exec=zettlr %U\n')
+        real_plan = compat.plan
+        private = self.home / '.XCompose'
+        private.write_bytes(b'private fixture')
+        with patch.object(m, 'load_script', return_value=compat), \
+             patch.object(compat, 'plan', side_effect=lambda home: real_plan(home, system)), \
+             patch.object(compat, 'fcitx_available', return_value=True), \
+             patch.object(m, 'ask', return_value=True) as consent:
+            m.wayland_migration(self.home, 'vanilla', 'apply')
+            self.assertFalse((self.home / '.config').exists())
+            m.wayland_migration(self.home, 'personal', 'plan')
+            m.wayland_migration(self.home, 'personal', 'apply')
+            consent.assert_not_called()
+            self.assertFalse((self.home / '.config').exists())
+            env = self.home / m.WAYLAND_ENV
+            m.atomic_file(env, ((ROOT / 'dotfiles/hypr' / m.WAYLAND_ENV).read_bytes(), 0o600))
+            m.wayland_migration(self.home, 'personal', 'finish')
+            stamp = self.home / m.WAYLAND_STAMP
+            self.assertTrue(stamp.exists())
+            self.assertTrue((self.home / compat.UNIT).exists())
+            self.assertEqual(private.read_bytes(), b'private fixture')
+            flag = self.home / '.config/brave-flags.conf'
+            flag.write_bytes(compat.LEGACY + b'\n')
+            m.wayland_migration(self.home, 'personal', 'apply')
+            self.assertEqual(flag.read_bytes(), compat.LEGACY + b'\n')
+            consent.assert_called_once()
 
     def test_missing_defaults_preserve_user_choice(self):
         mime = self.home / '.config/mimeapps.list'

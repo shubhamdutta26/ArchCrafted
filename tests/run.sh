@@ -58,6 +58,8 @@ for package in gthumb celluloid baobab btop gnome-calculator adw-gtk-theme gtk4 
     grep -Eq "^[[:space:]]+$package$" "$TMP/personal-plan.out"
 done
 grep -Fxq 'Desktop profile: personal' "$TMP/personal-plan.out"
+grep -Eq '^[[:space:]]+fcitx5$' "$TMP/personal-plan.out"
+if grep -Eq '^[[:space:]]+fcitx5$' "$TMP/plan.out"; then fail 'vanilla plan includes personal input method'; fi
 grep -Fq 'fstrim.timer' "$TMP/personal-plan.out"
 grep -Fq 'paccache.timer' "$TMP/personal-plan.out"
 grep -Fq 'Personal widgets: Tailscale and Home Assistant' "$TMP/personal-plan.out"
@@ -240,6 +242,7 @@ python3 tests/test-personal-shell.py
 pass 'personal Bash integration and preservation tests'
 python3 tests/test-lazyvim-theme.py
 python3 tests/test-app-compat.py
+python3 tests/test-fcitx5-startup.py
 python3 tests/test-personal-dotfiles.py
 bash tests/test-lazyvim-profile.sh
 pass 'personal LazyVim and Strata startup template recovery'
@@ -541,7 +544,7 @@ cmp -s "$TMP/vanilla-user-setup" "$TMP/expected-vanilla-user-setup"
     WORKFLOW_GREETER_MODE=custom
     workflow_user_setup personal
 ) > "$TMP/personal-user-setup"
-printf '%s\n' 'python:install-personal-fonts.py' 'python:install-personal-cursor.py' 'Applying personal desktop profile before first login.' 'bash:apply-desktop.sh:--apply:--require-lazyvim' 'python:app-compat.py' 'python:personal-dotfiles.py' 'python:provision-updater-widget.py' >> "$TMP/expected-user-setup"
+printf '%s\n' 'python:install-personal-fonts.py' 'python:install-personal-cursor.py' 'Applying personal desktop profile before first login.' 'bash:apply-desktop.sh:--apply:--require-lazyvim' 'python:personal-dotfiles.py' 'python:app-compat.py' 'python:provision-updater-widget.py' >> "$TMP/expected-user-setup"
 cmp -s "$TMP/personal-user-setup" "$TMP/expected-user-setup"
 (
     python3() { :; }

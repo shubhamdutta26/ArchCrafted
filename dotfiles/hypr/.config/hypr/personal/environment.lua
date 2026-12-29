@@ -32,3 +32,30 @@ hl.on("hyprland.start", function()
         exit 1
     ']])
 end)
+
+-- Start the supervised Compose input method after the session environment is
+-- imported. Keep GTK/Qt/SDL input modules and application backends unforced.
+-- The service is personal-only and never launched from the greeter or a TTY.
+hl.on("hyprland.start", function()
+    hl.exec_cmd([=[sh -c '
+        [ ! -e "$HOME/.config/archcrafted/disable-fcitx5" ] || exit 0
+        [ -x /usr/bin/fcitx5 ] && [ -r "$HOME/.XCompose" ] &&
+            [ -f "$HOME/.config/systemd/user/archcrafted-fcitx5.service" ] || exit 0
+        for attempt in 1 2 3 4 5; do
+            if [ -n "${WAYLAND_DISPLAY:-}" ] &&
+                timeout 5s dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP DISPLAY &&
+                timeout 5s systemctl --user daemon-reload &&
+                timeout 15s systemctl --user start archcrafted-fcitx5.service &&
+                timeout 5s systemctl --user is-active --quiet archcrafted-fcitx5.service; then
+                exit 0
+            fi
+            sleep 2
+        done
+        logger -t archcrafted-startup "Compose input method did not start; inspect archcrafted-fcitx5.service."
+        exit 1
+    ']=])
+end)
+
+hl.on("hyprland.shutdown", function()
+    hl.exec_cmd("systemctl --user stop archcrafted-fcitx5.service")
+end)

@@ -13,7 +13,7 @@ import sys
 import tempfile
 import tomllib
 
-from desktop_prompt import atomic_file, read_file, safe_path, write_changes
+from desktop_prompt import atomic_file, read_file, safe_path, write_changes, locked_state
 from hypr_stow import FILES, HYPR, owned, sources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -142,6 +142,48 @@ def defaults_migration(home, mode):
             raise ValueError(f'Application defaults verification failed. Check {backup}.')
     if changes:
         atomic_file(stamp, version)
+
+
+WAYLAND_STAMP = '.local/state/arch-desktop/migrations/005-native-wayland'
+WAYLAND_ENV = HYPR + 'personal/environment.lua'
+
+
+def wayland_migration(home, profile, mode):
+    """One reviewed personal migration; do not undo a later XWayland opt-out."""
+    if profile != 'personal' or read_file(safe_path(home, WAYLAND_STAMP)):
+        return
+    # Never create or regenerate the user's public/private Compose data here.
+    if not safe_path(home, '.XCompose').is_file():
+        print('Native Wayland migration deferred: personal Compose file unavailable.')
+        return
+    app = load_script('app-compat')
+    try:
+        changes = app.plan(home)
+    except (OSError, ValueError) as exc:
+        print(f'Native Wayland migration deferred: {exc}')
+        return
+    for name in changes:
+        print(f'Proposed native Wayland update: {name}')
+    if mode == 'plan':
+        print('Fcitx5 and the updated personal environment.lua are required before switching launchers.')
+        return
+    if not app.fcitx_available():
+        print('Native Wayland migration deferred: include fcitx5 in the full package upgrade.')
+        return
+    if not owned(home, ROOT):
+        env = desktop.current(home, WAYLAND_ENV)
+        source = read_file(ROOT / 'dotfiles/hypr' / WAYLAND_ENV)
+        if not env or env[0] != source[0]:
+            print('Native Wayland migration deferred: deploy personal/environment.lua via archcrafted-update --finish.')
+            return
+    if changes and not ask('Back up and switch selected apps to native Wayland with Fcitx5?'):
+        return
+    with locked_state(home, app.state_dir(home)):
+        if app.plan(home) != changes:
+            raise ValueError('Application compatibility files changed during review. Retry.')
+        app.apply(home, changes)
+    atomic_file(safe_path(home, WAYLAND_STAMP), (b'complete\n', 0o600))
+    print('Native Wayland setup complete. Sign out and back in, then test Compose and the selected apps.')
 
 
 def bar_update(home):
@@ -413,7 +455,6 @@ def reconcile(home, profile, mode, root=ROOT):
             print(f'Kept your existing files: {len(pending)}. You can review them later with archcrafted-update --plan.')
         else:
             print('Desktop review complete. No desktop changes are pending.')
-        print('Type exit, then press Ctrl+Alt+F1 to return to the login screen on most PCs.')
 
 
 def main(profile, mode):
@@ -428,6 +469,9 @@ def main(profile, mode):
         if mode != 'finish':
             launchers_migration(home, mode)
             defaults_migration(home, mode)
+        wayland_migration(home, profile, mode)
+        if mode == 'finish':
+            print('Type exit, then press Ctrl+Alt+F1 to return to the login screen on most PCs.')
 
 
 if __name__ == '__main__':

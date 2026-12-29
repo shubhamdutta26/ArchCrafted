@@ -1,0 +1,17 @@
+[Unit]
+Description=ArchCrafted personal Compose input method
+PartOf=graphical-session.target
+ConditionPathExists=%h/.XCompose
+ConditionPathExists=!%h/.config/archcrafted/disable-fcitx5
+ConditionEnvironment=WAYLAND_DISPLAY
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=dbus
+BusName=org.fcitx.Fcitx5
+TimeoutStartSec=10s
+Environment=XCOMPOSEFILE=%h/.XCompose
+ExecStart=/usr/bin/fcitx5 -D --disable clipboard
+Restart=on-failure
+RestartSec=3s

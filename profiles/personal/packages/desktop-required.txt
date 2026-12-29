@@ -4,3 +4,5 @@ noto-fonts-emoji
 noto-fonts-cjk
 qt5ct
 qt6ct
+# Native Wayland input method for the personal scientific Compose table.
+fcitx5

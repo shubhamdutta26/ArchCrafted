@@ -44,7 +44,7 @@ All filenames are relative to `scripts/`. Preview commands do not change live co
 
 | Script | Purpose | When / effects | Usage or options |
 |---|---|---|---|
-| `app-compat.py` | Adds reviewed X11/Ozone compatibility flags to Brave, Zettlr, Positron and RStudio for XCompose compatibility using user-owned configuration/launcher overrides. | Personal install; preview by default. | `python3 scripts/app-compat.py`; `--apply` |
+| `app-compat.py` | Migrates selected browsers and Electron apps to native Wayland with Fcitx5 Compose support; preserves private Compose data and backs up user-owned flags, launcher overrides and the service. | Personal install; preview by default. | `python3 scripts/app-compat.py`; `--apply` |
 | `setup-default-apps.py` | Registers MIME defaults, LazyVim launcher and editor environment settings while normally preserving explicit user selections. | Initial application setup; user preview/apply. | `--plan` (default); `--apply` fills missing defaults; `--fresh` installer-only. |
 | `setup-strata-preferences.py` | Seeds Strata integration preferences only if user settings do not already exist. | Automatic application setup; user. | `python3 scripts/setup-strata-preferences.py` |
 | `setup-user-path.py` | Sets managed Bash PATH and environment.d integration for `~/.local/bin`, with backups and guarded writes. | Automatic application setup; user. | `python3 scripts/setup-user-path.py` |
