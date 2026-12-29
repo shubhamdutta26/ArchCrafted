@@ -146,6 +146,7 @@ personal_aur_install() {
 }
 personal_report() { :; }
 workflow_noctalia_maintenance() { event "noctalia:$1"; }
+workflow_verify_quiet_boot() { :; }
 workflow_news_review() { event news; [[ $SCENARIO != news-declined ]]; }
 sleep() { return 1; } # No real background sudo keepalive.
 greeter_repository_version() {

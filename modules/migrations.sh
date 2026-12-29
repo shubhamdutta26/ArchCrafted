@@ -86,6 +86,9 @@ migration_cli() {
         if ! pacman -Q -- pacman-contrib >/dev/null 2>&1; then log 'Updater prerequisite: pacman-contrib'; fi
         migration_packages "$profile" plan planned
         migration_timers plan "$state" || die 'Cannot inspect timer migration state.'
+        if [[ -f /etc/archcrafted/quiet-boot.json ]]; then
+            python3 -I -B "$ROOT/scripts/quiet_boot.py" status || log 'WARNING: See docs/QUIET-BOOT.md.'
+        fi
         migration_desktop "$profile" plan
     else
         [[ $mode == --finish && -t 0 ]] || die 'Use an interactive local TTY.'

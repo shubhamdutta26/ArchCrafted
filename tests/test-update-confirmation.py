@@ -22,6 +22,7 @@ trace() { printf '%s\n' "$*" >> "$TMP/trace"; }
 workflow_installed_profile() { printf '%s\n' "$PROFILE"; }
 security_package_policy() { :; }
 validate_manifests() { :; }
+workflow_verify_quiet_boot() { :; }
 workflow_news_review() { trace news; }
 personal_official_targets() { :; }
 personal_report() { :; }

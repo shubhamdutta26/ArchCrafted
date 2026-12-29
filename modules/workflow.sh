@@ -313,6 +313,13 @@ workflow_noctalia_maintenance() {
     return 0
 }
 
+workflow_verify_quiet_boot() {
+    if [[ -f /etc/archcrafted/quiet-boot.json ]]; then
+        sudo -n /usr/bin/python3 -I -B "$ROOT/scripts/quiet_boot.py" verify ||
+            die 'Quiet Boot verification failed. Review docs/QUIET-BOOT.md before rebooting.'
+    fi
+}
+
 workflow_update() (
     # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
     local keeper='' personal=false profile mode=${1:-routine} package_mode=update greeter_mode='' community_plugins=false
@@ -361,6 +368,7 @@ workflow_update() (
     if (( ${#upgrade_targets[@]} )); then
         pacman -Q -- "${upgrade_targets[@]}" >/dev/null || die 'Requested packages missing after upgrade. Inspect the transaction.'
     fi
+    workflow_verify_quiet_boot
     local migration_failed=false
     if ! migration_timers apply "${LOG_FILE%/*}"; then
         log 'WARNING: Timer migration incomplete. Check systemctl status and retry.'

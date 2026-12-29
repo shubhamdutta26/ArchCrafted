@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Quiet Lock
+Description=Minimal disk unlock prompt
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/quiet-lock
+ScriptFile=/usr/share/plymouth/themes/quiet-lock/quiet-lock.script

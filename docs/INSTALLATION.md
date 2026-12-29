@@ -431,3 +431,9 @@ distribution have not been verified. A signed archive does not establish that co
   package availability, recovery and release verification with real keys.
 - Test installer failure and snapshot restoration, then repeat clean install.
 - Test update path on a disposable installed VM, including AUR download/build failures.
+
+## Optional quiet boot
+
+After the first successful boot, see [Quiet Boot](QUIET-BOOT.md) for the
+square LUKS prompt, quiet Hyprland login, compatibility checks and recovery.
+The normal installer and ordinary updates leave unenrolled installations alone.
