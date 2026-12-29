@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Personal desktop: replace the former X11 launch policy for Brave, Zettlr,
+  RStudio and Positron with native Wayland and Fcitx5 Compose support; include
+  Chromium and Signal. Add a supervised session service and reviewed migration,
+  preserve private Compose and unrelated launcher flags, and retain XWayland
+  for compatibility. Native acceptance beyond the Brave manual test is pending.
+
 - Super+K searches live keyboard shortcuts in the native Noctalia launcher
   on both profiles. Fresh installs check dmenu support. Existing PCs can
   retire the former plugin with a backed-up review in `archcrafted-update --finish`.

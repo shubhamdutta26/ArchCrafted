@@ -47,6 +47,16 @@ review the reported files and retry `--finish`. The updater leaves the old
 plugin available until the managed integration is present. It does not remove
 a plugin you deliberately re-enable after the migration.
 
+## Native Wayland and Compose
+
+Personal PCs can migrate Brave, Chromium, Zettlr, RStudio, Positron and
+Signal to native Wayland while retaining their existing private Compose rules.
+Include the missing `fcitx5` package in the normal full upgrade. After logging
+out, run `archcrafted-update --finish`, accept the updated
+`personal/environment.lua` and the separate application compatibility
+review, then log in again. See [Native Wayland and XCompose compatibility](APP-COMPATIBILITY.md)
+for verification and per-application fallback. Vanilla is unaffected.
+
 ## What to expect
 
 1. **Packages.** The updater reads the recorded profile and lists missing official

@@ -108,8 +108,9 @@ The installer adds reminder comments to an existing private file without
 changing its shortcut rules. The generated file also carries a warning not
 to edit or publish it. Existing custom prefixes are preserved; edit them
 locally if desired. Do not reuse any public sequence. Private rules must be direct,
-not include statements. After each edit, run `xcompose-refresh` and restart
-applications; removing the private source and refreshing removes private
+not include statements. After each edit, run `xcompose-refresh`, close affected
+applications and run `systemctl --user restart archcrafted-fcitx5.service`
+if the personal Wayland service is active, then restart applications; removing the private source and refreshing removes private
 rules from the generated file. Private backups are retained locally (not encrypted).
 
 ## Validation

@@ -166,8 +166,8 @@ workflow_user_setup() {
         else
             bash "$ROOT/scripts/apply-desktop.sh" --apply --require-lazyvim
         fi
-        python3 "$ROOT/scripts/app-compat.py" --apply
         python3 "$ROOT/scripts/personal-dotfiles.py" --apply
+        python3 "$ROOT/scripts/app-compat.py" --apply
     fi
     python3 "$ROOT/scripts/provision-updater-widget.py" "$profile"
 }
