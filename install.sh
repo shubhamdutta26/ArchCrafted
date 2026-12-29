@@ -64,6 +64,9 @@ Usage: bash install.sh [--check | --plan | --install | --update | --install-desk
              Validates Noctalia configuration and updates official plugins in a running session.
              Add --community-plugins instead of other update options to include community plugins.
              Holds a temporary systemd idle/sleep inhibitor during the update.
+  --quiet-boot-plan   Check optional quiet boot prerequisites with sudo. No boot changes.
+  --quiet-boot        Enable or verify quiet boot after a new or existing installation.
+  --quiet-boot-rollback  Restore pre-migration settings and rebuild the original preset.
   --install-updater  Link updater commands and install inactive repository notification units (no sudo).
   --configure-updater-widget  Opt in to Noctalia Arch Updater integration (graphical terminal, no sudo).
   --help     Show this help.
@@ -186,6 +189,20 @@ main() {
                     apps_refresh_package_browser || log "WARNING: Package browser guard refresh failed."
                     workflow_update "$2"' \
                 archcrafted-update "$ROOT/install.sh" "$update_mode"
+            ;;
+        --quiet-boot-plan|--quiet-boot|--quiet-boot-rollback)
+            (( EUID != 0 )) || die 'Run as your normal user.'
+            case "$action" in
+                --quiet-boot-plan) action=plan ;;
+                --quiet-boot) action=enable ;;
+                --quiet-boot-rollback) action=rollback ;;
+            esac
+            if [[ $action != plan ]]; then
+                init_log
+                package_lock
+                [[ ! -e $package_pending ]] || die 'Complete the pending upgrade first.'
+            fi
+            sudo /usr/bin/python3 -I -B "$ROOT/scripts/quiet_boot.py" "$action"
             ;;
         --install-updater)
             (( EUID != 0 )) || die 'Run as your normal user, not root or sudo.'

@@ -125,6 +125,10 @@ class Doctor:
         self.add(key, 'info' if present else 'warn', release if present else f'Module directory absent for {release}',
                  'Check the kernel upgrade and boot files before rebooting.' if not present else '')
 
+    def quiet_boot(self, key):
+        level, message = module('quiet_boot').status(self.fs)
+        self.add(key, level, message, 'Review docs/QUIET-BOOT.md.' if level == 'warn' else '')
+
     def snapshots(self, key):
         if (self.fs / 'var/lib/archcrafted-snapshots.setup-incomplete').exists():
             self.add(key, 'fail', 'Snapshot setup incomplete', 'Review docs/SNAPSHOTS.md before relying on rollback.')
@@ -337,7 +341,7 @@ security_package_policy
             self.probe('installation', self.installation)
         checks = {
             'system': [('root-space', self.space, self.fs), ('home-space', self.space, self.home),
-                       ('kernel', self.kernel), ('snapshots', self.snapshots)],
+                       ('kernel', self.kernel), ('snapshots', self.snapshots), ('quiet-boot', self.quiet_boot)],
             'packages': [('transaction', self.upgrade), ('manifest', self.packages),
                          ('configuration', self.config_files), ('launchers', self.launchers)],
             'desktop': [('desktop-files', self.desktop), ('hyprland', self.session), ('noctalia', self.noctalia)],

@@ -16,6 +16,8 @@ expect_failure() {
 }
 for script in install.sh modules/*.sh scripts/*.sh tests/*.sh; do bash -n "$script"; done
 pass 'Bash syntax'
+python3 -B tests/test-quiet-boot.py
+pass 'Quiet Boot migration, session and recovery guards'
 python3 tests/test-export-dotfiles.py
 pass 'Committed dotfiles export, exact allowlist and destination guards'
 python3 tests/test-hypr-stow.py

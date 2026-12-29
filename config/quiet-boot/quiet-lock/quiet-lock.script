@@ -1,0 +1,29 @@
+Window.SetBackgroundTopColor(0.067, 0.075, 0.094);
+Window.SetBackgroundBottomColor(0.067, 0.075, 0.094);
+field = Sprite(Image("field.png"));
+padlock = Sprite(Image("lock.png"));
+dot = Image("dot.png");
+for (i = 0; i < 27; i++) {
+    points[i] = Sprite(dot);
+}
+fun clear_prompt() {
+    field.SetOpacity(0);
+    padlock.SetOpacity(0);
+    for (j = 0; j < 27; j++) global.points[j].SetOpacity(0);
+}
+fun password(prompt, bullets) {
+    x = Window.GetX() + Math.Int(Window.GetWidth() / 2) - 180;
+    y = Window.GetY() + Math.Int(Window.GetHeight() / 2) - 24;
+    field.SetPosition(x, y, 1);
+    padlock.SetPosition(x - 40, y + 10, 1);
+    field.SetOpacity(1);
+    padlock.SetOpacity(1);
+    for (j = 0; j < 27; j++) {
+        global.points[j].SetPosition(x + 20 + j * 12, y + 20, 2);
+        if (j < bullets) global.points[j].SetOpacity(1);
+        else global.points[j].SetOpacity(0);
+    }
+}
+clear_prompt();
+Plymouth.SetDisplayPasswordFunction(password);
+Plymouth.SetDisplayNormalFunction(clear_prompt);

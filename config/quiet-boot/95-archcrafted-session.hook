@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/share/wayland-sessions/hyprland.desktop
+
+[Action]
+Description = Restore quiet Hyprland startup for ArchCrafted
+When = PostTransaction
+Exec = /usr/bin/python3 -I -B /usr/local/lib/archcrafted/quiet-session.py
