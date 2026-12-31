@@ -63,3 +63,36 @@ No automatic rollback of package transactions is promised. The integration compo
 before reboot on a clean, unchanged application or integration config. The
 combined installer is available, but does not promise full idempotence. Live GPU, portals, audio,
 Bluetooth and graphical authentication testing remain pending.
+
+## XDG autostart on both desktop profiles
+
+At Hyprland startup, ArchCrafted imports the display environment into D-Bus
+and systemd, reloads the user manager to regenerate desktop entries, and starts
+`archcrafted-autostart.target`. This pulls in the passive systemd target
+`xdg-desktop-autostart.target`. Entries from /etc/xdg/autostart and
+~/.config/autostart follow systemd's desktop filters and user overrides.
+Review those directories for unwanted or duplicate entries before signing in.
+The personal profile already suppresses the packaged Fcitx5 entry when using
+its own supervised service. Avoid adding parallel launch commands for XDG apps.
+
+For existing PCs, run `archcrafted-update --plan` from the patched checkout.
+Log out, sign in on a TTY and run `archcrafted-update --finish`. Review the
+new target and the shared services.lua (the combined hyprland.lua on vanilla).
+Stow users already have the linked Lua changes and need the target installed.
+Sign in again. Reloading Hyprland alone does not emit the startup event.
+
+Before opening Pika, check the following as your desktop user.
+
+```bash
+systemctl --user is-active archcrafted-autostart.target xdg-desktop-autostart.target
+systemctl --user list-dependencies xdg-desktop-autostart.target
+systemctl --user status app-org.gnome.World.PikaBackup.Monitor@autostart.service
+journalctl --user -b -t archcrafted-startup
+```
+
+Both targets should be active. Check individual services separately because a
+failed application does not prevent the target starting. For Pika, enable a
+schedule and choose a preferred time. Close the window, keep the machine awake
+and signed in with the destination accessible, then check for a new archive.
+The monitor checks periodically. This integration neither wakes the computer
+nor changes repository settings, passwords, retention or backup times.

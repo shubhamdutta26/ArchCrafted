@@ -30,6 +30,7 @@ class Migrations(unittest.TestCase):
         self.home.mkdir()
         self.root = Path(work.name) / 'checkout'
         shutil.copytree(ROOT / 'dotfiles/hypr', self.root / 'dotfiles/hypr')
+        shutil.copytree(ROOT / 'systemd/user', self.root / 'systemd/user')
         (self.root / 'scripts').mkdir()
         self.browser = self.root / 'scripts/archcrafted-packages.sh'
         shutil.copyfile(ROOT / 'scripts' / self.browser.name, self.browser)
@@ -328,6 +329,13 @@ migration_timers apply "$HOME" """
             m.reconcile(self.home, 'personal', 'finish', self.root)
         self.assertTrue(directory.exists())
         self.assertFalse((self.home / m.INTEGRATION).exists())
+
+    def test_session_target_both_profiles(self):
+        for profile in ('personal', 'vanilla'):
+            data = m.candidates(self.home, profile, self.root)
+            self.assertIn(b'Wants=xdg-desktop-autostart.target', data[m.desktop.AUTOSTART][0])
+        m.atomic_file(self.home / m.desktop.AUTOSTART, (b'local', 0o600))
+        self.assertIn(m.desktop.AUTOSTART, m.inspect_files(self.home, 'personal', self.root)[-1])
 
     def test_vanilla_prefix(self):
         path = self.home / m.MAIN

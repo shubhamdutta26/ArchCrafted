@@ -40,6 +40,16 @@ integration_install() (
     cmp -s "$work/expected.lua" "$work/after.lua" || die 'Upstream Hyprland template changed during upgrade; review before continuing.'
     services_guard
     services_enable 2>&1 | tee -a "$LOG_FILE"
+    local units=$HOME/.config/systemd/user target=archcrafted-autostart.target
+    [[ ! -L $HOME/.config/systemd && ! -L $units && ! -L $units/$target ]] || die 'Unsafe systemd user path.'
+    mkdir -p -- "$units"
+    if [[ -e $units/$target ]]; then
+        if [[ ! -f $units/$target ]] || ! cmp -s "$ROOT/systemd/user/$target" "$units/$target"; then
+            die "Preserving a modified autostart target."
+        fi
+    else
+        install -m 644 "$ROOT/systemd/user/$target" "$units/$target"
+    fi
     install -m 600 "$work/integrated.lua" "$hypr"
     log 'Hardware and desktop integration installed; services enabled for next boot, no network restart. Follow docs/INTEGRATION.md for acceptance.'
 )

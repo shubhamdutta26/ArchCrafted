@@ -41,7 +41,9 @@ def candidates(home, profile, root):
     browser = read_file(safe_path(root, 'scripts/archcrafted-packages.sh'))
     if not browser or not browser[0].strip():
         raise ValueError('Missing package browser source.')
-    files = {desktop.PACKAGE_BROWSER: (browser[0], 0o700)}
+    target = desktop.source(root / 'systemd/user/archcrafted-autostart.target')
+    files = {desktop.PACKAGE_BROWSER: (browser[0], 0o700),
+             desktop.AUTOSTART: (target, 0o644)}
     if profile == 'personal' and owned(home, root):
         print('Hyprland is linked to this checkout through Stow. Keeping links.')
         return files
@@ -150,7 +152,23 @@ WAYLAND_ENV = HYPR + 'personal/environment.lua'
 
 def wayland_migration(home, profile, mode):
     """One reviewed personal migration; do not undo a later XWayland opt-out."""
-    if profile != 'personal' or read_file(safe_path(home, WAYLAND_STAMP)):
+    if profile != 'personal':
+        return
+    if read_file(safe_path(home, WAYLAND_STAMP)):
+        app = load_script('app-compat')
+        try:
+            changes = app.tray_plan(home)
+        except ValueError as exc:
+            print(f'Fcitx5 tray update deferred. {exc}')
+            return
+        if changes:
+            print('Proposed change to the Fcitx5 service removes the keyboard tray icon.')
+            if mode != 'plan' and ask('Back up and update the Fcitx5 service?'):
+                with locked_state(home, app.state_dir(home)):
+                    if app.tray_plan(home) != changes:
+                        raise ValueError('Fcitx5 service changed during review. Retry.')
+                    app.apply(home, changes)
+                print('Sign out and back in to apply the tray change.')
         return
     # Never create or regenerate the user's public/private Compose data here.
     if not safe_path(home, '.XCompose').is_file():

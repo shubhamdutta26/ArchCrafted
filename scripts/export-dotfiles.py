@@ -26,6 +26,7 @@ BASE_SEEDS = ('noctalia/arch-desktop.toml', 'xdg-terminals.list')
 STAGE_FILES = HYPR_STAGE | {PROFILE + name: name for name in (*PROFILE_SEEDS, FONT)} | {
     'config/' + name: name for name in BASE_SEEDS}
 FILES = {src: 'stow/hypr/.config/' + dest for src, dest in HYPR_STAGE.items()}
+FILES["systemd/user/archcrafted-autostart.target"] = "stow/hypr/.config/systemd/user/archcrafted-autostart.target"
 FILES[PROFILE + FONT] = 'stow/fontconfig/.config/' + FONT
 for name in ('nvim/colors/archcrafted_nord.lua', 'nvim/lua/plugins/zz_archcrafted_theme.lua'):
     FILES[PROFILE + name] = 'stow/nvim-theme/.config/' + name
@@ -44,7 +45,7 @@ README = '''# ArchCrafted dotfiles migration draft
 Source: exact committed Git archive; no live home directory was read.
 
 - `stow/hypr`: static Lua configuration, including Noctalia integration,
-  keyboard shortcuts, square corners, shadows and laptop lid logic.
+  keyboard shortcuts, square corners, shadows, laptop lid logic and the XDG autostart target.
 - `stow/fontconfig`: font preferences.
 - `stow/nvim-theme`: existing LazyVim Nord fallback and bounded startup retry.
   Requires a separately installed LazyVim; portable editor files stay separate.

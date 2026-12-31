@@ -72,6 +72,21 @@ class CompatTests(unittest.TestCase):
         self.assertTrue((self.home / app.UNIT).exists())
         self.assertIn(b'Hidden=true', (self.home / app.AUTOSTART).read_bytes())
 
+    def test_tray_only(self):
+        self.assertFalse(app.tray_plan(self.home))
+        unit = self.home / app.UNIT
+        unit.parent.mkdir(parents=True, exist_ok=True)
+        current = (ROOT / 'systemd/user/archcrafted-fcitx5.service').read_bytes()
+        unit.write_bytes(current.replace(b',notificationitem', b''))
+        changes = app.tray_plan(self.home)
+        self.assertEqual(list(changes), [app.UNIT])
+        app.apply(self.home, changes)
+        self.assertEqual(unit.read_bytes(), current)
+        self.assertFalse(app.tray_plan(self.home))
+        unit.write_bytes(current + b'# local change')
+        with self.assertRaises(ValueError):
+            app.tray_plan(self.home)
+
     def test_modified_unit_and_autostart_preserved(self):
         for name in (app.UNIT, app.AUTOSTART):
             target = self.home / name

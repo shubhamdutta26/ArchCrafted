@@ -80,7 +80,7 @@ fi
         unit = (ROOT / 'systemd/user/archcrafted-fcitx5.service').read_text()
         for value in ('PartOf=graphical-session.target', 'ConditionEnvironment=WAYLAND_DISPLAY',
                       'Environment=XCOMPOSEFILE=%h/.XCompose', 'Restart=on-failure',
-                      'StartLimitBurst=3', 'ExecStart=/usr/bin/fcitx5 -D --disable clipboard'):
+                      'StartLimitBurst=3', 'ExecStart=/usr/bin/fcitx5 -D --disable clipboard,notificationitem'):
             self.assertIn(value, unit)
         self.assertIn('systemctl --user stop archcrafted-fcitx5.service', LUA)
         for name in ('GTK_IM_MODULE', 'QT_IM_MODULE', 'OZONE_PLATFORM'):

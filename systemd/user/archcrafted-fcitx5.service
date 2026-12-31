@@ -12,6 +12,6 @@ Type=dbus
 BusName=org.fcitx.Fcitx5
 TimeoutStartSec=10s
 Environment=XCOMPOSEFILE=%h/.XCompose
-ExecStart=/usr/bin/fcitx5 -D --disable clipboard
+ExecStart=/usr/bin/fcitx5 -D --disable clipboard,notificationitem
 Restart=on-failure
 RestartSec=3s
