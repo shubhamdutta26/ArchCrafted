@@ -102,6 +102,23 @@ def browser_flags(old):
     return content, mode
 
 
+def unit_config(home):
+    unit = (ROOT / 'systemd/user/archcrafted-fcitx5.service').read_bytes()
+    previous = unit.replace(b'--disable clipboard,notificationitem\n', b'--disable clipboard\n')
+    old = read_file(safe_path(home, UNIT))
+    if old and old[0] not in (unit, previous):
+        raise ValueError(f'Existing custom unit: {UNIT}; review manually.')
+    return unit, old[1] if old else 0o644
+
+
+def tray_plan(home):
+    old = read_file(safe_path(home, UNIT))
+    if not old:
+        return {}
+    new = unit_config(home)
+    return {UNIT: (old, new)} if old != new else {}
+
+
 def plan(home, system=Path('/usr/share/applications')):
     changes = {}
 
@@ -140,11 +157,7 @@ def plan(home, system=Path('/usr/share/applications')):
                 else:
                     print(f'Migrating X11 flags only in existing launcher: {name}')
         add(name, (new, old[1] if old else 0o644))
-    unit = (ROOT / 'systemd/user/archcrafted-fcitx5.service').read_bytes()
-    old = read_file(safe_path(home, UNIT))
-    if old and old[0] != unit:
-        raise ValueError(f'Existing custom unit: {UNIT}; review manually.')
-    add(UNIT, (unit, 0o644))
+    add(UNIT, unit_config(home))
     # Prevent the packaged XDG autostart from racing the supervised instance.
     # Preserve a custom override of the packaged autostart.
     old = read_file(safe_path(home, AUTOSTART))
@@ -185,6 +198,7 @@ def apply(home, changes):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply', action='store_true')
+    parser.add_argument('--tray-only', action='store_true', help='Update only an existing stock Fcitx5 service')
     args = parser.parse_args()
     try:
         home = Path.home()
@@ -193,6 +207,10 @@ def main():
         for var, relative in [('XDG_CONFIG_HOME', '.config'), ('XDG_DATA_HOME', '.local/share'), ('XDG_STATE_HOME', '.local/state')]:
             if os.environ.get(var) and Path(os.environ[var]) != home / relative:
                 raise ValueError(f'Nonstandard {var}; review manually.')
+        if args.tray_only and args.apply:
+            with locked_state(home, state_dir(home)):
+                apply(home, tray_plan(home))
+            return 0
         if args.apply:
             if not fcitx_available():
                 raise ValueError('Install fcitx5 through the personal package migration first.')
@@ -202,7 +220,7 @@ def main():
                 apply(home, plan(home))
             print('Sign out and back in after deploying the updated personal environment.lua to start Fcitx5.')
         else:
-            changes = plan(home)
+            changes = tray_plan(home) if args.tray_only else plan(home)
             for name in changes:
                 print(f'WOULD UPDATE: {name}')
             print(f'{len(changes)} file(s) would change. No live files changed.')

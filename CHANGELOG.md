@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Both Hyprland profiles now start eligible XDG applications after importing the
+  session environment. Existing PCs can apply the change with `archcrafted-update --finish` from a TTY.
+
 - Personal desktop: replace the former X11 launch policy for Brave, Zettlr,
   RStudio and Positron with native Wayland and Fcitx5 Compose support; include
   Chromium and Signal. Add a supervised session service and reviewed migration,

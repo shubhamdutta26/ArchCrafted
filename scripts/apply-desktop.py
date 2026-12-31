@@ -54,13 +54,14 @@ BACKUPS = '.local/state/arch-desktop/desktop-backups'
 CATEGORY_FILE = '.config/noctalia/archcrafted-keybind-categories.lua'
 RETIRED_FILES = (CATEGORY_FILE, '.local/share/archcrafted/cheatsheet-first-login.py',
                  '.local/share/archcrafted/cheatsheet-first-login.lua')
+AUTOSTART = '.config/systemd/user/archcrafted-autostart.target'
 PACKAGE_BROWSER = '.local/share/archcrafted/package-browser.sh'
 NVIM_THEME = ('.config/nvim/colors/archcrafted_nord.lua',
               '.config/nvim/lua/plugins/zz_archcrafted_theme.lua')
 ALLOWED = {*(HYPR + name for name in LUA), NOCT + 'config.toml',
            NOCT + 'arch-desktop.toml', OVERRIDE, FONTCONF, KITTY, XDG_TERMINALS,
            '.config/mimeapps.list', '.config/environment.d/90-archcrafted-defaults.conf',
-           '.local/share/applications/archcrafted-lazyvim.desktop', *RETIRED_FILES, PACKAGE_BROWSER, *TOOLKIT_FONTS, *NVIM_THEME, '.bashrc'}
+           '.local/share/applications/archcrafted-lazyvim.desktop', *RETIRED_FILES, AUTOSTART, PACKAGE_BROWSER, *TOOLKIT_FONTS, *NVIM_THEME, '.bashrc'}
 
 
 def check_environment():
@@ -163,6 +164,7 @@ def build(home, *, greeter_sync=True, require_lazyvim=False):
     owned(home, ROOT)  # Reject partial or foreign links before any assets are written.
     changes = {name: (source(PROFILE / name.removeprefix('.config/')), 0o600)
                for name in (FONTCONF, KITTY)}
+    changes[AUTOSTART] = (source(ROOT / 'systemd/user/archcrafted-autostart.target'), 0o644)
     changes[PACKAGE_BROWSER] = (source(ROOT / "scripts/archcrafted-packages.sh"), 0o700)
     # The combined installer bootstraps LazyVim before deploying this profile.
     # Don't create an editor config when LazyVim isn't installed, or replace
