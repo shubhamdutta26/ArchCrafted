@@ -42,6 +42,47 @@ class Safety(unittest.TestCase):
         self.assertIn('Previous full upgrade', result.stdout)
         self.assertFalse(marker.exists())
 
+    def test_browser_command(self):
+        target = self.home / '.local/share/archcrafted/package-browser.sh'
+        link = self.home / '.local/bin/archcrafted-packages'
+
+        def run(action):
+            result = self.shell('source modules/apps.sh; ' + action)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+        install = 'apps_install_package_browser'
+        update = 'apps_refresh_package_browser'
+        run(install)
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve(), target)
+        inode = link.lstat().st_ino
+        run(install)
+        run(update)
+        self.assertEqual(link.lstat().st_ino, inode)
+        link.unlink()
+        run(update)
+        self.assertTrue(link.is_symlink() and link.samefile(target))
+        link.unlink()
+        target.unlink()
+        run(update)
+        self.assertTrue(link.is_symlink() and link.samefile(target))
+        self.assertEqual(target.read_bytes(), (ROOT / 'scripts/archcrafted-packages.sh').read_bytes())
+        self.assertEqual(target.stat().st_mode & 0o777, 0o700)
+        link.unlink()
+        link.write_text('personal')
+        run(install)
+        run(update)
+        self.assertEqual(link.read_text(), 'personal')
+        link.unlink()
+        link.symlink_to('missing')
+        run(update)
+        self.assertEqual(os.readlink(link), 'missing')
+        link.unlink()
+        link.parent.rmdir()
+        link.parent.symlink_to(self.home)
+        run(update)
+        self.assertFalse(os.path.lexists(link))
+
     def test_preserve_custom_browser(self):
         target = self.home / '.local/share/archcrafted/package-browser.sh'
         target.parent.mkdir(parents=True)
@@ -50,6 +91,7 @@ class Safety(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('Custom package browser preserved', result.stdout)
         self.assertEqual(target.read_text(), 'my own browser')
+        self.assertFalse(os.path.lexists(self.home / '.local/bin/archcrafted-packages'))
 
     def test_isolated_imports(self):
         for script in ('setup-fingerprint', 'setup-greetd-keyring', 'install-personal-greeter'):

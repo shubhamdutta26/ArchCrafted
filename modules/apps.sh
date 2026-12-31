@@ -20,20 +20,53 @@ install_new() {
         install -D -m "$mode" -- "$source" "$target"
     fi
 }
+apps_link_package_browser() {
+    local browser=$1 bin=$HOME/.local/bin command_path=$HOME/.local/bin/archcrafted-packages
+    if [[ -L $HOME/.local || -L $bin || -L $HOME/.local/share ||
+          -L $HOME/.local/share/archcrafted || -L $browser ||
+          ! -f $browser || ! -O $browser || ! -x $browser ]]; then
+        log 'WARNING: Skipping package command because the browser or directory is unsafe.'
+        return 0
+    fi
+    if [[ -L $command_path && $command_path -ef $browser ]]; then
+        return 0
+    fi
+    if [[ -e $command_path || -L $command_path ]]; then
+        log "WARNING: Preserving existing $command_path. Review it before enabling the managed command."
+        return 0
+    fi
+    mkdir -p -- "$bin" || return 1
+    ln -sT -- "$browser" "$command_path"
+}
 apps_install_package_browser() {
     local target="$HOME/.local/share/archcrafted/package-browser.sh"
     install_new "$ROOT/scripts/archcrafted-packages.sh" "$target" 700
     [[ -x $target ]] || die "Package browser is not executable: $target"
+    apps_link_package_browser "$target"
 }
 # Refresh only the exact pre-lock browser shipped with the previous profile.
 apps_refresh_package_browser() (
     local dir=$HOME/.local/share/archcrafted target source digest tmp
     target=$dir/package-browser.sh
     source=$ROOT/scripts/archcrafted-packages.sh
-    [[ -e $target || -L $target ]] || return 0
+    if [[ ! -e $target && ! -L $target ]]; then
+        # Older installations may predate the browser. Publish without replacing any file.
+        if [[ -L $HOME/.local || -L $HOME/.local/share || -L $dir ]]; then
+            log 'WARNING: Skipping browser installation under a linked directory.'
+            return 0
+        fi
+        mkdir -p -- "$dir" || return 1
+        tmp=$(mktemp "$dir/.browser.XXXXXXXX") || return 1
+        trap 'rm -f -- "$tmp"' EXIT
+        install -m 700 -- "$source" "$tmp" || return 1
+        ln -T -- "$tmp" "$target" || return 1
+    fi
     if [[ -f $target && ! -L $target && -O $target && ! -L $dir &&
           ! -L $HOME/.local/share && ! -L $HOME/.local ]]; then
-        cmp -s "$source" "$target" && return 0
+        if cmp -s "$source" "$target"; then
+            apps_link_package_browser "$target" || return 1
+            return 0
+        fi
         digest=$(sha256sum < "$target") || return 1
         if [[ ${digest%% *} == 148693e7e1f6b18ef94b091e2dd98752aa48e87c38352bf26f29c348ce68e694 ]]; then
             tmp=$(mktemp "$dir/.browser.XXXXXXXX") || return 1
@@ -41,6 +74,7 @@ apps_refresh_package_browser() (
             install -m 700 -- "$source" "$tmp" || return 1
             [[ $(sha256sum < "$target") == "$digest" ]] || return 1
             mv -fT -- "$tmp" "$target" || return 1
+            apps_link_package_browser "$target" || return 1
             log 'Package browser safety checks installed. Reopen any existing browser windows.'
             return 0
         fi

@@ -513,6 +513,17 @@ See [configuration ownership](DOTFILES.md) for linked files.
 
 ### Package Manager on existing PCs
 
+Fresh installations and routine `archcrafted-update` runs create
+`~/.local/bin/archcrafted-packages` as a symlink to the managed browser.
+The updater also installs a missing browser on older PCs. Run
+`archcrafted-packages --help` to check the terminal command without installing
+packages. No logout is needed for the command. Shortcut changes still use
+the desktop migration below.
+
+An existing command or unrelated symlink is preserved. To switch from a
+personal script, review it and move it to a free backup path before the next
+update. Custom browser files are preserved and do not get a new link.
+
 Use the [older-PC workflow](START-HERE.md#bring-an-older-pc-up-to-date)
 for both profiles. Review the package browser and
 Hyprland integration in the migration preview. Use the logged-out review
