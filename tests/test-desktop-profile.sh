@@ -170,6 +170,7 @@ for key in ('SUPER+CTRL+Z', 'SUPER+CTRL+ALT+Z', 'SUPER+SLASH', 'SUPER+ALT+SLASH'
 print(f'PASS: {len(expanded)} expanded personal chords; no modifier-order collisions')
 
 essential = {
+    'SUPER+M': '.local/bin/archcrafted-menu',
     'SUPER+SPACE': 'noctalia msg panel-toggle launcher',
     'SUPER+ESCAPE': 'noctalia msg panel-toggle session',
     'SUPER+CTRL+L': 'noctalia msg session lock',
@@ -192,7 +193,7 @@ for key, action in essential.items():
     assert any(key == re.sub(r'\s+', '', m.group(1)).upper() and action in line
                for line in binds.splitlines()
                if (m := re.match(r'hl\.bind\("([^"]+)"', line))), f'wrong action for {key}'
-for key in ('SUPER+B', 'SUPER+E', 'SUPER+M', 'SUPER+R'):
+for key in ('SUPER+B', 'SUPER+E', 'SUPER+R'):
     assert key not in normalized, f'old shortcut remains: {key}'
 # Phase 2.3: verify each panel opens without changing hardware state.
 panels = {

@@ -45,6 +45,7 @@ profile otherwise retains its original keymap.
 | Shortcut | Action |
 |---|---|
 | Super+Space | Noctalia launcher |
+| Super+M | [ArchCrafted tools](ARCHCRAFTED-MENU.md) in Noctalia dmenu (personal) |
 | Super+K | Search keyboard shortcuts |
 | Super+Alt+P | Package Manager (official repositories and AUR, both profiles) |
 | Super+Escape | Noctalia session menu |

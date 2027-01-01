@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Personal desktop users can open [ArchCrafted tools](docs/ARCHCRAFTED-MENU.md) with Super+M.
+
 - Both Hyprland profiles now start eligible XDG applications after importing the
   session environment. Existing PCs can apply the change with `archcrafted-update --finish` from a TTY.
 

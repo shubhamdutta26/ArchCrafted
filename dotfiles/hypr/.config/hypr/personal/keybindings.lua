@@ -61,6 +61,7 @@ hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd("gtk-launch rstudio"), { descriptio
 hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("gtk-launch positron"), { description = "Open Positron" })
 hl.bind("SUPER + SHIFT + K", hl.dsp.exec_cmd("gtk-launch zettlr"), { description = "Open Zettlr" })
 hl.bind("SUPER + SHIFT + Z", hl.dsp.exec_cmd("gtk-launch zotero"), { description = "Open Zotero" })
+hl.bind("SUPER + M", hl.dsp.exec_cmd('"$HOME/.local/bin/archcrafted-menu"'), { description = "ArchCrafted tools" })
 
 hl.bind("SUPER + SHIFT + Q", hl.dsp.exec_cmd("gnome-calculator"), { description = "Open GNOME Calculator" })
 hl.bind("XF86Calculator", hl.dsp.exec_cmd("noctalia msg panel-toggle launcher /calc"), { description = "Open calculator" })
