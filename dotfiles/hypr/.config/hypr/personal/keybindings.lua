@@ -51,6 +51,7 @@ hl.bind("SUPER + CTRL + V", hl.dsp.exec_cmd("noctalia msg panel-toggle clipboard
 -- Phase 2.1: application launching.
 hl.bind("SUPER + Return", hl.dsp.exec_cmd("kitty"), { description = "Open terminal" })
 hl.bind("SUPER + SHIFT + Return", hl.dsp.exec_cmd("brave"), { description = "Open Brave" })
+hl.bind("SUPER + B", hl.dsp.exec_cmd('python3 "$HOME/.local/share/archcrafted-bookmarks/archcrafted-bookmarks.py"'), { description = "Search browser bookmarks" })
 hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd("brave"), { description = "Open Brave" })
 hl.bind("SUPER + SHIFT + ALT + B", hl.dsp.exec_cmd("brave --incognito"), { description = "Open Brave private window" })
 hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd("xdg-open \"$HOME\""), { description = "Open file manager" })

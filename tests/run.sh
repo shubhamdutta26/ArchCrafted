@@ -292,6 +292,7 @@ grep -Fq 'hl.bind("SUPER + E",' dotfiles/hypr/.config/hypr/arch-desktop/applicat
 grep -Fq 'hl.bind("SUPER + B",' dotfiles/hypr/.config/hypr/arch-desktop/applications.lua
 pass 'application keybindings'
 python3 tests/test-package-browser.py
+python3 tests/test-bookmarks.py
 pass 'package browser search, cancellation, interactive install and authorization guards'
 # shellcheck source=modules/hardware.sh
 source "$ROOT/modules/hardware.sh"

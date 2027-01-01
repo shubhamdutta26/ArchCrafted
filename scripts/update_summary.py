@@ -18,6 +18,7 @@ LABELS = {
     'keybindings.lua': 'Keyboard shortcuts',
     'monitors.lua': 'Display settings',
     'workspaces.lua': 'Workspace layout',
+    'archcrafted-bookmarks.py': 'Browser bookmark search',
     'package-browser.sh': 'Package manager',
     'rules.lua': 'Window rules',
     'hyprland.lua': 'Desktop configuration',

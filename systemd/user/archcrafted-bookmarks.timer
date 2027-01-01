@@ -1,0 +1,8 @@
+[Unit]
+Description=Check browser bookmarks every five minutes
+[Timer]
+OnStartupSec=30s
+OnUnitActiveSec=5min
+AccuracySec=10s
+[Install]
+WantedBy=timers.target
