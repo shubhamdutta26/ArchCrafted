@@ -1,7 +1,12 @@
 # ArchCrafted tools
 
 Super+M opens a Noctalia dmenu of available maintenance commands in the
-personal profile. Super+A, Super+Space and Super+K retain their existing
+personal profile. Each command has a short description beneath its name.
+For example, Doctor runs all checks and Doctor Issues filters the report to
+warnings and failures. Noctalia receives one tab-separated title and
+description per row. The menu accepts only complete rows it offered.
+
+Super+A, Super+Space and Super+K retain their existing
 actions. Escape cancels. Only exact menu choices can open Kitty and the
 system update still requires confirmation.
 

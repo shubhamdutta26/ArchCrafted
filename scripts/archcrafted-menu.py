@@ -68,8 +68,22 @@ hl.bind("SUPER + M", hl.dsp.exec_cmd('"$HOME/.local/bin/archcrafted-menu"'), { d
 '''
 
 
+descriptions = {
+    "doctor": "Run all desktop health checks",
+    "issues": "Show only warnings and failures",
+    "updates": "List available official and AUR updates",
+    "repo": "Check ArchCrafted commits and releases",
+    "packages": "Search, preview and install packages",
+    "plan": "See pending changes without applying them",
+    "help": "Show updater options and their uses",
+    "update": "Confirm and run the system upgrade",
+}
+
+
 def menu():
-    choices = {label: key for key, (label, _) in commands().items()}
+    items = commands()
+    # Noctalia displays a subtitle and returns the complete tab-separated row.
+    choices = {f"{label}\t{descriptions[key]}": key for key, (label, _) in items.items()}
     if not choices:
         sys.exit("No ArchCrafted commands found.")
     result = sp.run(["noctalia", "dmenu", "-p", "ArchCrafted"],
@@ -81,7 +95,7 @@ def menu():
         return
     if result.returncode:
         return
-    args = ["kitty", "--title", "ArchCrafted "+result.stdout.strip()]
+    args = ["kitty", "--title", "ArchCrafted " + items[key][0]]
     if key == "packages":
         args.extend(["--class", "archcrafted-packages"])
     os.execvp("kitty", args+[sys.executable, "-I", "-B", str(Path(__file__).resolve()), "run", key])

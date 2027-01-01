@@ -15,7 +15,7 @@ tracked=dotfiles/hypr/.config/hypr/personal/keybindings.lua
 sed '/ArchCrafted tools/d' "$tracked" > "$keys"
 printf '%s\n' '-- existing config' > "$lua/hyprland.lua"
 # shellcheck disable=SC2016
-printf '%s\n' '#!/bin/bash' 'cat >/dev/null; echo "$PICK"' > "$bin/noctalia"
+printf '%s\n' '#!/bin/bash' 'cat > "$HOME/rows"; echo "$PICK"; exit "${CANCEL:-0}"' > "$bin/noctalia"
 # shellcheck disable=SC2016
 printf '%s\n' '#!/bin/bash' 'echo "$@" > "$HOME/selected"' > "$bin/kitty"
 printf '%s\n' '#!/bin/bash' 'exit 1' > "$bin/archcrafted-update"
@@ -55,8 +55,20 @@ test -L "$keys"
 test "$(cat "$lua/hyprland.lua")" = '-- existing config'
 PICK='unknown' "$bin/archcrafted-menu"
 test ! -e "$HOME/selected"
-PICK='Preview Migrations' "$bin/archcrafted-menu"
-grep -q 'run plan' "$HOME/selected"
+awk -F '\t' 'NF != 2 || !$1 || !$2 || seen[$1]++ {exit 1} END {if (NR != 8) exit 1}' "$HOME/rows"
+cp "$HOME/rows" "$HOME/choices"
+PICK=$(head -n1 "$HOME/choices") CANCEL=1 "$bin/archcrafted-menu"
+PICK=$'Update System\tunknown' "$bin/archcrafted-menu"
+test ! -e "$HOME/selected"
+actions=(doctor issues updates repo packages plan help update)
+i=0
+while IFS= read -r row; do
+    PICK="$row" "$bin/archcrafted-menu"
+    grep -q "run ${actions[i]}$" "$HOME/selected"
+    grep -Fq -- "--title ArchCrafted ${row%%$'\t'*} " "$HOME/selected"
+    rm "$HOME/selected"
+    ((i+=1))
+done < "$HOME/choices"
 unlink "$bin/archcrafted-menu"
 echo '# customized' >> "$bin/archcrafted-menu"
 if python3 -I "$source_file" --activate; then exit 1; fi
