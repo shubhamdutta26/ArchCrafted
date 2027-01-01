@@ -1,5 +1,7 @@
 # Bringing an existing ArchCrafted PC up to date
 
+For both repositories, follow the [fresh and existing PC walkthrough](PC-SETUP.md).
+
 ## Normal use
 
 The update widget and `archcrafted-update` use the same migrations. They use the

@@ -1,5 +1,7 @@
 # ArchCrafted Fastfetch
 
+For both repositories, follow the [fresh and existing PC walkthrough](PC-SETUP.md).
+
 For a linked Bash configuration using the full desktop defaults, see [Bash Stow setup](BASH-STOW.md).
 
 The personal Bash profile provides `ff` on demand. It uses the terminal's ANSI
@@ -27,8 +29,7 @@ target and adds one guarded source line for ~/.config/bash/archcrafted.sh.
 It replaces the exact temporary inline Fastfetch block if present and
 rejects edits to that block. The file may belong to a separate dotfiles
 checkout. The symlink stays in place. Its target must be a user-owned
-regular file under your home with no other hard links. The full desktop
-installer retains its original symlink checks.
+regular file under your home with no other hard links. Automatic desktop setup leaves a valid linked Bash file alone.
 
 Stow owns ~/.config/bash/archcrafted.sh and ~/.config/fastfetch/archcrafted.jsonc.
 Run the Stow step on each machine. Without the hook the stock alias in

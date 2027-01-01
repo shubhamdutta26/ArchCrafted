@@ -8,6 +8,7 @@ Noctalia provides the bar, launcher and lock screen.
 | I have a fresh, minimal Arch installation | [Choose a profile and install](#2-first-installation-fresh-test-pc-only) |
 | My desktop is already working | [Routine updates](#4-weekly-updates-installed-archcrafted-pc) |
 | Another PC is missing recent changes | [Update an older PC](#bring-an-older-pc-up-to-date) |
+| I want to restore Bash, Fastfetch and personal dotfiles | [Fresh and existing PC tutorial](PC-SETUP.md) |
 | Something went wrong | [Find the symptom](TROUBLESHOOTING.md) |
 | I maintain the project | [Development workflow](#5-maintain-the-github-repository-test-pc) |
 

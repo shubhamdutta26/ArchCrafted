@@ -1,5 +1,7 @@
 # Bash with user-owned dotfiles
 
+For both repositories, follow the [fresh and existing PC walkthrough](PC-SETUP.md).
+
 For a linked ~/.bashrc, keep the link in your personal repository. The
 automatic PATH, Starship and personal desktop setup steps leave that file
 alone. A broken link still raises an error. The environment.d PATH file
