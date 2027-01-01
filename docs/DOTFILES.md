@@ -246,3 +246,5 @@ profile changes; `python3 scripts/export-dotfiles.py DEST` still reads only Git
 HEAD. Neither deploys any live configuration. The capture writer uses the shared
 atomic file helper, but capture remains a per-file repository update rather than
 a rollback transaction.
+
+For user-owned ~/.bashrc symlinks, see [Bash Stow setup](BASH-STOW.md).

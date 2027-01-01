@@ -58,6 +58,16 @@ class ApplyTests(unittest.TestCase):
     def read(self, relative):
         return app.current(self.home, relative)
 
+    def test_linked_shell_stays_out_of_plan(self):
+        rc = self.home / '.bashrc'
+        target = self.home / 'user-rc'
+        rc.rename(target)
+        rc.symlink_to(target)
+        plan = app.build(self.home)
+        self.assertNotIn('.bashrc', plan)
+        self.assertTrue(rc.is_symlink())
+        self.assertEqual(target.read_bytes(), b'# original\n')
+
     def test_shared_toml_writer_preserves_state(self):
         data = {'local': {'date': datetime.date(2026, 1, 1),
                           'empty': {}, 'nested': [{'values': [1, True]}],

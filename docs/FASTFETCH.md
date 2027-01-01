@@ -1,5 +1,7 @@
 # ArchCrafted Fastfetch
 
+For a linked Bash configuration using the full desktop defaults, see [Bash Stow setup](BASH-STOW.md).
+
 The personal Bash profile provides `ff` on demand. It uses the terminal's ANSI
 blue and cyan, so changing Kitty's palette also changes the overview. Use a
 Nerd Font for the icons. Fastfetch detects displays, GPUs and batteries.

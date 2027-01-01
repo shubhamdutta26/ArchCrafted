@@ -39,6 +39,19 @@ class UserPathTests(unittest.TestCase):
             self.assertFalse((home / '.bashrc').exists())
             self.assertEqual(env.read_text(), 'PATH=/custom\n')
 
+    def test_linked_rc_keeps_env_integration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            rc = home / '.bashrc'
+            target = home / 'user-rc'
+            target.write_text('# original')
+            rc.symlink_to(target)
+            m.setup(home)
+            self.assertIsNone(m.setup(home))
+            self.assertTrue(rc.is_symlink())
+            self.assertEqual(target.read_text(), '# original')
+            self.assertEqual((home / '.config/environment.d/90-arch-desktop-path.conf').read_bytes(), m.ENV)
+
     def test_symlink_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)

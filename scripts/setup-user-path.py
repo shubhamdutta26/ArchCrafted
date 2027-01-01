@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from desktop_prompt import atomic_file, read_file, safe_path, verify_bash
+from desktop_prompt import atomic_file, external_bashrc, read_file, safe_path, verify_bash
 
 BEGIN = b'# >>> arch-desktop user path >>>'
 END = b'# <<< arch-desktop user path <<<'
@@ -27,13 +27,16 @@ def bash_entry(existing):
 
 
 def setup(home):
-    paths = [safe_path(home, '.bashrc'),
-             safe_path(home, '.config/environment.d/90-arch-desktop-path.conf')]
-    old = [read_file(path) for path in paths]
-    if old[1] is not None and old[1][0] != ENV:
+    env = safe_path(home, '.config/environment.d/90-arch-desktop-path.conf')
+    previous = read_file(env)
+    if previous is not None and previous[0] != ENV:
         raise ValueError('Existing unmanaged environment.d file; refusing to replace it.')
-    new = [bash_entry(old[0]), old[1] or (ENV, 0o600)]
-    verify_bash(new[0])
+    paths, old, new = [env], [previous], [previous or (ENV, 0o600)]
+    if not external_bashrc(home):
+        paths.append(safe_path(home, '.bashrc'))
+        old.append(read_file(paths[-1]))
+        new.append(bash_entry(old[-1]))
+        verify_bash(new[-1])
     if old == new:
         return None
     state = safe_path(home, '.local/state/arch-desktop')
