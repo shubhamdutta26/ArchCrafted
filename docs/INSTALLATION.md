@@ -1,5 +1,7 @@
 # Installation, updates, reproducibility and recovery
 
+For both repositories, follow the [fresh and existing PC walkthrough](PC-SETUP.md).
+
 Development only. Full native and hardware acceptance is not complete. Do not
 install on your existing workstation. Take a snapshot of a fresh x86-64 Arch
 VM with the standard kernel, working NetworkManager, a normal sudo user and

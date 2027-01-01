@@ -1,5 +1,7 @@
 # Configuration ownership
 
+For both repositories, follow the [fresh and existing PC walkthrough](PC-SETUP.md).
+
 ArchCrafted manages the desktop, base LazyVim starter, toolkit and terminal
 settings, basic Bash defaults, and private local Compose generation. The
 separate dotfiles repository owns the three portable Neovim Lua files and
@@ -17,7 +19,7 @@ login, use the dotfiles repository's portable Stow instructions. Do not stow
 legacy Omarchy Bash, Kitty, Hyprland, Git or Compose over this desktop.
 ArchCrafted does not clone or run a user's dotfiles repository automatically.
 
-On an existing installation, stage the portable dotfiles first, then run
+For an existing regular `.bashrc`, stage the portable dotfiles first, then run
 `python3 scripts/personal_shell.py` to migrate the known managed block and
 load the optional portable shell fragment followed by local settings. The
 script refuses manually edited managed blocks and backs up `.bashrc`. Open a
