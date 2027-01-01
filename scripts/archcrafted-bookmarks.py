@@ -42,7 +42,24 @@ class Export(HTMLParser):
             return
         folders = list(filter(None, self.stack))
         folder = ' › '.join(folders) or 'Unfiled'
-        self.rows[f'[ {folder} ] {name or parsed.hostname} │ {url}'] = url
+        self.rows[name or parsed.hostname, folder, url] = parsed.hostname
+
+    def menu_rows(self):
+        """Map each complete Noctalia row back to its unmodified URL."""
+        rows = {}
+        counts = {}
+        for (title, folder, url), host in self.rows.items():
+            domain = host.removeprefix('www.') or host
+            base = f'{title}\t{folder} · {domain}'
+            row = base
+            # Different paths or accounts can share the same visible label.
+            number = counts.get(base, 1)
+            while row in rows:
+                number += 1
+                row = f'{base} · {number}'
+            counts[base] = number
+            rows[row] = url
+        return rows
 
 def output(*args):
     return sp.check_output(args, text=True).strip()
@@ -209,18 +226,19 @@ def main():
     export = Export()
     export.feed(CACHE.read_text(encoding='utf-8'))
     export.close()
-    lines = '\n'.join(export.rows)+'\n'
     if args.list:
-        print(lines,end='')
+        for title, folder, url in export.rows:
+            print(f'[ {folder} ] {title} │ {url}')
         return
     if not export.rows:
         raise ValueError('No web bookmarks in the selected profile.')
+    rows = export.menu_rows()
     pick = sp.run(['noctalia','dmenu','-p','Search bookmarks'],
-                   input=lines,text=True,stdout=sp.PIPE)
+                   input='\n'.join(rows)+'\n',text=True,stdout=sp.PIPE)
     if pick.returncode == 1 and not pick.stdout:
         return
     pick.check_returncode()
-    url = export.rows.get(pick.stdout.rstrip('\n'))
+    url = rows.get(pick.stdout.rstrip('\n'))
     if url:
         try:
             focus_browser()

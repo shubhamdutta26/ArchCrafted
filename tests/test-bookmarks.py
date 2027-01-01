@@ -48,6 +48,22 @@ class Picker(unittest.TestCase):
         self.run_picker()
         self.assertEqual((self.home / 'opened').read_text(), self.url)
 
+    def test_menu_subtitles_and_duplicate_names(self):
+        urls = ['https://www.example.org/path?a=1&b=2#part', 'https://example.org/other']
+        children = [dict(name='Mail', type='url', url=url) for url in urls + urls[:1]]
+        folder = dict(name='Personal', type='folder', children=children)
+        self.source.write_text(json.dumps({'roots': {'bookmark_bar': {'children': [folder]}}}))
+        self.stub('noctalia', 'IFS= read -r first; IFS= read -r second; '
+                  'printf "%s\\n" "$first" "$second" > "$HOME/rows"; '
+                  'printf "%s\\n" "$second"')
+        self.run_picker()
+        row = 'Mail\tPersonal · example.org'
+        self.assertEqual((self.home / 'rows').read_text(), f'{row}\n{row} · 2\n')
+        self.assertEqual((self.home / 'opened').read_text(), urls[1])
+        self.stub('noctalia', 'IFS= read -r row && echo "$row"')
+        self.run_picker()
+        self.assertEqual((self.home / 'opened').read_text(), urls[0])
+
     def test_cancel_and_unknown_input(self):
         for body in ('exit 1', 'echo https://other.example'):
             self.stub('noctalia', body)
@@ -75,6 +91,9 @@ class Picker(unittest.TestCase):
             """)
         conn.close()
         (self.base / 'source.txt').write_text(str(db))
+        self.stub('noctalia', 'IFS= read -r row; echo "$row" > "$HOME/row"; echo "$row"')
+        self.run_picker()
+        self.assertEqual((self.home / 'row').read_text(), 'Example\tUnfiled · example.org\n')
         self.assertIn('Example │ https://example.org/', self.run_picker('--list').stdout)
 
 
