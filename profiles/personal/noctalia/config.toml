@@ -116,7 +116,7 @@
 "hidden" = ["nm-applet", "blueman"]
 
 ["widget"."workspaces"]
-"style" = "minimal"
+"style" = "regular"
 "hide_when_empty" = false
 "empty_color" = "surface_container"
 "capsule_radius" = 0.0
