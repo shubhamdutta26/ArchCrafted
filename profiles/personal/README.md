@@ -521,7 +521,7 @@ Open a new Bash terminal to activate the changes.
 - `Ctrl+R`: fuzzy history; `Ctrl+T`: fuzzy files; `Alt+C`: fuzzy directory selection.
 - `cd NAME` (or `z NAME`) and `cdi` (or `zi`): zoxide navigation (visit directories first). Existing custom cd/z initialization is left alone.
 - `ls`, `ls -l`, `ll`: identical long Eza listings with icons; `ls -la` and `la` include hidden files; `lt` displays a tree.
-- `cat FILE` or `bcat FILE`: identical syntax-highlighted bat output; `ff`: fastfetch on demand.
+- `cat FILE` or `bcat FILE`: identical syntax-highlighted bat output; `ff`: [compact ArchCrafted overview](../../docs/FASTFETCH.md). Use `fastfetch` for full output.
 - `Tab`: Bash completion; Neovim is the default editor if unset.
 
 Use `builtin cd`, `command ls` or `command cat` for the original commands.

@@ -9,7 +9,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from personal_shell import BEGIN, BLOCK, END, LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK, CAT_BLOCK, FORMAT_BLOCK, personal_entry
+from personal_shell import BEGIN, BLOCK, END, LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK, CAT_BLOCK, FORMAT_BLOCK, PORTABLE_BLOCK, personal_entry
 from desktop_prompt import verify_bash
 
 
@@ -26,7 +26,7 @@ class PersonalShellTests(unittest.TestCase):
                 personal_entry((raw, 0o600))
 
     def test_upgrade_previous_block(self):
-        for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK, CAT_BLOCK, FORMAT_BLOCK):
+        for previous in (LEGACY_BLOCK, NAVIGATION_BLOCK, LONG_LISTING_BLOCK, CAT_BLOCK, FORMAT_BLOCK, PORTABLE_BLOCK):
             old = (b'# before\n' + previous + b'# after\n', 0o644)
             new = personal_entry(old)
             self.assertEqual(new, (b'# before\n' + BLOCK + b'# after\n', 0o644))
@@ -74,6 +74,90 @@ class PersonalShellTests(unittest.TestCase):
             result = subprocess.run(['bash', '--noprofile', '--norc', '-c', 'source "$HOME/.bashrc"; declare -F z || true'], env=env, capture_output=True, text=True, check=True)
             self.assertEqual(result.stdout, '')
 
+
+    def test_linked_fastfetch(self):
+        script = Path(__file__).resolve().parents[1] / 'scripts/personal_shell.py'
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            source = home / 'dotfiles/bash/.bashrc'
+            source.parent.mkdir(parents=True)
+            original = b"alias ff='fastfetch'\nexport KEEP=yes\n"
+            source.write_bytes(original)
+            source.chmod(0o640)
+            link = home / '.bashrc'
+            link.symlink_to(source.relative_to(home))
+            stub = home / 'fastfetch'
+            stub.write_text('#!/bin/sh\necho "$@"\n')
+            stub.chmod(0o700)
+            config = home / '.config/fastfetch/archcrafted.jsonc'
+            config.parent.mkdir(parents=True)
+            config.touch()
+            hook = home / '.config/bash/archcrafted.sh'
+            hook.parent.mkdir(parents=True)
+            hook.symlink_to(Path(__file__).resolve().parents[1] / 'dotfiles/fastfetch' /
+                            hook.relative_to(home))
+            env = dict(HOME=tmp, PATH=tmp + ':/usr/bin:/bin', TERM='xterm')
+            cmd = [sys.executable, str(script)]
+            self.assertNotEqual(subprocess.run(cmd, env=env, capture_output=True).returncode, 0)
+            self.assertEqual(source.read_bytes(), original)
+            cmd.append('--linked-fastfetch')
+            for _ in range(2):
+                subprocess.run(cmd, env=env, capture_output=True, check=True)
+            self.assertEqual(link.readlink(), source.relative_to(home))
+            self.assertEqual(source.stat().st_mode & 0o777, 0o640)
+            self.assertTrue(source.read_bytes().startswith(original))
+            self.assertEqual(source.read_bytes().count(b'source "$HOME/.config/bash/archcrafted.sh"'), 1)
+            backups = list(home.glob('.local/state/arch-desktop/personal-shell-*/bashrc'))
+            self.assertEqual([b.read_bytes() for b in backups], [original])
+
+            def run():
+                return subprocess.run(['bash', '--noprofile', '-ic', 'ff'], env=env,
+                                      capture_output=True, text=True, check=True).stdout.strip()
+            self.assertEqual(run(), f'--config {config} --logo none --key-width 0')
+            source.write_bytes(source.read_bytes().replace(original, b"alias ff='echo custom'\n"))
+            self.assertEqual(run(), 'custom')
+
+    def test_modified_inline_block_is_preserved(self):
+        from personal_shell import fastfetch_entry
+        with self.assertRaises(ValueError):
+            fastfetch_entry((b'# >>> archcrafted fastfetch >>>\ncustom\n# <<< archcrafted fastfetch <<<\n', 0o600))
+
+    def test_reject_external_link(self):
+        from personal_shell import linked_bashrc
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / 'home'
+            home.mkdir()
+            outside = home.parent / 'outside'
+            outside.touch()
+            (home / '.bashrc').symlink_to(outside)
+            with self.assertRaises(ValueError):
+                linked_bashrc(home)
+
+    def test_fastfetch_preset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / '.bashrc').write_bytes(BLOCK)
+            stub = home / 'fastfetch'
+            stub.write_text('#!/bin/sh\necho "$@"\n')
+            stub.chmod(0o700)
+            def run(cmd):
+                return subprocess.run(
+                    ['bash', '--norc', '--noprofile', '-ic', 'source ~/.bashrc\n' + cmd],
+                    env=dict(HOME=tmp, PATH=tmp + ':/usr/bin:/bin', TERM='xterm'),
+                    capture_output=True, text=True, check=True).stdout.strip()
+            self.assertEqual(run('ff --version'), '--version')
+            config = home / '.config/fastfetch/archcrafted.jsonc'
+            config.parent.mkdir(parents=True)
+            hook = home / '.config/bash/archcrafted.sh'
+            hook.parent.mkdir(parents=True)
+            hook.symlink_to(Path(__file__).resolve().parents[1] / 'dotfiles/fastfetch' /
+                            hook.relative_to(home))
+            config.symlink_to(Path(__file__).resolve().parents[1] / 'dotfiles/fastfetch' /
+                              config.relative_to(home))
+            self.assertEqual(run('ff --version'), f'--config {config} --logo none --key-width 0 --version')
+            self.assertEqual(run('fastfetch --version'), '--version')
+            (home / '.bashrc').write_bytes(b"alias ff='echo custom'\n" + BLOCK)
+            self.assertEqual(run('ff'), 'custom')
 
     def test_portable_and_local_hooks(self):
         with tempfile.TemporaryDirectory() as tmp:
