@@ -1,0 +1,43 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {"source": "arch", "color": {"1": "blue", "2": "cyan"}, "padding": {"right": 3}},
+  "display": {
+    "color": {"keys": "cyan", "title": "blue"},
+    "separator": "  ",
+    "brightColor": false
+  },
+  "modules": [
+    {"type": "title", "format": "{user-name-colored}@{host-name-colored}  ·  {#cyan}ArchCrafted{#}"},
+    "break",
+    {"type": "os",       "key": "  OS",       "format": "{name} {arch}"},
+    {"type": "host",     "key": "  Host",     "format": "{?version}{version}{?}{/version}{name}{/}"},
+    {"type": "kernel",   "key": "  Kernel",   "format": "{release}"},
+    {"type": "packages", "key": "  Packages", "format": "{all}"},
+    {"type": "uptime",   "key": "  Uptime"},
+    {"type": "locale",   "key": "  Locale"},
+    "break",
+    {"type": "wm",       "key": "  WM",       "format": "{pretty-name} {version}"},
+    {"type": "de",       "key": "  Desktop"},
+    {"type": "theme",    "key": "󰉼  Theme"},
+    {"type": "icons",    "key": "󰀻  Icons"},
+    {"type": "cursor",   "key": "󰇀  Cursor"},
+    "break",
+    {"type": "terminal", "key": "  Terminal", "format": "{pretty-name} {version}"},
+    {"type": "terminalfont", "key": "  Term font"},
+    {"type": "shell",    "key": "  Shell",    "format": "{pretty-name} {version}"},
+    {"type": "display",  "key": "  Display",  "format": "{width}×{height}{?refresh-rate} @ {refresh-rate} Hz{?}"},
+    {"type": "sound",    "key": "  Audio"},
+    "break",
+    {"type": "board",    "key": "󰘚  Board"},
+    {"type": "bios",     "key": "  BIOS"},
+    {"type": "cpu",      "key": "  CPU",      "format": "{name}"},
+    {"type": "cpuusage", "key": "  CPU usage"},
+    {"type": "gpu",      "key": "󰢮  GPU",      "format": "{name}"},
+    "break",
+    {"type": "memory",   "key": "󰍛  Memory",   "format": "{used} / {total}"},
+    {"type": "swap",     "key": "󰓡  Swap"},
+    {"type": "disk",     "key": "  Root",     "folders": "/", "format": "{size-used} / {size-total}"},
+    {"type": "battery",  "key": "  Battery",  "format": "{capacity}{?status} · {status}{?}"},
+    {"type": "colors", "symbol": "circle"}
+  ]
+}

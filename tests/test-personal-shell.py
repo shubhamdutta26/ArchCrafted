@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Test managed Bash settings without using the live home directory."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -173,7 +174,23 @@ class PersonalShellTests(unittest.TestCase):
             config.symlink_to(Path(__file__).resolve().parents[1] / 'dotfiles/fastfetch' /
                               config.relative_to(home))
             self.assertEqual(run('ff --version'), f'--config {config} --logo none --key-width 0 --version')
+            self.assertEqual(run('fastfetch'), '')  # Full preset not linked yet.
+            full = config.with_name('archcrafted-full.jsonc')
+            full.symlink_to(config.resolve().with_name(full.name))
+            self.assertEqual(run('fastfetch'), f'--config {full} --logo none --key-width 0')
+            self.assertEqual(run('command fastfetch'), '')
+            self.assertEqual(run('fastfetch -c custom.jsonc'), '-c custom.jsonc')
+            compact, detailed = [json.loads(p.read_text()) for p in (config, full)]
+            for key in ('logo', 'display'):
+                self.assertEqual(compact[key], detailed[key])
+            for module in compact['modules']:
+                self.assertIn(module, detailed['modules'])
+            self.assertGreater(len(detailed['modules']), len(compact['modules']))
             self.assertEqual(run('fastfetch --version'), '--version')
+            (home / '.bashrc').write_bytes(b"fastfetch() { echo custom; }\n" + BLOCK)
+            self.assertEqual(run('fastfetch'), 'custom')
+            (home / '.bashrc').write_bytes(b"alias fastfetch='echo custom'\n" + BLOCK)
+            self.assertEqual(run('fastfetch'), 'custom')
             (home / '.bashrc').write_bytes(b"alias ff='echo custom'\n" + BLOCK)
             self.assertEqual(run('ff'), 'custom')
 

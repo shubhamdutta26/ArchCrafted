@@ -258,16 +258,16 @@ window and check the following.
 ```bash
 readlink -f ~/.bashrc
 readlink -f ~/.config/bash/{archcrafted-defaults.sh,archcrafted.sh,personal.sh}
-readlink -f ~/.config/fastfetch/archcrafted.jsonc
+readlink -f ~/.config/fastfetch/{archcrafted,archcrafted-full}.jsonc
 type ff ls ll cat cd
 echo "$EDITOR"
 ff
 fastfetch
 ```
 
-The rc and personal.sh should resolve inside ~/dotfiles. The other three
+The rc and personal.sh should resolve inside ~/dotfiles. The other four
 paths should resolve inside ~/Projects/ArchCrafted. Expect the compact
-ArchCrafted view for ff, normal output for fastfetch, Eza listings, Bat
+ArchCrafted view for ff, detailed view for fastfetch, Eza listings, Bat
 and Zoxide if installed. EDITOR defaults to nvim unless overridden.
 Check `conda --version` only on machines with Conda. For portable Neovim,
 check `readlink -f ~/.config/nvim/lua/config/options.lua`.

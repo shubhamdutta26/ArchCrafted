@@ -15,7 +15,7 @@ stow --no-folding --dir=dotfiles --target="$HOME" bash fastfetch
 ```
 
 The bash package owns only archcrafted-defaults.sh. The fastfetch package
-keeps its existing archcrafted.sh and JSON preset. Use a trusted checkout
+provides archcrafted.sh and both JSON presets. Use a trusted checkout
 because Bash sources the linked code on startup.
 
 In the personal Bash file, replace the old ArchCrafted PATH, prompt and

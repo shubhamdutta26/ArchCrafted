@@ -4,10 +4,12 @@ For both repositories, follow the [fresh and existing PC walkthrough](PC-SETUP.m
 
 For a linked Bash configuration using the full desktop defaults, see [Bash Stow setup](BASH-STOW.md).
 
-The personal Bash profile provides `ff` on demand. It uses the terminal's ANSI
+In interactive Bash, use `ff` for the compact overview or `fastfetch` for
+the same layout with locale, desktop styling, terminal font, audio, board,
+BIOS, CPU usage and swap where available. Both use the terminal's ANSI
 blue and cyan, so changing Kitty's palette also changes the overview. Use a
 Nerd Font for the icons. Fastfetch detects displays, GPUs and batteries.
-The overview omits network addresses but still shows the user and hostname.
+Both views omit network addresses but still show the user and hostname.
 
 ## Enable in an existing checkout
 
@@ -31,11 +33,13 @@ rejects edits to that block. The file may belong to a separate dotfiles
 checkout. The symlink stays in place. Its target must be a user-owned
 regular file under your home with no other hard links. Automatic desktop setup leaves a valid linked Bash file alone.
 
-Stow owns ~/.config/bash/archcrafted.sh and ~/.config/fastfetch/archcrafted.jsonc.
-Run the Stow step on each machine. Without the hook the stock alias in
-the personal profile continues to work. Keep config.jsonc for plain
-`fastfetch`. Existing custom aliases and functions take priority over
-the preset. Open a fresh Bash terminal and check `type ff` and `ff`.
+If `ff` already works, rerun only the Stow command above to link the new
+`archcrafted-full.jsonc` alongside `archcrafted.jsonc`. Open a new terminal
+and try both commands. The hook leaves custom aliases and functions alone.
+
+Use `command fastfetch` for the original output. Fastfetch commands with
+arguments, such as `fastfetch --version`, and non-interactive scripts bypass
+the detailed preset. Stow leaves your own `config.jsonc` untouched.
 
 The full Arch logo appears at 96 columns or wider. At 68–95 columns the
 small logo leaves room for hardware names. Narrower terminals and pipes
