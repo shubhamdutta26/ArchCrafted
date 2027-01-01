@@ -343,7 +343,10 @@ not verified, not passed.
 ## Browser bookmarks
 
 In the personal profile, Super+B opens Noctalia's searchable list of HTTP and
-HTTPS bookmarks. Select a row to open it in your default browser. Escape cancels.
+HTTPS bookmarks. Each title has a subtitle like `Personal · mail.google.com`.
+Nested folders use `›`. Identical labels for different URLs get a number
+starting at 2. Select a row to open the full saved URL in your default browser.
+Escape cancels. The `--list` command still prints full URLs.
 Super+Shift+B still opens Brave. Vanilla keeps Super+B for Brave.
 
 Personal installation and desktop migration deploy the picker and user units.
