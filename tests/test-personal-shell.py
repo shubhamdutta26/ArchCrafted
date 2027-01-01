@@ -35,6 +35,12 @@ class PersonalShellTests(unittest.TestCase):
             personal_entry((LEGACY_BLOCK.replace(b'alias ll=', b'alias zz='), 0o600))
 
     def test_interactive_and_noninteractive(self):
+        self.check_shell(False)
+
+    def test_stowed_shell(self):
+        self.check_shell(True)
+
+    def check_shell(self, stowed):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             binpath = home / 'bin'
@@ -48,10 +54,22 @@ class PersonalShellTests(unittest.TestCase):
                 path.write_text('#!/bin/sh\n' + body + '\n')
                 path.chmod(0o700)
             rc = home / '.bashrc'
-            rc.write_bytes(personal_entry((b"alias cat='custom'\nalias bcat='custom'\nalias ls='ls --color=auto'\nalias ll='custom'\nalias other='custom'\nexport EDITOR=vim\n", 0o600))[0])
+            initial = b"alias cat='custom'\nalias bcat='custom'\nalias ls='ls --color=auto'\nalias ll='custom'\nalias other='custom'\nexport EDITOR=vim\n"
+            if stowed:
+                hook = home / '.config/bash/archcrafted-defaults.sh'
+                hook.parent.mkdir(parents=True)
+                hook.symlink_to(Path(__file__).resolve().parents[1] / 'dotfiles/bash' /
+                                hook.relative_to(home))
+                rc.write_bytes(initial + b'source "$HOME/.config/bash/archcrafted-defaults.sh"\n')
+                starship = binpath / 'starship'
+                starship.write_text('#!/bin/sh\necho "echo starship-init"\n')
+                starship.chmod(0o700)
+            else:
+                rc.write_bytes(personal_entry((initial, 0o600))[0])
             env = dict(os.environ, HOME=tmp, PATH=str(binpath) + ':/usr/bin:/bin', TERM='xterm')
             cmd = 'source "$HOME/.bashrc"\nsource "$HOME/.bashrc"\nalias ls ll la lt cat bcat ff z zi other\ntype cd cdi\nls\nls -l\nll\nls -la\nla\nls -l "$HOME"\nls -la "$HOME"\ncat sample.txt\nbcat sample.txt\nz "$HOME"\npwd\necho "$EDITOR"'
             result = subprocess.run(['bash', '--noprofile', '--norc', '-ic', cmd], env=env, capture_output=True, text=True, check=True)
+            self.assertEqual(result.stdout.count('starship-init'), int(stowed))
             self.assertEqual(result.stdout.count('fzf-init'), 1)
             self.assertEqual(result.stdout.count('zoxide-init'), 1)
             self.assertIn("alias ls='_arch_desktop_ls'", result.stdout)
@@ -98,7 +116,7 @@ class PersonalShellTests(unittest.TestCase):
                             hook.relative_to(home))
             env = dict(HOME=tmp, PATH=tmp + ':/usr/bin:/bin', TERM='xterm')
             cmd = [sys.executable, str(script)]
-            self.assertNotEqual(subprocess.run(cmd, env=env, capture_output=True).returncode, 0)
+            self.assertEqual(subprocess.run(cmd, env=env, capture_output=True).returncode, 0)
             self.assertEqual(source.read_bytes(), original)
             cmd.append('--linked-fastfetch')
             for _ in range(2):

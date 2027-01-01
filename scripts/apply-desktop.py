@@ -16,7 +16,7 @@ import tomllib
 from install_personal_wallpapers import plan_wallpapers, install_wallpapers
 from hypr_stow import HYPR, LUA, owned, without_owned
 
-from desktop_prompt import (atomic_file, prompt_entry, read_file, safe_path, verify_bash,
+from desktop_prompt import (atomic_file, external_bashrc, prompt_entry, read_file, safe_path, verify_bash,
                             checked_user_home, locked_state, write_changes)
 from personal_shell import personal_entry
 from desktop_preferences import (ensure_screenshots, screenshot_path, with_defaults,
@@ -259,7 +259,8 @@ def build(home, *, greeter_sync=True, require_lazyvim=False):
     remaining = prune(state_data, managed)
     if old_state is not None and remaining != toml_data(old_state):
         changes[OVERRIDE] = (dump(remaining), 0o600) if remaining else None
-    changes['.bashrc'] = personal_entry(prompt_entry(current(home, '.bashrc')))
+    if not external_bashrc(home):
+        changes['.bashrc'] = personal_entry(prompt_entry(current(home, '.bashrc')))
     return changes
 
 
@@ -289,7 +290,7 @@ def validate(home, changes):
         if result.returncode or b'config ok' not in result.stdout.lower():
             print(result.stdout.decode(errors='replace'), file=sys.stderr)
             raise ValueError('Staged Hyprland configuration failed validation; review diagnostics locally.')
-        verify_bash(changes['.bashrc'])
+        verify_bash(changes.get('.bashrc'))
 
 
 def backup_root(home):

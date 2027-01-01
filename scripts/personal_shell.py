@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from desktop_prompt import atomic_file, read_file, safe_path, verify_bash
+from desktop_prompt import atomic_file, external_bashrc, read_file, safe_path, verify_bash
 
 BEGIN = b'# >>> arch-desktop personal shell >>>'
 END = b'# <<< arch-desktop personal shell <<<'
@@ -206,8 +206,9 @@ def main():
     parser.add_argument('--linked-fastfetch', action='store_true',
                         help='Back up and add only ff to the linked Bash source under HOME.')
     args = parser.parse_args()
-    if not args.linked_fastfetch and (home / '.bashrc').is_symlink():
-        parser.error('Linked ~/.bashrc left untouched. For ff only, use --linked-fastfetch.')
+    if not args.linked_fastfetch and external_bashrc(home):
+        print('Leaving linked ~/.bashrc to personal dotfiles. See docs/BASH-STOW.md.')
+        return
     if args.linked_fastfetch and not (home / '.config/bash/archcrafted.sh').is_file():
         parser.error('Stow the fastfetch package first. Missing ~/.config/bash/archcrafted.sh')
     path = linked_bashrc(home) if args.linked_fastfetch else safe_path(home, '.bashrc')

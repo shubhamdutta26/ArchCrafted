@@ -110,6 +110,16 @@ def write_changes(home, changes, backup, *, writer=atomic_file):
         raise
 
 
+def external_bashrc(home):
+    """A linked rc belongs to the user. Never include it in automatic writes."""
+    rc = home / '.bashrc'
+    if not rc.is_symlink():
+        return False
+    if not rc.is_file():
+        raise ValueError('Broken or non-file ~/.bashrc symlink.')
+    return True
+
+
 def prompt_entry(existing):
     old, mode = existing or (b'', 0o600)
     if BEGIN in old or END in old:
@@ -131,6 +141,9 @@ def main():
     if os.getuid() == 0:
         raise SystemExit('Run as your normal user.')
     home = Path.home()
+    if external_bashrc(home):
+        print('Leaving linked ~/.bashrc to personal dotfiles.')
+        return
     path = safe_path(home, '.bashrc')
     old = read_file(path)
     new = prompt_entry(old)
