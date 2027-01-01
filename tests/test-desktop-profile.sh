@@ -176,6 +176,7 @@ essential = {
     'SUPER+CTRL+L': 'noctalia msg session lock',
     'SUPER+RETURN': 'kitty',
     'SUPER+SHIFT+RETURN': 'brave',
+    'SUPER+B': 'archcrafted-bookmarks.py',
     'SUPER+SHIFT+B': 'brave',
     'SUPER+SHIFT+ALT+B': 'brave --incognito',
     'SUPER+SHIFT+F': 'xdg-open',
@@ -193,7 +194,7 @@ for key, action in essential.items():
     assert any(key == re.sub(r'\s+', '', m.group(1)).upper() and action in line
                for line in binds.splitlines()
                if (m := re.match(r'hl\.bind\("([^"]+)"', line))), f'wrong action for {key}'
-for key in ('SUPER+B', 'SUPER+E', 'SUPER+R'):
+for key in ('SUPER+E', 'SUPER+R'):
     assert key not in normalized, f'old shortcut remains: {key}'
 # Phase 2.3: verify each panel opens without changing hardware state.
 panels = {

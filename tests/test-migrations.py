@@ -32,6 +32,7 @@ class Migrations(unittest.TestCase):
         shutil.copytree(ROOT / 'dotfiles/hypr', self.root / 'dotfiles/hypr')
         shutil.copytree(ROOT / 'systemd/user', self.root / 'systemd/user')
         (self.root / 'scripts').mkdir()
+        shutil.copyfile(ROOT / 'scripts/archcrafted-bookmarks.py', self.root / 'scripts/archcrafted-bookmarks.py')
         self.browser = self.root / 'scripts/archcrafted-packages.sh'
         shutil.copyfile(ROOT / 'scripts' / self.browser.name, self.browser)
         self.state = self.home / '.local/state/arch-desktop'
@@ -48,6 +49,15 @@ class Migrations(unittest.TestCase):
         return subprocess.run(['bash', '-c', 'set -euo pipefail; source install.sh; ' + code],
                               cwd=ROOT, input=answers, capture_output=True, text=True,
                               env=self.env, timeout=10)
+
+    def test_bookmark_migration(self):
+        name = m.desktop.BOOKMARKS
+        self.assertNotIn(name, m.candidates(self.home, 'vanilla', self.root))
+        self.assertIn(name, m.inspect_files(self.home, 'personal', self.root)[-2])
+        self.seed()
+        self.assertNotIn(name, m.inspect_files(self.home, 'personal', self.root)[-2])
+        (self.home / name).write_text('# local edits')
+        self.assertIn(name, m.inspect_files(self.home, 'personal', self.root)[-1])
 
     def test_packages(self):
         command = """pacman() { [[ $* == -Qq ]] || exit 15; printf '%s\\n' git btop; }

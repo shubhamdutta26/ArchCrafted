@@ -51,6 +51,7 @@ profile otherwise retains its original keymap.
 | Super+Escape | Noctalia session menu |
 | Super+Ctrl+L | Lock session |
 | Super+Return | Kitty |
+| Super+B | Search browser bookmarks in Noctalia |
 | Super+Shift+Return / Super+Shift+B | Brave |
 | Super+Shift+Alt+B | Brave private window |
 | Super+Shift+F | Default file manager (Strata) |
@@ -62,7 +63,7 @@ profile otherwise retains its original keymap.
 | Super+W / Super+Q | Close active window |
 | Super+T | Toggle floating (centered, 70% of monitor width and height) |
 
-The original vanilla Super+B/E/L/M/R bindings are retired in this profile.
+Super+B replaces the vanilla Brave shortcut. The vanilla Super+E/L/M/R bindings are retired in this profile.
 Super+C/V now perform clipboard actions. Keep a terminal open while testing;
 check `~/.config/hypr/local.lua` for conflicting machine-specific overrides.
 
@@ -338,3 +339,41 @@ and generated configuration may affect the running desktop. Follow the
 and the [acceptance matrix](ACCEPTANCE.md) for native testing. Physical media
 keys and multi-monitor behavior not tested on a given machine should be marked
 not verified, not passed.
+
+## Browser bookmarks
+
+In the personal profile, Super+B opens Noctalia's searchable list of HTTP and
+HTTPS bookmarks. Select a row to open it in your default browser. Escape cancels.
+Super+Shift+B still opens Brave. Vanilla keeps Super+B for Brave.
+
+Personal installation and desktop migration deploy the picker and user units.
+For an existing checkout, log out of Hyprland, sign in on a TTY and run
+`python3 -B scripts/migrate-desktop.py personal finish` from the repository.
+Review the proposed files, including any older standalone picker. Keep local
+edits you still need. If you previously defined Super+B in
+`~/.config/hypr/local.lua`, remove only that duplicate bookmark binding.
+Stow users also need the migration to deploy the Python script and units.
+The picker does not edit Lua or register shortcuts at runtime.
+
+The first search builds a private HTML cache. Searches refresh it after five
+minutes and can use the last good copy if refresh fails. To override browser
+detection, put the absolute path to a Chromium-family `Bookmarks` file or a
+Firefox/Zen `places.sqlite` file on one line in
+`~/.local/share/archcrafted-bookmarks/source.txt`. Force a refresh after changing
+profiles. The cache and override stay outside the repository.
+
+```bash
+picker="$HOME/.local/share/archcrafted-bookmarks/archcrafted-bookmarks.py"
+python3 "$picker" --sync
+python3 "$picker" --list
+```
+
+Background refresh every five minutes is optional. Existing timer enablement
+is preserved. To enable it after installation, run the following as your user.
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now archcrafted-bookmarks.timer
+```
+
+To stop background checks, run `systemctl --user disable --now archcrafted-bookmarks.timer`.

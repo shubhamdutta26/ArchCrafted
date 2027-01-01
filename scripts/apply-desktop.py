@@ -56,12 +56,15 @@ RETIRED_FILES = (CATEGORY_FILE, '.local/share/archcrafted/cheatsheet-first-login
                  '.local/share/archcrafted/cheatsheet-first-login.lua')
 AUTOSTART = '.config/systemd/user/archcrafted-autostart.target'
 PACKAGE_BROWSER = '.local/share/archcrafted/package-browser.sh'
+BOOKMARKS = '.local/share/archcrafted-bookmarks/archcrafted-bookmarks.py'
+BOOKMARK_UNITS = tuple('.config/systemd/user/archcrafted-bookmarks.' + ext for ext in ('service', 'timer'))
 NVIM_THEME = ('.config/nvim/colors/archcrafted_nord.lua',
               '.config/nvim/lua/plugins/zz_archcrafted_theme.lua')
 ALLOWED = {*(HYPR + name for name in LUA), NOCT + 'config.toml',
            NOCT + 'arch-desktop.toml', OVERRIDE, FONTCONF, KITTY, XDG_TERMINALS,
            '.config/mimeapps.list', '.config/environment.d/90-archcrafted-defaults.conf',
-           '.local/share/applications/archcrafted-lazyvim.desktop', *RETIRED_FILES, AUTOSTART, PACKAGE_BROWSER, *TOOLKIT_FONTS, *NVIM_THEME, '.bashrc'}
+           '.local/share/applications/archcrafted-lazyvim.desktop', *RETIRED_FILES, AUTOSTART, PACKAGE_BROWSER,
+           BOOKMARKS, *BOOKMARK_UNITS, *TOOLKIT_FONTS, *NVIM_THEME, '.bashrc'}
 
 
 def check_environment():
@@ -160,11 +163,20 @@ def merge_toolkit_settings(existing, defaults, palette_path=None):
     return (out.getvalue().encode('utf-8'), existing[1] if existing else 0o600)
 
 
+def bookmark_files(root):
+    script = source(root / 'scripts/archcrafted-bookmarks.py')
+    compile(script, 'archcrafted-bookmarks.py', 'exec')
+    return {BOOKMARKS: (script, 0o700),
+            **{name: (source(root / 'systemd/user' / Path(name).name), 0o600)
+               for name in BOOKMARK_UNITS}}
+
+
 def build(home, *, greeter_sync=True, require_lazyvim=False):
     owned(home, ROOT)  # Reject partial or foreign links before any assets are written.
     changes = {name: (source(PROFILE / name.removeprefix('.config/')), 0o600)
                for name in (FONTCONF, KITTY)}
     changes[AUTOSTART] = (source(ROOT / 'systemd/user/archcrafted-autostart.target'), 0o644)
+    changes.update(bookmark_files(ROOT))
     changes[PACKAGE_BROWSER] = (source(ROOT / "scripts/archcrafted-packages.sh"), 0o700)
     # The combined installer bootstraps LazyVim before deploying this profile.
     # Don't create an editor config when LazyVim isn't installed, or replace

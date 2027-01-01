@@ -68,7 +68,10 @@ for _, module in ipairs({'integration', 'applications', 'services'}) do
     dofile(root .. '/arch-desktop/' .. module .. '.lua')
 end
 if not dump then check_all() end
+assert(bindings['SUPER+B'].action.args[1] == 'brave')
 dofile(root .. '/personal/keybindings.lua')
+assert(bindings['SUPER+B'].action.args[1] == 'python3 "$HOME/.local/share/archcrafted-bookmarks/archcrafted-bookmarks.py"')
+assert(bindings['SHIFT+SUPER+B'].action.args[1] == 'brave')
 if dump then
     -- Used for comparing registration snapshots, independent of descriptions.
     for key, binding in pairs(bindings) do

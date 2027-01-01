@@ -44,6 +44,8 @@ def candidates(home, profile, root):
     target = desktop.source(root / 'systemd/user/archcrafted-autostart.target')
     files = {desktop.PACKAGE_BROWSER: (browser[0], 0o700),
              desktop.AUTOSTART: (target, 0o644)}
+    if profile == 'personal':
+        files.update(desktop.bookmark_files(root))
     if profile == 'personal' and owned(home, root):
         print('Hyprland is linked to this checkout through Stow. Keeping links.')
         return files

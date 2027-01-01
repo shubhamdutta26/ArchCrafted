@@ -1,0 +1,6 @@
+[Unit]
+Description=Refresh ArchCrafted bookmarks
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 %h/.local/share/archcrafted-bookmarks/archcrafted-bookmarks.py --sync
