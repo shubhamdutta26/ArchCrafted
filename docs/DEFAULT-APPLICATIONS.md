@@ -72,7 +72,7 @@ xdg-mime default org.gnome.gthumb.desktop image/jpeg image/png image/apng image/
 ### Theme verification
 
 Both profiles enable GTK3, GTK4, btop and Strata templates. Personal also
-enables Hyprland, Kitty, Qt and LazyVim. These are installation defaults.
+enables Kitty, Qt and LazyVim. These are installation defaults.
 
 After the first graphical login, wait for Noctalia's initial template
 generation. With Strata open, switch from light to dark and back, then try

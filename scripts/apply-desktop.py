@@ -14,7 +14,6 @@ import tempfile
 import tomllib
 
 from install_personal_wallpapers import plan_wallpapers, install_wallpapers
-from hypr_stow import HYPR, LUA, owned, without_owned
 
 from desktop_prompt import (atomic_file, external_bashrc, prompt_entry, read_file, safe_path, verify_bash,
                             checked_user_home, locked_state, write_changes)
@@ -60,7 +59,7 @@ BOOKMARKS = '.local/share/archcrafted-bookmarks/archcrafted-bookmarks.py'
 BOOKMARK_UNITS = tuple('.config/systemd/user/archcrafted-bookmarks.' + ext for ext in ('service', 'timer'))
 NVIM_THEME = ('.config/nvim/colors/archcrafted_nord.lua',
               '.config/nvim/lua/plugins/zz_archcrafted_theme.lua')
-ALLOWED = {*(HYPR + name for name in LUA), NOCT + 'config.toml',
+ALLOWED = {NOCT + 'config.toml',
            NOCT + 'arch-desktop.toml', OVERRIDE, FONTCONF, KITTY, XDG_TERMINALS,
            '.config/mimeapps.list', '.config/environment.d/90-archcrafted-defaults.conf',
            '.local/share/applications/archcrafted-lazyvim.desktop', *RETIRED_FILES, AUTOSTART, PACKAGE_BROWSER,
@@ -76,10 +75,10 @@ def check_environment():
 
 def require_offline():
     if (not sys.stdin.isatty() or any(os.environ.get(v) for v in
-            ('WAYLAND_DISPLAY', 'DISPLAY', 'HYPRLAND_INSTANCE_SIGNATURE', 'SSH_CONNECTION'))
+            ('WAYLAND_DISPLAY', 'DISPLAY', 'SSH_CONNECTION'))
             or os.environ.get('XDG_SESSION_TYPE', 'tty') != 'tty'):
         raise ValueError('Log out of the graphical desktop and use a local TTY.')
-    for name in ('Hyprland', 'hyprland', 'noctalia'):
+    for name in ('umbriel', 'noctalia'):
         result = subprocess.run(['pgrep', '-u', str(os.getuid()), '-x', name], stdout=subprocess.DEVNULL)
         if result.returncode != 1:
             raise ValueError(f'Process {name} is running or could not be checked. Log out first.')
@@ -172,7 +171,6 @@ def bookmark_files(root):
 
 
 def build(home, *, greeter_sync=True, require_lazyvim=False):
-    owned(home, ROOT)  # Reject partial or foreign links before any assets are written.
     changes = {name: (source(PROFILE / name.removeprefix('.config/')), 0o600)
                for name in (FONTCONF, KITTY)}
     changes[AUTOSTART] = (source(ROOT / 'systemd/user/archcrafted-autostart.target'), 0o644)
@@ -208,10 +206,6 @@ def build(home, *, greeter_sync=True, require_lazyvim=False):
                         if name.endswith(('qt5ct.conf', 'qt6ct.conf')) else None)
         changes[name] = merge_toolkit_settings(current(home, name),
             source(PROFILE / name.removeprefix('.config/')), palette_path)
-    # Only known files are managed; generated theme and local.lua remain untouched.
-    for name in LUA:
-        src = ROOT / 'dotfiles/hypr/.config/hypr' / name
-        changes[HYPR + name] = (source(src), 0o600)
     config_dir = safe_path(home, '.config/noctalia')
     if config_dir.exists():
         for path in config_dir.glob('*.toml'):
@@ -268,28 +262,16 @@ def validate(home, changes):
     with tempfile.TemporaryDirectory(prefix='arch-desktop-verify-') as tmp:
         stage = Path(tmp)
         for name, entry in changes.items():
-            if name.startswith(HYPR):
-                atomic_file(stage / 'hypr' / name[len(HYPR):], entry)
-            elif name.startswith(NOCT):
+            if name.startswith(NOCT):
                 atomic_file(stage / 'noctalia' / name[len(NOCT):], entry)
         state = changes.get(OVERRIDE, current(home, OVERRIDE))
         if state:
             atomic_file(stage / 'state/noctalia/settings.toml', state)
-        for name in ('local.lua', 'noctalia.lua'):
-            entry = current(home, HYPR + name)
-            if entry:
-                atomic_file(stage / 'hypr' / name, entry)
         env = dict(os.environ, NOCTALIA_CONFIG_HOME=str(stage), NOCTALIA_STATE_HOME=str(stage / 'state'))
         result = subprocess.run(['noctalia', 'config', 'validate'], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if result.returncode:
             print((result.stdout + result.stderr).decode(errors='replace'), file=sys.stderr)
             raise ValueError('Staged merged Noctalia configuration failed validation; review diagnostics locally.')
-        result = subprocess.run(['Hyprland', '--verify-config', '-c', str(stage / 'hypr/hyprland.lua')],
-                                env=dict(os.environ, ARCH_DESKTOP_VERIFY_CONFIG='1'),
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if result.returncode or b'config ok' not in result.stdout.lower():
-            print(result.stdout.decode(errors='replace'), file=sys.stderr)
-            raise ValueError('Staged Hyprland configuration failed validation; review diagnostics locally.')
         verify_bash(changes.get('.bashrc'))
 
 
@@ -394,15 +376,12 @@ def main():
             with lock(home) as root:
                 if args.rollback:
                     changes = load_snapshot(root, args.rollback)
-                    if any(name.startswith(HYPR) for name in changes) and owned(home, ROOT):
-                        raise ValueError('Restore ordinary copies using stow-hypr.py --restore-copies before rolling back Hyprland.')
                 else:
                     if not shutil.which('starship'):
                         raise ValueError('Starship missing. Install with sudo pacman -Syu --needed starship first.')
                     changes = build(home, greeter_sync=not args.no_greeter_sync,
                                     require_lazyvim=args.require_lazyvim)
                     validate(home, changes)
-                    changes = without_owned(home, ROOT, changes)
                     assets = plan_wallpapers(home, ROOT / "wallpapers")
                     ensure_screenshots(home)
                     ensure_wallpapers(home)
@@ -416,7 +395,6 @@ def main():
             changes = build(home, greeter_sync=not args.no_greeter_sync,
                                     require_lazyvim=args.require_lazyvim)
             validate(home, changes)
-            changes = without_owned(home, ROOT, changes)
             if not screenshot_path(home).exists():
                 print("WOULD CREATE DIRECTORY: Pictures/Screenshots")
             if not wallpaper_path(home).exists():

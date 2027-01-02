@@ -12,11 +12,11 @@ Package names are not version locks. AUR and upstream software require explicit
 review and verification. Do not run unverified remote scripts as root. Record
 release identifiers, trusted verification keys and checksums when reviewing updates.
 
-Desktop: https://docs.noctalia.dev/noctalia/v5.7.0/compositor-settings/hyprland/
+Desktop: https://docs.noctalia.dev/umbriel/installation/
 - https://docs.noctalia.dev/noctalia/v5.7.0/configuration/general/
 - https://docs.noctalia.dev/noctalia/v5.7.0/configuration/
 - https://docs.noctalia.dev/greeter/installation/
-- https://github.com/hyprwm/Hyprland/blob/v0.57.2/example/hyprland.lua
+- https://archlinux.org/packages/extra/x86_64/umbriel/
 
 Applications: https://github.com/lgse/strata/blob/main/data/update-keys.json
 - https://support.brave.app/hc/en-us/articles/360039248271-Group-Policy
@@ -27,7 +27,6 @@ Hardware and services: https://wiki.archlinux.org/title/Graphics_processing_unit
 - https://wiki.archlinux.org/title/NVIDIA
 - https://wiki.archlinux.org/title/PipeWire
 - https://wiki.archlinux.org/title/NetworkManager
-- https://wiki.hypr.land/hypr-ecosystem/user/xdg-desktop-portal-hyprland/
 
 Security: https://wiki.archlinux.org/title/Nftables
 - https://wiki.archlinux.org/title/Security

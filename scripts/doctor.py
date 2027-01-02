@@ -214,16 +214,14 @@ if ! pacman -Q -- pacman-contrib >/dev/null 2>&1; then echo pacman-contrib; fi
             self.add(key, 'ok' if not notes.getvalue() else 'info', 'Checked managed copies match')
 
     def session(self, key):
-        if not os.getenv('HYPRLAND_INSTANCE_SIGNATURE'):
-            self.add(key, 'skip', 'No Hyprland session in this terminal')
+        if 'umbriel' not in os.getenv('XDG_CURRENT_DESKTOP', '').lower().split(':'):
+            self.add(key, 'skip', 'No Umbriel session in this terminal')
             return
-        result = self.run('hyprctl', 'configerrors')
+        result = self.run('umbriel', 'config', 'validate')
         if result.returncode:
-            self.add(key, 'warn', 'Hyprland IPC unavailable', 'Check hyprctl version in the desktop.')
-        elif result.stdout.strip().lower() not in ('', 'ok', '[]'):
-            self.add(key, 'fail', 'Hyprland reported configuration errors', 'Run hyprctl configerrors.')
+            self.add(key, 'fail', 'Umbriel validation failed', 'Run umbriel config validate.')
         else:
-            self.add(key, 'ok', 'No live Hyprland configuration errors')
+            self.add(key, 'ok', 'Umbriel configuration validated')
 
     def noctalia(self, key):
         result = self.run('noctalia', 'config', 'validate')
@@ -307,14 +305,6 @@ security_package_policy
         paths = sorted((self.fs / 'sys/class/drm').glob('card*-*/status'))
         panels = [p.parent.name for p in paths if read(p) == 'connected']
         self.add(key, 'info' if paths else 'skip', ', '.join(panels) or 'No connected DRM outputs visible')
-        if os.getenv('HYPRLAND_INSTANCE_SIGNATURE'):
-            result = self.run('hyprctl', '-j', 'monitors')
-            if result.returncode:
-                self.add('monitors', 'warn', 'Cannot query live outputs', 'Run hyprctl monitors.')
-                return
-            for monitor in json.loads(result.stdout):
-                self.add('monitor-' + monitor['name'], 'info',
-                         f"{monitor['width']}×{monitor['height']} @ {monitor['refreshRate']:.2f} Hz, scale {monitor['scale']}")
 
     def battery(self, key):
         batteries = sorted((self.fs / 'sys/class/power_supply').glob('BAT*'))
@@ -344,7 +334,7 @@ security_package_policy
                        ('kernel', self.kernel), ('snapshots', self.snapshots), ('quiet-boot', self.quiet_boot)],
             'packages': [('transaction', self.upgrade), ('manifest', self.packages),
                          ('configuration', self.config_files), ('launchers', self.launchers)],
-            'desktop': [('desktop-files', self.desktop), ('hyprland', self.session), ('noctalia', self.noctalia)],
+            'desktop': [('desktop-files', self.desktop), ('umbriel', self.session), ('noctalia', self.noctalia)],
             'services': [('system-units', self.failed_units, False), ('user-units', self.failed_units, True),
                          ('NetworkManager.service', self.service), ('greetd.service', self.service)],
             'security': [('firewall', self.firewall), ('package-policy', self.signatures),

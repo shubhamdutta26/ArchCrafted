@@ -1,0 +1,7 @@
+[Unit]
+Description=Noctalia shell
+PartOf=umbriel-session.target
+After=umbriel.service
+
+[Service]
+ExecStart=/usr/bin/noctalia

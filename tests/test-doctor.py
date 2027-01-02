@@ -27,7 +27,7 @@ class Diagnostics(unittest.TestCase):
         self.system.mkdir()
         self.state = self.home / '.local/state/arch-desktop'
         self.env = patch.dict(os.environ, HOME=str(self.home), XDG_STATE_HOME='', XDG_CONFIG_HOME='',
-                              XDG_DATA_HOME='', HYPRLAND_INSTANCE_SIGNATURE='', NO_COLOR='1',
+                              XDG_DATA_HOME='', XDG_CURRENT_DESKTOP='', NO_COLOR='1',
                               PATH=str(self.base / 'bin') + ':' + os.environ['PATH'])
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -64,7 +64,7 @@ class Diagnostics(unittest.TestCase):
     '-Q -- pacman-contrib') exit 1 ;;
     *) touch "$HOME/unexpected"; exit 7 ;;
 esac""")
-        for tool in ('sudo', 'yay', 'curl', 'systemctl', 'noctalia', 'hyprctl', 'git'):
+        for tool in ('sudo', 'yay', 'curl', 'systemctl', 'noctalia', 'umbriel', 'git'):
             self.tool(tool, 'touch "$HOME/unexpected"; exit 7')
         def snapshot():
             return {p: p.lstat().st_mtime_ns for p in self.home.rglob('*')}
@@ -85,8 +85,8 @@ esac""")
 
     def test_json_clean_session_and_exit_codes(self):
         self.install()
-        os.environ['HYPRLAND_INSTANCE_SIGNATURE'] = 'mock'
-        self.tool('hyprctl', '[[ $* == configerrors ]]')
+        os.environ['XDG_CURRENT_DESKTOP'] = 'Umbriel'
+        self.tool('umbriel', '[[ $* == "config validate" ]]')
         self.tool('noctalia', '[[ $* == "config validate" ]]; echo log')
         migration = doctor.module('migrate-desktop')
         for name, entry in migration.candidates(self.home, 'personal', ROOT).items():
@@ -96,17 +96,17 @@ esac""")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         report = json.loads(result.stdout)
         self.assertTrue(all(r['status'] == 'ok' for r in report['checks']))
-        self.tool('hyprctl', 'echo "private error text"')
+        self.tool('umbriel', 'echo "private error text"; exit 1')
         result = self.cli('--desktop', '--issues')
         self.assertEqual(result.returncode, 1)
-        self.assertIn('hyprctl configerrors', result.stdout)
+        self.assertIn('umbriel config validate', result.stdout)
         self.assertNotIn('private error text', result.stdout)
         self.assertNotIn('Completed personal', result.stdout)
         self.assertEqual(self.cli('--repair').returncode, 2)
 
     def test_custom_file_preserved(self):
         self.install()
-        path = self.home / '.config/hypr/personal/rules.lua'
+        path = self.home / '.config/systemd/user/archcrafted-autostart.target'
         self.put(path, 'private content')
         self.runner.profile = 'personal'
         self.runner.desktop('files')
@@ -180,7 +180,7 @@ esac""")
             raise subprocess.TimeoutExpired(args, 6)
         self.runner.run = timeout
         self.runner.collect(['desktop'])
-        self.assertEqual(self.status('hyprland'), 'skip')
+        self.assertEqual(self.status('umbriel'), 'skip')
         self.assertEqual(self.status('noctalia'), 'warn')
 
     def test_firewall_oneshot(self):
@@ -271,14 +271,11 @@ else echo 'PackageRequired PackageTrustedOnly'; fi""")
         for name, value in [('status', 'Discharging'), ('capacity', '62'), ('energy_full', '88'),
                             ('energy_full_design', '100')]:
             self.put(self.system / 'sys/class/power_supply/BAT0' / name, value)
-        os.environ['HYPRLAND_INSTANCE_SIGNATURE'] = 'mock'
-        data = '[{"name":"DP-3","scale":1.5,"width":2560,"height":1440,"refreshRate":60.0,"serial":"private"}]'
-        self.runner.run = lambda *args: subprocess.CompletedProcess(args, 0, data)
         report = self.runner.collect(['hardware'])
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             doctor.render(report, system=self.system)
-        for phrase in ('Intel', 'i915', 'NVIDIA', 'nouveau', 'DP-3', 'closed', 'Charge (BAT0)', 'Battery health (BAT0)', '88%', 'scale 1.5'):
+        for phrase in ('Intel', 'i915', 'NVIDIA', 'nouveau', 'DP-3', 'closed', 'Charge (BAT0)', 'Battery health (BAT0)', '88%'):
             self.assertIn(phrase, output.getvalue())
         self.assertNotIn('private', str(report))
         self.assertNotIn('\x1b', output.getvalue())

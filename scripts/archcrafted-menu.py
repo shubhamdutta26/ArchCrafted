@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ArchCrafted menu - repository version
-import time, hashlib, json, os, shlex, shutil, subprocess as sp, sys, tempfile
+import time, hashlib, os, shlex, shutil, subprocess as sp, sys, tempfile
 from pathlib import Path
 
 home = Path.home()
@@ -60,13 +60,6 @@ def launch(key):
 
 
 target = home / ".local/bin/archcrafted-menu"
-config = Path(os.getenv("XDG_CONFIG_HOME") or home/".config")/"hypr/hyprland.lua"
-title = "ArchCrafted tools"
-block = '''-- BEGIN archcrafted-menu
-hl.bind("SUPER + M", hl.dsp.exec_cmd('"$HOME/.local/bin/archcrafted-menu"'), { description = "ArchCrafted tools" })
--- END archcrafted-menu
-'''
-
 
 descriptions = {
     "doctor": "Run all desktop health checks",
@@ -99,23 +92,6 @@ def menu():
     if key == "packages":
         args.extend(["--class", "archcrafted-packages"])
     os.execvp("kitty", args+[sys.executable, "-I", "-B", str(Path(__file__).resolve()), "run", key])
-
-
-def hypr(*args):
-    return sp.check_output(["hyprctl", *args], text=True, timeout=6).strip()
-
-
-def config_errors():
-    messages = json.loads(hypr("-j", "configerrors"))
-    if not isinstance(messages, list) or not all(isinstance(m, str) for m in messages):
-        raise ValueError(f"Unexpected Hyprland configuration report: {messages!r}")
-    return "\n".join(m.strip() for m in messages if m.strip())
-
-
-def bindings():
-    return [b for b in json.loads(hypr("-j", "binds"))
-            if (b.get("modmask")==64 or b.get("ignoreMods") or b.get("ignore_mods"))
-            and (str(b.get("key")).lower()=="m" or b.get("keycode")==58)]
 
 
 def legacy_files():
@@ -177,41 +153,15 @@ def previous_command():
 
 
 def activate():
-    """One-time adoption on a running personal desktop, including Stow."""
-    keymap = config.parent/"personal/keybindings.lua"
-    tracked = Path(__file__).resolve().parents[1]/"dotfiles/hypr/.config/hypr/personal/keybindings.lua"
-    line = block.splitlines(keepends=True)[1].encode()
-    if not config.is_absolute() or not config.is_file() or not keymap.is_file():
-        sys.exit("Expected the ArchCrafted personal profile. See docs/ARCHCRAFTED-MENU.md.")
-    cfg = config.resolve(strict=True)
-    keys = keymap.resolve(strict=True)
-    before = cfg.read_bytes()
-    current = keys.read_bytes()
-    expected = tracked.read_bytes()
-    if expected.count(line)!=1 or current not in (expected, expected.replace(line,b"")):
-        sys.exit("Personal keymap differs. Review your desktop migration first.")
-    cleaned = before.replace(block.encode(),b"").replace(block.replace("SUPER + M","SUPER + A").encode(),b"")
-    if b"archcrafted-menu" in cleaned:
-        sys.exit("Review custom menu references in "+str(cfg))
     legacy = legacy_files()
     if not find("kitty") or not find("noctalia") or not commands():
         sys.exit("Need Kitty, Noctalia and at least one ArchCrafted command.")
-    if errors := config_errors():
-        sys.exit(errors)
-    if any(b.get("description")!=title for b in bindings()):
-        sys.exit("Super+M already in use. Review your shortcuts.")
     previous_file = previous_command()
     linked = False
-    changes = [(p, old_data, new_data, p.stat().st_mode & 0o777)
-               for p,old_data,new_data in ((cfg,before,cleaned),(keys,current,expected))
-               if old_data!=new_data]
-    if changes or previous_file:
+    if previous_file:
         backup = home/".local/state/archcrafted-menu"/str(time.time_ns())
         backup.mkdir(parents=True,mode=0o700)
-        for path,data,_,_ in changes:
-            write_file(backup/path.name,data,0o600)
-        if previous_file:
-            write_file(backup/target.name,previous_file[0],0o600)
+        write_file(backup/target.name,previous_file[0],0o600)
         print("Configuration backup:",backup)
     try:
         target.parent.mkdir(parents=True,exist_ok=True)
@@ -222,32 +172,15 @@ def activate():
         if not target.is_symlink():
             target.symlink_to(launcher)
             linked = True
-        for path,data,new,mode in changes:
-            if path.read_bytes()!=data:
-                raise RuntimeError("Config changed during setup")
-            write_file(path,new,mode)
-        hypr("reload")
-        for _ in range(20):
-            time.sleep(0.15)
-            active = bindings()
-            errors = config_errors()
-            if not errors and len(active)==1 and active[0].get("description")==title:
-                break
-        else:
-            raise RuntimeError(errors or "Could not verify Super+M")
     except BaseException:
         if linked and target.is_symlink() and os.readlink(target)==str(launcher):
             target.unlink()
         if previous_file and not os.path.lexists(target):
             write_file(target,*previous_file)
-        for path,data,new,mode in changes:
-            if path.read_bytes()==new:
-                write_file(path,data,mode)
-        hypr("reload")
         raise
     for path in legacy:
         path.unlink(missing_ok=True)
-    print("Super+M verified. Removed",len(legacy),"trial files.")
+    print("Menu installed. Removed",len(legacy),"trial files.")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 This optional setup uses Plymouth to display a plain square field and a lock
 beside it. It keeps the existing LUKS passphrase, root device and keyboard hooks.
-The normal Hyprland session sends its startup messages to the journal.
+Quiet Boot leaves the packaged Umbriel session unchanged.
 
 ## Check before applying
 
@@ -46,23 +46,16 @@ bitmap and stages a new UKI. It checks the encryption hook and theme files befor
 replacement. The existing test image `quiet-lock.efi` is preserved if present.
 The original preset destination remains in use for future kernel updates.
 
-The installer changes the Exec line in the package-owned Hyprland desktop entry.
-This can appear in pacman integrity checks. A pacman post-transaction hook reapplies
-the reviewed command after a Hyprland package upgrade. A different upstream command
-stops automatic repair. Only the exact experimental Hyprland (Quiet) entry is
-removed. Other sessions stay available.
-
 ## Verify before cleanup
 
 Check that the original filename is the default and the recovery image appears
-in the menu. Reboot into `arch-linux.efi` and choose **Hyprland** in Noctalia.
+in the menu. Reboot into `arch-linux.efi` and choose **Umbriel** in Noctalia.
 Confirm that the square prompt unlocks the drive, the console logo stays hidden
 and the desktop works. Repeat while docked if applicable.
 
 ```bash
 sudo bootctl status --no-pager
 cat /proc/cmdline
-journalctl -b -t hyprland --no-pager | head
 archcrafted-doctor --issues
 bash install.sh --quiet-boot-plan
 ```

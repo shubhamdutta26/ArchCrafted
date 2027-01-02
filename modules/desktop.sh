@@ -3,19 +3,14 @@
 
 desktop_plan() {
     printf '\nGraphical desktop: packages from the base and desktop manifests.\n'
-    printf 'Generate Hyprland Lua from packaged defaults; enable native Noctalia Polkit agent; configure greetd; enable for next boot.\n'
+    printf 'Use stock Umbriel and Noctalia with greetd on next boot.\n'
 }
 
 desktop_guard_user() {
     local config=$1 state=$2 file
     [[ $config == /* && $state == /* ]] || die 'XDG paths must be absolute.'
-    [[ ! -L $config/hypr && ! -L $config/noctalia ]] || die 'Refusing symlinked desktop directories.'
+    [[ ! -L $config/noctalia ]] || die 'Refusing symlinked desktop directories.'
     # A managed rerun is permitted, but never overwrite a different existing file.
-    if [[ -e $config/hypr || -L $config/hypr ]]; then
-        [[ -f $config/hypr/hyprland.lua && ! -L $config/hypr/hyprland.lua ]] || die 'Existing Hyprland directory; use a fresh VM.'
-        # Preserve the historical marker for byte-compatible managed configurations.
-        grep -Fxq -- '-- arch-desktop: phase 2 integration' "$config/hypr/hyprland.lua" || die 'Existing unmanaged Hyprland config; use a fresh VM.'
-    fi
     if [[ -e $config/noctalia || -L $config/noctalia ]]; then
         file=$config/noctalia/arch-desktop.toml
         if [[ ! -f $file || -L $file ]] ||
@@ -46,7 +41,7 @@ desktop_guard_greeter() {
 
 desktop_guard_packages() {
     local pkg
-    for pkg in brave-debloater hyprpolkitagent polkit-gnome polkit-kde-agent lxqt-policykit tuigreet greetd-tuigreet sddm gdm lightdm hyprlock swaylock waybar mako swaync; do
+    for pkg in brave-debloater polkit-gnome polkit-kde-agent lxqt-policykit tuigreet greetd-tuigreet sddm gdm lightdm swaylock waybar mako swaync; do
         if pacman -Q "$pkg" >/dev/null 2>&1; then die "Existing excluded package: $pkg. Use a fresh VM."; fi
     done
 }
@@ -54,36 +49,28 @@ desktop_guard_packages() {
 desktop_install() (
     local config=${XDG_CONFIG_HOME:-$HOME/.config} state=${XDG_STATE_HOME:-$HOME/.local/state}
     # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
-    local work backup='' keeper='' mode=${1:-standalone}
+    local backup='' keeper='' mode=${1:-standalone}
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Install the desktop from a local text console on a fresh VM, not a desktop session.'
     [[ -z ${NOCTALIA_CONFIG_HOME:-} && -z ${NOCTALIA_STATE_HOME:-} ]] || die 'Custom Noctalia paths are not supported by the desktop installer.'
     desktop_guard_user "$config" "$state"
     desktop_guard_greeter
     desktop_guard_packages
-    work=$(mktemp -d)
-    trap 'sudo_keepalive_stop keeper; rm -rf -- "$work"' EXIT
+    trap 'sudo_keepalive_stop keeper' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
     log 'Desktop: verifying or installing required packages; existing user configurations are not overwritten.'
     sudo_keepalive_start keeper
     required_package_stage "$mode" "$ROOT/packages/base.txt" "$ROOT/packages/desktop.txt"
     [[ -x /usr/bin/noctalia-greeter-session && -x /usr/bin/noctalia-greeter-apply-appearance ]] || die 'Greeter executables missing.'
-    [[ -r /usr/share/wayland-sessions/hyprland.desktop ]] || die 'Hyprland session entry missing.'
+    [[ -r /usr/share/wayland-sessions/umbriel.desktop ]] || die 'Umbriel session entry missing.'
     getent passwd greeter >/dev/null || die 'Greeter service account missing.'
-    render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/integration.lua" "$work/hyprland.lua" || die 'Upstream Hyprland template changed; review integration before continuing.'
-    noctalia dmenu --help 2>&1 | grep -F -- '--prompt' >/dev/null ||
-        die 'Super+K needs Noctalia with dmenu support. Upgrade Noctalia before continuing.'
     noctalia config validate "$ROOT/config/noctalia/arch-desktop.toml" 2>&1 | tee -a "$LOG_FILE"
-    if [[ -e $config/hypr/hyprland.lua ]]; then
-        cmp -s "$work/hyprland.lua" "$config/hypr/hyprland.lua" || die 'Existing Hyprland file differs from generated config; refusing to overwrite.'
-    fi
-    mkdir -p -- "$config/hypr" "$config/noctalia"
+    mkdir -p -- "$config/noctalia"
     # Seed XDG terminal discovery on fresh installs (both profiles).
     # Respect an existing preference; the personal deploy manages its own copy.
     if [[ ! -e $config/xdg-terminals.list && ! -L $config/xdg-terminals.list ]]; then
         install -m 600 -- "$ROOT/config/xdg-terminals.list" "$config/xdg-terminals.list"
     fi
-    if [[ ! -e $config/hypr/hyprland.lua ]]; then install -m 600 -- "$work/hyprland.lua" "$config/hypr/hyprland.lua"; fi
     if [[ ! -e $config/noctalia/arch-desktop.toml ]]; then install -m 600 -- "$ROOT/config/noctalia/arch-desktop.toml" "$config/noctalia/arch-desktop.toml"; fi
     noctalia config validate 2>&1 | tee -a "$LOG_FILE"
     # Check again after package installation; a stock packaged config is safe to back up and replace.
@@ -98,5 +85,29 @@ desktop_install() (
     sudo -n systemctl enable greetd.service 2>&1 | tee -a "$LOG_FILE"
     sudo -n systemctl set-default graphical.target 2>&1 | tee -a "$LOG_FILE"
     systemctl is-enabled --quiet greetd.service || die 'greetd was not enabled.'
+    desktop_session_units "${2:-vanilla}"
     log 'Graphical desktop installed. No live session was started.'
 )
+
+# Keep the compositor configuration entirely under upstream/user control.
+desktop_session_units() {
+    local dir=$HOME/.config/systemd/user name
+    local -a files=(archcrafted-noctalia.service) wants=(archcrafted-noctalia.service)
+    if [[ $1 == personal ]]; then
+        files+=(archcrafted-personal.service archcrafted-compose archcrafted-proton)
+        wants+=(archcrafted-personal.service)
+    fi
+    [[ ! -L $HOME/.config && ! -L $HOME/.config/systemd && ! -L $dir ]] || die 'Unsafe systemd user path.'
+    mkdir -p -- "$dir"
+    for name in "${files[@]}"; do
+        if [[ -L $dir/$name || -e $dir/$name ]]; then
+            if [[ ! -f $dir/$name || -L $dir/$name ]] || ! cmp -s "$ROOT/systemd/user/$name" "$dir/$name"; then
+                die "Preserving existing $name"
+            fi
+        else
+            install -m 644 "$ROOT/systemd/user/$name" "$dir/$name"
+        fi
+    done
+    systemctl --user daemon-reload
+    systemctl --user add-wants umbriel-session.target "${wants[@]}"
+}

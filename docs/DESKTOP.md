@@ -13,11 +13,10 @@
 4. Before reboot, `systemctl is-enabled greetd`, `systemctl get-default`,
    `noctalia config validate`, and inspect `/etc/greetd/config.toml`.
    Expected: enabled, graphical.target, valid configuration, Noctalia wrapper.
-5. `sudo reboot`. Log in through Noctalia Greeter (select Hyprland if necessary).
-6. Run `hyprctl configerrors`, `pgrep -a noctalia`, `echo "$XDG_SESSION_TYPE"`.
+5. `sudo reboot`. Log in through Noctalia Greeter (select Umbriel if necessary).
+6. Run `umbriel config validate`, `pgrep -a noctalia`, `echo "$XDG_SESSION_TYPE"`.
    Expect no configuration errors, a shell process and wayland.
-7. Super+Q opens Kitty; Super+R or Super+Space opens launcher;
-   Super+L locks (verify password required); Super+M opens Noctalia session menu.
+7. Open Kitty with Super+Return. Test locking and unlocking through Noctalia.
    Test logout returns to the Noctalia Greeter and login works again.
 8. Test native Polkit from Kitty: `pkexec /usr/bin/true` (cancel first,
    then retry and authenticate). If a prompt is not needed or not shown, inspect

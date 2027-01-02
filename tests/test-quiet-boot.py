@@ -9,7 +9,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import quiet_boot as q
 
 CMD = 'cryptdevice=PARTUUID=abc:root root=/dev/mapper/root rw rootflags=subvol=@'
-DESKTOP = '[Desktop Entry]\nName=Hyprland\n' + q.session.NORMAL + '\nType=Application\n'
 
 
 def preset():
@@ -27,19 +26,17 @@ class Quiet(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        for key in 'CONF PRESET CMD PLY THEME HOOK HELPER STATE MARK BOOT UKI RECOVERY TEST EXTRA'.split():
+        for key in 'CONF PRESET CMD PLY THEME STATE MARK BOOT UKI RECOVERY TEST'.split():
             self.enterContext(patch.object(q, key, root / getattr(q, key).relative_to('/')))
-        self.enterContext(patch.object(q.session, 'SESSION', root / 'hyprland.desktop'))
         self.enterContext(patch.object(q, 'overrides', return_value=[]))
         self.enterContext(patch.object(q.subprocess, 'run'))
         self.enterContext(patch('builtins.print'))
         self.enterContext(patch.object(q, 'run', return_value='hooks/encrypt'))
         q.STATE.parent.mkdir(parents=True)
         for p, text in ((q.CONF, q.HOOKS), (q.PRESET, preset()), (q.CMD, CMD),
-                        (q.PLY, 'Theme=quiet-lock'), (q.session.SESSION, DESKTOP),
+                        (q.PLY, 'Theme=quiet-lock'),
                         (q.UKI, 'original'), (q.TEST, 'working test')):
             q.put(p, text.encode())
-        q.put(q.EXTRA, q.OLD)
 
     def test_settings(self):
         for flags in ('', ' quiet', ' splash', ' quiet splash'):
@@ -68,7 +65,7 @@ class Quiet(unittest.TestCase):
                 q.settings(c, p, k)
 
     def test_unmanaged(self):
-        for p in (q.EXTRA, q.THEME / 'field.png', q.HELPER, q.session.SESSION):
+        for p in (q.THEME / 'field.png',):
             old = q.read(p)
             q.put(p, b'custom')
             with self.assertRaises(ValueError):
@@ -76,37 +73,21 @@ class Quiet(unittest.TestCase):
             self.assertEqual(p.read_bytes(), b'custom')
             q.put(p, old)
 
-    def test_recipe(self):
-        q.session.repair()
-        q.session.repair()
-        self.assertEqual(q.session.SESSION.read_text().count('systemd-cat'), 1)
-        self.assertEqual(q.session.transform(q.session.SESSION.read_text(), False), DESKTOP)
-        self.assertIn('/usr/local/lib/archcrafted/quiet-session.py', (q.ASSETS / q.HOOK.name).read_text())
-
     def test_failed_build(self):
         with patch.object(q, 'build', side_effect=ValueError('mock')), self.assertRaises(ValueError):
             q.enable(q.plan())
         self.assertEqual(q.UKI.read_bytes(), b'original')
         self.assertEqual(q.CONF.read_text(), q.HOOKS)
-        self.assertEqual(q.EXTRA.read_bytes(), q.OLD)
         self.assertFalse(q.STATE.exists())
         self.assertFalse(q.MARK.exists())
-        self.assertFalse(q.HOOK.exists())
 
     def test_upgrade_and_rollback(self):
         with patch.object(q, 'build') as build:
             q.enable(q.plan())
             self.assertEqual(q.RECOVERY.read_bytes(), b'original')
             self.assertEqual(q.TEST.read_bytes(), b'working test')
-            self.assertFalse(q.EXTRA.exists())
-            self.assertEqual(q.status()[0], 'ok')
-            q.session.SESSION.write_text(DESKTOP)
-            self.assertEqual(q.status()[0], 'warn')
-            q.session.repair()
             self.assertEqual(q.status()[0], 'ok')
             q.rollback()
-            self.assertEqual(q.session.SESSION.read_text(), DESKTOP)
-            self.assertEqual(q.EXTRA.read_bytes(), q.OLD)
             self.assertEqual(q.status()[0], 'info')
             build.assert_called_with(False)
 

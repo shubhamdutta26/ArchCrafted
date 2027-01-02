@@ -8,20 +8,11 @@ import sys
 import time
 
 CORE = {'linux', 'amd-ucode', 'intel-ucode', 'systemd', 'glibc'}
-DESKTOP = {'hyprland', 'noctalia', 'mesa', 'aquamarine', 'libinput', 'wayland'}
+DESKTOP = {'umbriel', 'noctalia', 'mesa', 'wlroots0.20', 'libinput', 'wayland'}
 LABELS = {
-    '004-keyboard-shortcuts': 'Remove the old keyboard shortcuts plugin',
-    'integration.lua': 'Desktop shortcuts and launcher',
-    'animations.lua': 'Window and workspace animations',
-    'appearance.lua': 'Window appearance',
     'config.toml': 'Panel appearance',
-    'keybindings.lua': 'Keyboard shortcuts',
-    'monitors.lua': 'Display settings',
-    'workspaces.lua': 'Workspace layout',
     'archcrafted-bookmarks.py': 'Browser bookmark search',
     'package-browser.sh': 'Package manager',
-    'rules.lua': 'Window rules',
-    'hyprland.lua': 'Desktop configuration',
 }
 COLORS = {'ok': 32, 'info': 34, 'review': 33, 'error': 31}
 

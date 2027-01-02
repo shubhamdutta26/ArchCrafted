@@ -35,7 +35,7 @@ These examples retain the previous spelling for both fresh and existing installs
 | --- | --- |
 | `${XDG_STATE_HOME:-$HOME/.local/state}/arch-desktop/` | Logs, install lock, update inventory and backups. Some helpers use the default state path explicitly. |
 | `/var/backups/arch-desktop-*` | Existing privileged backup naming. |
-| `~/.config/hypr/arch-desktop/` and `~/.config/noctalia/arch-desktop.toml` | Existing module imports and guarded configuration paths. |
+| `~/.config/noctalia/arch-desktop.toml` | Existing module imports and guarded configuration paths. |
 | `~/.config/git/arch-desktop.conf`, shell markers and font configuration | Existing includes and managed-file ownership checks. |
 | `/etc/brave/policies/managed/arch-desktop.json` | Browser policy compatibility. |
 | `/etc/sysctl.d/90-arch-desktop.conf`, NetworkManager drop-in and `inet arch_desktop` | Avoid duplicate security settings or firewall tables. |

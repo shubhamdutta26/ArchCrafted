@@ -23,7 +23,7 @@ class Summary(unittest.TestCase):
         self.record = self.state / 'migrations/002-desktop.json'
         self.record.parent.mkdir(parents=True)
         self.record.write_text('{"profile":"personal","pending":[]}')
-        self.base = dict(linux='7.3-1', systemd='1-1', glibc='1-1', hyprland='1-1')
+        self.base = dict(linux='7.3-1', systemd='1-1', glibc='1-1', umbriel='1-1')
 
     def render(self, *, modules=True, recent=(), warnings='', config='clear', shell='valid', **updates):
         with patch.object(summary, 'system_state', return_value=(modules, recent)), \
@@ -32,10 +32,10 @@ class Summary(unittest.TestCase):
             return '\n'.join(line for _, line in rows)
 
     def test_noop_with_pending_animations(self):
-        self.record.write_text(json.dumps(dict(profile='personal', pending=['.config/hypr/personal/animations.lua'])))
+        self.record.write_text(json.dumps(dict(profile='personal', pending=['.config/noctalia/config.toml'])))
         text = self.render()
         for part in ('No installed package versions changed', 'No system restart recommended',
-                     'Window and workspace animations', 'Ctrl+Alt+F3', 'archcrafted-update --finish',
+                     'Panel appearance', 'Ctrl+Alt+F3', 'archcrafted-update --finish',
                      'Ctrl+Alt+F1', 'Restarting alone'):
             self.assertIn(part, text)
         self.assertNotIn('systemctl reboot', text)
@@ -45,20 +45,20 @@ class Summary(unittest.TestCase):
 
     def test_app_and_desktop_changes(self):
         self.assertIn('Close and reopen', self.render(kitty='2'))
-        for package in ('hyprland', 'noctalia', 'mesa'):
+        for package in ('umbriel', 'noctalia', 'mesa'):
             text = self.render(**{package: '2'})
             self.assertIn('sign back in', text)
             self.assertNotIn('systemctl reboot', text)
 
     def test_core_takes_precedence_over_desktop(self):
         for package in ('linux', 'amd-ucode', 'intel-ucode', 'linux-firmware-intel', 'systemd', 'glibc'):
-            text = self.render(**{package: '2', 'hyprland': '2'})
+            text = self.render(**{package: '2', 'umbriel': '2'})
             self.assertIn('Restart recommended', text)
             self.assertIn(package, text)
             self.assertNotIn('sign back in', text)
 
     def test_missing_modules_and_unknown_state(self):
-        self.record.write_text('{"profile":"personal","pending":["animations.lua"]}')
+        self.record.write_text('{"profile":"personal","pending":["config.toml"]}')
         text = self.render(modules=False, linux='7.4-1')
         self.assertNotIn('--finish', text)
         self.assertIn('Leave desktop changes for later', text)

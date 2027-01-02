@@ -60,7 +60,7 @@ acquire a temporary systemd idle/sleep inhibitor, including direct
 
 Fresh installations enable the packaged `fstrim.timer` for supported mounted
 filesystems, using its default schedule. On existing installations, the updater offers disabled
-maintenance timers together. See [timer choices](MIGRATIONS.md#what-to-expect).
+maintenance timers together. See [timer choices](MIGRATIONS.md).
 To enable TRIM manually after reviewing device support, run
 
 ```bash
@@ -262,7 +262,7 @@ or unmanaged launcher/unit files are rejected rather than overwritten.
    ```bash
    systemctl --failed --no-pager
    systemctl --user --failed --no-pager
-   hyprctl configerrors
+   umbriel config validate
    bash tests/acceptance.sh
    ```
 
@@ -316,9 +316,9 @@ persistence or make installed packages safe. Source verification remains
 enabled but is only as strong as the recipe's declared checks. Review before
 approval; do not disable checks or blindly accept unexpected conflicts.
 
-## 3. Hyprland, Noctalia and the custom greeter
+## 3. Umbriel, Noctalia and the custom greeter
 
-Hyprland and Noctalia are ordinary official packages. Use the normal update
+Umbriel and Noctalia are ordinary official packages. Use the normal update
 routine; do not reinstall or replace your desktop configuration on every update.
 Check the upstream release notes for breaking configuration/API changes. Test
 login, lock, suspend, monitor docking, audio, application launch and shortcuts
@@ -359,37 +359,6 @@ rebuild for troubleshooting, remove only the fingerprint with
 `sudo rm -f -- /var/lib/archcrafted-greeter.fingerprint` and run the normal
 updater. Never remove the installed greeter to force a rebuild.
 
-### Nouveau hardware cursor compatibility
-
-On a hybrid Intel/NVIDIA laptop, external DP/HDMI outputs driven by Nouveau
-showed a flickering cursor that disappeared when stationary; the Intel eDP
-panel was unaffected. Forcing software cursors resolved it.
-
-The shared `dotfiles/hypr/.config/hypr/arch-desktop/integration.lua` checks
-`/sys/class/drm/card0...card63/device/uevent` for an exact
-`DRIVER=nouveau` line on config load. It sets
-`cursor.no_hardware_cursors = 1` only on machines with a Nouveau-bound DRM
-GPU, even when undocked. Other driver configurations retain their defaults.
-The setting is global to the Hyprland session (including Intel outputs on a
-hybrid laptop); software cursor rendering may incur a small overhead. No
-driver changes, packages, timers or background processes are introduced.
-
-To diagnose or retest after a Hyprland/Nouveau update:
-
-```bash
-grep -H '^DRIVER=' /sys/class/drm/card[0-9]*/device/uevent 2>/dev/null
-hyprctl eval 'hl.config({cursor = {no_hardware_cursors = 2}})'
-# Check stationary and moving cursors on external and internal displays.
-hyprctl reload   # restore the configured behavior
-hyprctl configerrors
-```
-
-If the defect is resolved upstream, test docking, undocking and suspend/resume
-on a Nouveau machine before retiring the workaround. An individual personal
-profile can override the setting later in its existing `~/.config/hypr/local.lua`
-without changing the repository. Use the normal local Stow/reviewed profile
-deployment workflow; do not rerun the installer to deploy this change.
-
 ### When to retire the custom greeter
 
 Prefer the official package once it meets the full personal-profile acceptance
@@ -420,7 +389,7 @@ fallback is deliberately not equivalent to the full custom appearance.
 - Choose a custom release greater than the official package for the same version using `vercmp`; update `GREETER_BASE_VERSION` and `GREETER_CUSTOM_VERSION` in `modules/greeter.sh`, artifact/version expectations, affected test fixtures and documentation together. Do not merely change the guard to accept an untested version.
 - On the test PC run `bash tests/run.sh`, `python3 tests/test-personal-greeter.py` and `python3 tests/test-greeter-theme-handoff.py`. Test the actual isolated package build with `--update`, reboot, and verify login, palette/wallpaper selection and session handoff. Also test fallback to the current official greeter. Keep a snapshot and a working TTY.
 
-Use the [step-by-step recipe guide](PACKAGE-MAINTENANCE.md#3-custom-noctalia-greeter)
+Use the [step-by-step recipe guide](PACKAGE-MAINTENANCE.md)
 for future versions. See the detailed [greeter update and recovery instructions](INSTALLATION.md#personal-greeter-package-maintenance). No new update service is required.
 
 ## 4. Strata and LazyVim
@@ -480,7 +449,7 @@ separately before publishing. See [configuration ownership](DOTFILES.md).
 | --- | --- |
 | Add/remove personal official app | `profiles/personal/packages/official.txt` |
 | Review existing AUR app | `profiles/personal/packages/aur.txt` and the supported AUR list |
-| Keybindings | `dotfiles/hypr/.config/hypr/personal/keybindings.lua` |
+| Keybindings | Upstream Umbriel defaults |
 | Desktop preferences | `profiles/personal/` |
 | Public scientific Compose symbols | `profiles/personal/XCompose` |
 | Private Compose symbols | `~/.XCompose.local`, then `xcompose-refresh` |
@@ -505,7 +474,7 @@ bash tests/test-desktop-profile.sh
 ```
 
 Inspect every captured file for private data. Commit only intended changes.
-Use [managed migrations](MIGRATIONS.md) for routine shortcut and desktop updates.
+Use [managed migrations](MIGRATIONS.md) for routine desktop updates.
 For an intentional Personal profile restore, preview with
 `bash scripts/apply-desktop.sh`. Review its full scope, save local edits and
 log out before using `bash scripts/apply-desktop.sh --apply` at a local TTY.
@@ -517,28 +486,18 @@ Fresh installations and routine `archcrafted-update` runs create
 `~/.local/bin/archcrafted-packages` as a symlink to the managed browser.
 The updater also installs a missing browser on older PCs. Run
 `archcrafted-packages --help` to check the terminal command without installing
-packages. No logout is needed for the command. Shortcut changes still use
-the desktop migration below.
+packages. No logout is needed for the command.
 
 An existing command or unrelated symlink is preserved. To switch from a
 personal script, review it and move it to a free backup path before the next
 update. Custom browser files are preserved and do not get a new link.
 
-Use the [older-PC workflow](START-HERE.md#bring-an-older-pc-up-to-date)
-for both profiles. Review the package browser and
-Hyprland integration in the migration preview. Use the logged-out review
-step for pending files. Keep the existing profile. If the vanilla template
-is unrecognized, inspect its existing integration before making a manual edit.
-
-For earlier test versions, check for duplicate Super+Alt+P bindings and
-`archcrafted-packages` window rules. Back up custom edits and remove only
-confirmed duplicates. The managed launcher lives at
+Use the [older-PC workflow](START-HERE.md#bring-an-older-pc-up-to-date) to review the package browser. The managed launcher lives at
 `~/.local/share/archcrafted/package-browser.sh`. An older personal script in
 `~/.local/bin` is left alone.
 
-Press Super+Alt+P, search for an installed package (for example Kitty),
-check its marker and preview, and cancel with Esc. Verify "Package Manager"
-appears in Super+K. On a test PC, also select a reviewed uninstalled package
+Run `archcrafted-packages`, search for Kitty and cancel with Esc.
+On a test PC, also select a reviewed uninstalled package
 and confirm Yay's normal interactive installation. The launcher is user-owned,
 not a service, and cannot perform an unattended update.
 
@@ -552,7 +511,7 @@ journalctl -b -p warning --no-pager
 systemctl status greetd --no-pager
 ```
 
-From the graphical session also inspect `hyprctl configerrors` and
+From the graphical session also inspect `umbriel config validate` and
 `systemctl --user --failed`. Logs may contain identifying data; redact before
 sharing. Private installer records/logs are under
 `${XDG_STATE_HOME:-$HOME/.local/state}/arch-desktop/` (legacy path intentionally

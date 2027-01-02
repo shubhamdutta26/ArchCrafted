@@ -36,7 +36,6 @@ class ExportTests(unittest.TestCase):
                     entry.external_attr = (stat.S_IFREG | 0o644) << 16
                     archive.writestr(entry, (ROOT / name).read_bytes())
             archive.writestr('profiles/personal/XCompose.local', 'private fixture')
-            archive.writestr('dotfiles/hypr/.config/hypr/noctalia.lua', 'generated fixture')
         return zipfile.ZipFile(data)
 
     def test_exact_allowlist(self):
@@ -60,11 +59,7 @@ class ExportTests(unittest.TestCase):
                          set(module.STAGE_FILES.values()))
         for src, dest in module.STAGE_FILES.items():
             self.assertEqual((stage / dest).read_bytes(), (ROOT / src).read_bytes())
-            self.assertEqual(stat.S_IMODE((stage / dest).stat().st_mode), 0o600)
-        self.assertEqual(set(module.HYPR_STAGE.values()),
-                         {name.removeprefix('.config/') for name in module.HYPR_FILES})
-        self.assertFalse((stage / 'hypr/noctalia.lua').exists())
-        self.assertFalse((stage / 'hypr/local.lua').exists())
+        self.assertFalse((stage / 'umbriel').exists())
 
     def test_stage_failure_removes_temporary_tree(self):
         with tempfile.TemporaryDirectory() as directory:

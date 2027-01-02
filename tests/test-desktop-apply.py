@@ -44,9 +44,6 @@ class ApplyTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
-        self.put(app.HYPR + 'hyprland.lua', b'old entry\n')
-        self.put(app.HYPR + 'local.lua', b'-- local monitor\n')
-        self.put(app.HYPR + 'noctalia.lua', b'-- generated\n')
         self.put(app.NOCT + 'config.toml', b'[theme]\nmode = "light"\n[custom]\nvalue = "private"\n')
         self.put(app.OVERRIDE, b'[bar.default]\nshadow = false\n[theme]\nmode = "light"\n[lockscreen]\nenabled = false\n[shell.screenshot]\ndirectory = "/private/local"\n[widget.workspaces]\ncapsule_radius = 12.0\n[extra]\nvalue = [{id = 1}]\n')
         self.put('.bashrc', b'# original\n', 0o644)
@@ -123,8 +120,6 @@ class ApplyTests(unittest.TestCase):
         self.assertIn(b'font_family Maple Mono NF', self.read(app.KITTY)[0])
         self.assertIn(b'disable_ligatures never', self.read(app.KITTY)[0])
         self.assertEqual(self.read(app.XDG_TERMINALS)[0], b'kitty.desktop\n')
-        self.assertEqual(self.read(app.HYPR + 'local.lua')[0], b'-- local monitor\n')
-        self.assertEqual(self.read(app.HYPR + 'noctalia.lua')[0], b'-- generated\n')
         app.transact(self.home, self.root, app.build(self.home))
         self.assertEqual(len(list(self.root.glob('backup-*'))), 1)
         app.transact(self.home, self.root, app.load_snapshot(self.root, backups[0].name))
@@ -235,11 +230,6 @@ class ApplyTests(unittest.TestCase):
         for name in (gtk, gtk4):
             self.assertIn(b'gtk-cursor-theme-name=Bibata-Modern-Classic', changes[name][0])
             self.assertIn(b'gtk-cursor-theme-size=24', changes[name][0])
-        env = changes[app.HYPR + 'personal/environment.lua'][0]
-        self.assertIn(b'hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")', env)
-        self.assertIn(b'enable_hyprcursor = false', env)
-        self.assertIn(b'sync_gsettings_theme = true', env)
-        self.assertIn(b'--systemd QT_QPA_PLATFORMTHEME XCURSOR_THEME XCURSOR_SIZE', env)
         app.transact(self.home, self.root, changes)
         self.assertEqual(self.read(generated)[0], b'generated palette\n')
         self.assertIsNone(self.read('.config/qt5ct/colors/noctalia.conf'))
@@ -372,7 +362,7 @@ class ApplyTests(unittest.TestCase):
         before = {n: self.read(n) for n in changes}
         original = app.atomic_file
         def fail(path, entry):
-            if path == self.home / (app.HYPR + 'personal/appearance.lua') and entry is not None:
+            if path == self.home / (app.NOCT + 'config.toml') and entry is not None:
                 raise OSError('simulated write failure')
             original(path, entry)
         with patch.object(app, 'atomic_file', side_effect=fail):
@@ -382,8 +372,9 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(len(list(self.root.glob('backup-*'))), 1)
 
     def test_concurrent_edit_after_snapshot_preserved(self):
-        first = app.HYPR + 'personal/appearance.lua'
-        second = app.HYPR + 'personal/layout.lua'
+        first = app.NOCT + 'config.toml'
+        before = self.read(first)
+        second = app.NOCT + 'arch-desktop.toml'
         changes = {first: (b'new first', 0o600), second: (b'new second', 0o600)}
         original = app.atomic_file
 
@@ -395,7 +386,7 @@ class ApplyTests(unittest.TestCase):
         with patch.object(app, 'atomic_file', side_effect=write):
             with self.assertRaisesRegex(ValueError, 'File changed during operation'):
                 app.transact(self.home, self.root, changes)
-        self.assertIsNone(self.read(first))
+        self.assertEqual(self.read(first), before)
         self.assertEqual(self.read(second), (b'external edit', 0o600))
         self.assertEqual(len(list(self.root.glob('backup-*'))), 1)
 
@@ -416,11 +407,11 @@ class ApplyTests(unittest.TestCase):
 
     def test_validation_failure(self):
         changes = app.build(self.home)
-        before = self.read(app.HYPR + 'hyprland.lua')
+        before = self.read(app.NOCT + 'config.toml')
         with patch.object(app.subprocess, 'run', return_value=app.subprocess.CompletedProcess([], 1, b'', b'')):
             with self.assertRaises(ValueError):
                 app.validate(self.home, changes)
-        self.assertEqual(self.read(app.HYPR + 'hyprland.lua'), before)
+        self.assertEqual(self.read(app.NOCT + 'config.toml'), before)
         self.assertFalse(list(self.root.glob('backup-*')))
 
     def test_first_login_without_generated_theme(self):
@@ -432,7 +423,6 @@ class ApplyTests(unittest.TestCase):
         app.atomic_file(home / (app.NOCT + 'arch-desktop.toml'), (integration, 0o600))
         changes = app.build(home)
         self.assertNotIn(app.OVERRIDE, changes)
-        self.assertNotIn(app.HYPR + 'noctalia.lua', changes)
         self.assertNotIn(app.KITTY_THEME, changes)
         self.assertNotIn(app.KITTY_THEME_INCLUDE, changes[app.KITTY][0])
         self.assertIn('kitty', tomllib.loads(changes[app.NOCT + 'config.toml'][0].decode())['theme']['templates']['builtin_ids'])
@@ -444,17 +434,10 @@ class ApplyTests(unittest.TestCase):
                 self.assertFalse(data['shell']['setup_wizard_enabled'])
                 profile = app.with_defaults(tomllib.loads((app.PROFILE / 'noctalia/config.toml').read_text()))
                 self.assertEqual(data['shell']['animation'], profile['shell']['animation'])
-            elif args[0] == 'Hyprland':
-                self.assertEqual(kwargs['env']['ARCH_DESKTOP_VERIFY_CONFIG'], '1')
-                root = Path(args[-1]).parent
-                self.assertFalse((root / 'noctalia.lua').exists())
-                self.assertTrue((root / 'arch-desktop/integration.lua').is_file())
             return app.subprocess.CompletedProcess(args, 0, b'config ok', b'')
         with patch.object(app.subprocess, 'run', side_effect=native):
             app.validate(home, changes)
         app.transact(home, app.backup_root(home), changes)
-        self.assertFalse((home / (app.HYPR + 'noctalia.lua')).exists())
-        self.assertTrue((home / (app.HYPR + 'hyprland.lua')).is_file())
 
     def test_native_validation_staging(self):
         changes = app.build(self.home)
@@ -465,17 +448,12 @@ class ApplyTests(unittest.TestCase):
                 self.assertTrue((root / 'noctalia/config.toml').is_file())
                 self.assertTrue((root / 'noctalia/arch-desktop.toml').is_file())
                 self.assertTrue((state / 'noctalia/settings.toml').is_file())
-            elif args[0] == 'Hyprland':
-                self.assertEqual(kwargs['env']['ARCH_DESKTOP_VERIFY_CONFIG'], '1')
-                root = Path(args[-1]).parent
-                self.assertTrue((root / 'local.lua').is_file())
-                self.assertTrue((root / 'noctalia.lua').is_file())
             return app.subprocess.CompletedProcess(args, 0, b'config ok', b'')
         with patch.object(app.subprocess, 'run', side_effect=native):
             app.validate(self.home, changes)
 
     def test_symlink_and_additional_config_rejected(self):
-        path = self.home / (app.HYPR + 'personal')
+        path = self.home / '.config/fontconfig'
         path.symlink_to(self.home, target_is_directory=True)
         # build prepares content; transact's preflight rejects all destinations before backup.
         with self.assertRaises(ValueError):

@@ -11,22 +11,20 @@ import tempfile
 import zipfile
 
 from desktop_prompt import atomic_file, read_file
-from hypr_stow import FILES as HYPR_FILES
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = 'profiles/personal/'
 
 # Only static, reviewed profile inputs. Mutable Noctalia/toolkit settings and
 # system-level greeter assets are seeds, not Stow packages.
-HYPR_STAGE = {'dotfiles/hypr/' + name: name.removeprefix('.config/') for name in HYPR_FILES}
 FONT = 'fontconfig/conf.d/60-arch-desktop-fonts.conf'
 PROFILE_SEEDS = ('noctalia/config.toml', 'kitty/kitty.conf', 'gtk-3.0/settings.ini',
                  'gtk-4.0/settings.ini', 'qt5ct/qt5ct.conf', 'qt6ct/qt6ct.conf')
 BASE_SEEDS = ('noctalia/arch-desktop.toml', 'xdg-terminals.list')
-STAGE_FILES = HYPR_STAGE | {PROFILE + name: name for name in (*PROFILE_SEEDS, FONT)} | {
+STAGE_FILES = {PROFILE + name: name for name in (*PROFILE_SEEDS, FONT)} | {
     'config/' + name: name for name in BASE_SEEDS}
-FILES = {src: 'stow/hypr/.config/' + dest for src, dest in HYPR_STAGE.items()}
-FILES["systemd/user/archcrafted-autostart.target"] = "stow/hypr/.config/systemd/user/archcrafted-autostart.target"
+FILES = {}
+FILES["systemd/user/archcrafted-autostart.target"] = "stow/systemd/.config/systemd/user/archcrafted-autostart.target"
 FILES[PROFILE + FONT] = 'stow/fontconfig/.config/' + FONT
 for name in ('nvim/colors/archcrafted_nord.lua', 'nvim/lua/plugins/zz_archcrafted_theme.lua'):
     FILES[PROFILE + name] = 'stow/nvim-theme/.config/' + name
@@ -38,34 +36,22 @@ for name in ('nord/astronaut.png', 'nord/ign_lighthouse.webp',
              'gruvbox/canopy.jpg', 'gruvbox/gruvbox_astro.jpg',
              'catpuccin/space.png', 'catpuccin/waves.webp'):
     FILES['wallpapers/' + name] = 'seeds/wallpapers/' + name
-FILES[PROFILE + 'local.lua.example'] = 'examples/hypr/local.lua.example'
 
 README = '''# ArchCrafted dotfiles migration draft
 
 Source: exact committed Git archive; no live home directory was read.
 
-- `stow/hypr`: static Lua configuration, including Noctalia integration,
-  keyboard shortcuts, square corners, shadows, laptop lid logic and the XDG autostart target.
 - `stow/fontconfig`: font preferences.
 - `stow/nvim-theme`: existing LazyVim Nord fallback and bounded startup retry.
   Requires a separately installed LazyVim; portable editor files stay separate.
 - `seeds/`: Noctalia, Kitty, GTK/Qt, Strata, greeter and wallpaper inputs.
   These are not Stow packages. The current installer merges or deploys them.
-- `examples/`: optional machine-local Hyprland override example.
 
-Do not manually Stow over an existing ArchCrafted installation. For Hyprland,
-use the canonical checkout and scripts/stow-hypr.py per docs/DOTFILES.md.
+Do not manually Stow over an existing ArchCrafted installation.
 Other packages remain migration candidates. Do not use --adopt or replace
 existing files to resolve conflicts.
 
-To inspect the Hyprland package without changing a live desktop, use a
-disposable target directory (from the exported directory):
-
-    preview=$(mktemp -d)
-    stow --simulate --verbose --no-folding --dir "$PWD/stow" --target "$preview" hypr
-    rmdir "$preview"
-
-Noctalia-generated palettes (Hyprland, Kitty, Strata, LazyVim, GTK/Qt),
+Noctalia-generated palettes (Kitty, Strata, LazyVim, GTK/Qt),
 GUI state, private Compose, local overrides, credentials and lockfiles are
 not exported. Keep generated output writable and outside Stow ownership.
 Noctalia seeds still need the existing merge/default and first-login hooks;

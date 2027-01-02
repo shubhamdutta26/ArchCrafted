@@ -187,27 +187,6 @@ def refresh(force=False):
         if force:
             print(f"Synced {contents.count('<DT><A ')} web bookmarks from {p} to {CACHE}")
 
-def focus_browser():
-    desktop = output('xdg-settings','get','default-web-browser').lower()
-    classes = {
-        'brave': {'brave','brave-browser','com.brave.browser'},
-        'chromium': {'chromium','chromium-browser','org.chromium.chromium'},
-        'chrome': {'google-chrome','google-chrome-stable','com.google.chrome'},
-        'firefox': {'firefox','org.mozilla.firefox'},
-        'vivaldi': {'vivaldi','vivaldi-stable'},
-        'zen': {'zen','zen-browser','app.zen_browser.zen'},
-    }
-    names = next((v for k,v in classes.items() if k in desktop),set())
-    windows = [w for w in json.loads(output('hyprctl','-j','clients'))
-               if w['class'].lower() in names and w.get('mapped',True)
-               and not w.get('hidden') and re.fullmatch(r'0x[\da-fA-F]+',w['address'])]
-    if windows:
-        def rank(w):
-            n = w.get('focusHistoryID',-1)
-            return n if n >= 0 else float('inf')
-        addr = min(windows,key=rank)['address']
-        output('hyprctl','dispatch',f'hl.dsp.focus({{ window = "address:{addr}" }})')
-
 def main():
     os.umask(0o077)
     cli = argparse.ArgumentParser(description=__doc__)
@@ -240,10 +219,6 @@ def main():
     pick.check_returncode()
     url = rows.get(pick.stdout.rstrip('\n'))
     if url:
-        try:
-            focus_browser()
-        except (OSError,ValueError,sp.SubprocessError) as e:
-            print('Workspace focus unavailable:',e)
         sp.run(['xdg-open',url],check=True)
 
 if __name__=='__main__':

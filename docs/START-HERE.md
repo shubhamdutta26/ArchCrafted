@@ -1,6 +1,6 @@
 # ArchCrafted: start here
 
-ArchCrafted adds a desktop to Arch Linux. Hyprland arranges your windows.
+ArchCrafted adds a desktop to Arch Linux. Umbriel arranges your windows.
 Noctalia provides the bar, launcher and lock screen.
 
 | My situation | Start here |
@@ -70,7 +70,7 @@ commit ID in place of `COMMIT`. Keep a record of `git rev-parse HEAD`.
 | Profile | Choose it if you want | Preview |
 | --- | --- | --- |
 | Vanilla | The standard desktop with fewer personal customizations | `bash install.sh --plan` |
-| Personal | The tracked layout, extra apps, keyboard shortcuts and greeter preferences | `bash install.sh --plan --profile personal` |
+| Personal | Extra apps, Noctalia and greeter preferences | `bash install.sh --plan --profile personal` |
 
 Run the preview for your choice, then run `bash install.sh --check`. This
 checks local prerequisites and writes a private log. Verify your connection,
@@ -107,40 +107,25 @@ of the last command.
 
 Once the required installation has completed and you have reviewed the
 result, save your work and run `systemctl reboot`. Sign in on the graphical
-login screen. Open Kitty with **Super+Return** on Personal or launch Kitty
+login screen. Choose Umbriel. Open Kitty with **Super+Return** or launch Kitty
 from the application menu. The Super key usually has a Windows logo.
 
 ```bash
 cd ~/Projects/ArchCrafted
 archcrafted-doctor --issues
-hyprctl configerrors
+umbriel config validate
 systemctl --failed --no-pager
 systemctl --user --failed --no-pager
 bash tests/acceptance.sh
 ```
 
-Expect zero failures and no Hyprland configuration errors. Read any
+Expect zero failures and no Umbriel configuration errors. Read any
 warnings and skipped checks. If you see an official greeter fallback warning,
 the standard login screen may look different. Record that result separately
 when testing the custom greeter. See [native acceptance](ACCEPTANCE.md) for manual tests.
 
 ## 3. Everyday desktop use
-
-Super is the Windows/logo key. These are personal-profile shortcuts; see the
-[full keybinding reference](KEYBINDINGS.md) for alternatives and vanilla details.
-
-| Shortcut | Action |
-| --- | --- |
-| Super+Space | App launcher |
-| Super+K | Keyboard shortcut guide |
-| Super+Alt+P | Package manager |
-| Super+Return | Kitty terminal |
-| Super+Shift+B | Brave |
-| Super+Shift+F | Strata file manager |
-| Super+Shift+N | LazyVim |
-| Super+W or Super+Q | Close window |
-| Super+Escape | Session menu |
-| Super+Ctrl+L | Lock session |
+Use **Super+Return** to open Kitty. See [stock shortcuts](KEYBINDINGS.md).
 
 Use Noctalia settings to change themes and wallpaper. The personal profile
 includes Nord fallback colors for LazyVim and a custom greeter when the
@@ -183,7 +168,7 @@ A routine package update uses your current local checkout.
 
 A migration brings selected new settings and packages to an existing
 installation. For example, a new shortcut may require both a new package
-and a changed Hyprland file. First update the project folder on **that PC**,
+and a changed managed desktop file. First update the project folder on **that PC**,
 then let the updater offer the changes. Back up your files and read
 [Arch news](https://archlinux.org/news/) first. You do not need to reinstall.
 
@@ -202,7 +187,7 @@ then let the updater offer the changes. Back up your files and read
    a different branch, a detached commit or a different launcher location,
    stop and review before proceeding. Do not discard your edits.
    For a release archive without Git, use a reviewed replacement revision
-   and follow [launcher relocation](MAINTENANCE.md#native-updater-commands).
+   and follow [launcher relocation](MAINTENANCE.md).
 
 3. Fetch the history and inspect incoming changes. Press **q** to leave the
    viewer. A linked configuration may change as soon as you update the files.
@@ -235,7 +220,7 @@ then let the updater offer the changes. Back up your files and read
 
 ### Finish deferred desktop changes
 
-Only when the updater asks, save your work and **log out of Hyprland**.
+Only when the updater asks, save your work and **log out of Umbriel**.
 Locking the screen leaves the desktop running. Press **Ctrl+Alt+F3**,
 sign in with your usual account at the text console and run
 
@@ -253,7 +238,7 @@ A preserved local edit can appear again. See [migrations and rollback](MIGRATION
 
 | Software | How it updates |
 | --- | --- |
-| Arch packages, Hyprland, Noctalia, Kitty, Neovim | Normal updater (Pacman) |
+| Arch packages, Umbriel, Noctalia, Kitty, Neovim | Normal updater (Pacman) |
 | Brave, Yay and selected personal AUR apps | Normal updater (Yay) |
 | Custom Noctalia Greeter | Normal updater builds reviewed recipe; repository maintenance needed for a new official version |
 | Strata | Settings > Updates; installer uses signed stable release metadata |

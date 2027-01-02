@@ -8,8 +8,6 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-LUA = (ROOT / 'dotfiles/hypr/.config/hypr/arch-desktop/services.lua').read_text()
-COMMAND = re.search(r"hl\.exec_cmd\(\[\[(.*?)\]\]\)", LUA, re.S).group(1)
 GENERATOR = Path('/usr/lib/systemd/user-generators/systemd-xdg-autostart-generator')
 TARGET = 'archcrafted-autostart.target'
 
@@ -20,37 +18,9 @@ class Login(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
         self.env = dict(HOME=temp.name, PATH=temp.name + ':/usr/bin:/bin',
-                        WAYLAND_DISPLAY='wayland-test', XDG_CURRENT_DESKTOP='Hyprland',
+                        WAYLAND_DISPLAY='wayland-test', XDG_CURRENT_DESKTOP='Umbriel',
                         XDG_CONFIG_HOME=temp.name, XDG_CONFIG_DIRS=temp.name,
                         XDG_RUNTIME_DIR=temp.name)
-        for cmd, body in {
-            'systemctl': 'echo "$*" >> "$HOME/log"',
-            'sleep': ':',
-            'logger': 'echo warning >> "$HOME/log"',
-            'dbus-update-activation-environment': """
-echo import >> "$HOME/log"
-[ "$(grep -c import "$HOME/log")" -ge "${READY:-1}" ]""",
-        }.items():
-            script = self.home / cmd
-            script.write_text('#!/bin/sh\n' + body + '\n')
-            script.chmod(0o700)
-
-    def login(self, status, **overrides):
-        result = subprocess.run(['sh', '-c', COMMAND], env=self.env | overrides, timeout=10)
-        self.assertEqual(result.returncode, status)
-        return (self.home / 'log').read_text().splitlines()
-
-    def test_order(self):
-        self.assertIn('hl.on("hyprland.start"', LUA)
-        self.assertEqual(self.login(0, READY='2'), [
-            'import', 'import', '--user daemon-reload',
-            '--user start --no-block ' + TARGET])
-
-    def test_import_failure(self):
-        self.assertEqual(self.login(1, READY='99'), ['import'] * 5 + ['warning'])
-
-    def test_no_display(self):
-        self.assertEqual(self.login(1, WAYLAND_DISPLAY=''), ['warning'])
 
     @unittest.skipUnless(GENERATOR.exists(), 'systemd XDG generator unavailable')
     def test_generator(self):

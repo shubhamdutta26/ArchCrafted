@@ -351,7 +351,7 @@ Otherwise, when the official version is unreviewed, the official upgrade
 is retained and a warning reports that custom appearance features may be
 unavailable. Do not use IgnorePkg or downgrade to preserve visual effects.
 Review and rebase the recipe promptly using the
-[package maintenance guide](PACKAGE-MAINTENANCE.md#3-custom-noctalia-greeter).
+[package maintenance guide](PACKAGE-MAINTENANCE.md).
 A later successful custom build does not automatically re-provision an earlier
 fallback installation or update its original mode record; verify that transition
 separately before enabling custom sync. A manual `pacman -Syu` can also replace
@@ -437,5 +437,5 @@ distribution have not been verified. A signed archive does not establish that co
 ## Optional quiet boot
 
 After the first successful boot, see [Quiet Boot](QUIET-BOOT.md) for the
-square LUKS prompt, quiet Hyprland login, compatibility checks and recovery.
+square LUKS prompt, compatibility checks and recovery.
 The normal installer and ordinary updates leave unenrolled installations alone.

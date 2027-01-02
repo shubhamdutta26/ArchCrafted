@@ -20,7 +20,6 @@ class Picker(unittest.TestCase):
         self.base.mkdir(parents=True)
         self.env = dict(HOME=str(self.home), PATH=str(self.home), LC_ALL='C.UTF-8')
         self.stub('xdg-settings', 'echo chromium.desktop')
-        self.stub('hyprctl', "echo '[]'")
         self.stub('xdg-open', 'printf "%s" "$1" > "$HOME/opened"')
         self.stub('noctalia', 'IFS= read -r row && printf "%s\\n" "$row"')
         self.source = self.home / '.config/chromium/Default/Bookmarks'

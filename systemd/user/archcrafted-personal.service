@@ -1,0 +1,8 @@
+[Unit]
+Description=ArchCrafted personal session services
+PartOf=umbriel-session.target
+After=umbriel.service
+
+[Service]
+ExecStartPre=-/bin/sh %h/.config/systemd/user/archcrafted-compose
+ExecStart=/bin/sh %h/.config/systemd/user/archcrafted-proton

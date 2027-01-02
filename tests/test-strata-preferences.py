@@ -60,7 +60,7 @@ class PreferencesTests(unittest.TestCase):
             templates = data['theme']['templates']
             self.assertIn('strata', templates['community_ids'])
             personal = relative.startswith('profiles/')
-            for name in ('hyprland', 'kitty', 'qt'):
+            for name in ('kitty', 'qt'):
                 self.assertEqual(name in templates['builtin_ids'], personal, (relative, name))
             self.assertEqual('lazyvim' in templates['community_ids'], personal, relative)
 

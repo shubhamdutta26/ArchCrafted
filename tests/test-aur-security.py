@@ -63,7 +63,6 @@ printf '%s\n' localsend-bin r-air-bin > "$TMP/aur.txt"
 personal_report() { :; }
 read_reviewed_commit() { printf '%040d\n' 1; }
 apps_guard() { :; }
-render_hyprland() { printf 'mock hypr\n' > "$3"; }
 required_package_stage() {
     if [[ $1 == prepared ]]; then no_auth; else authorized; fi
     trace "packages:$1"
@@ -86,8 +85,6 @@ greeter_version_supported() { return 1; }
 integration_install() { authorized; trace integration; }
 security_install() { authorized; trace security; }
 security_configure_fingerprint() { authorized; trace fingerprint; }
-mkdir -p "$HOME/.config/hypr"
-printf 'mock hypr\n' > "$HOME/.config/hypr/hyprland.lua"
 export PACMAN_AUTH='sudo -n'
 keeper=''
 case "$CASE" in

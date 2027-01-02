@@ -12,8 +12,8 @@ if (( $# )); then
     if (( $# == 1 )) && [[ $1 == --help ]]; then usage; exit 0; fi
     usage >&2; exit 2
 fi
-if (( EUID == 0 )) || [[ ${XDG_SESSION_TYPE:-} != wayland || -z ${WAYLAND_DISPLAY:-} || -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-    printf '%s\n' 'Run as the normal user in the installed Hyprland session.' >&2; exit 2
+if (( EUID == 0 )) || [[ ${XDG_SESSION_TYPE:-} != wayland || -z ${WAYLAND_DISPLAY:-} || ${XDG_CURRENT_DESKTOP:-} != *[Uu]mbriel* ]]; then
+    printf '%s\n' 'Run as the normal user in the installed Umbriel session.' >&2; exit 2
 fi
 if ! command -v pacman >/dev/null || ! command -v systemctl >/dev/null; then
     printf '%s\n' 'A booted Arch system is required.' >&2; exit 2
@@ -44,7 +44,7 @@ manifest_installed() {
 }
 excluded_absent() {
     local name
-    for name in brave-debloater brave-origin-bin brave-origin hyprpolkitagent polkit-gnome polkit-kde-agent lxqt-policykit greetd-tuigreet tuigreet sddm gdm lightdm hyprlock swaylock waybar rofi wofi fuzzel mako swaync hyprpaper swww wlogout network-manager-applet blueman; do
+    for name in brave-debloater brave-origin-bin brave-origin polkit-gnome polkit-kde-agent lxqt-policykit greetd-tuigreet tuigreet sddm gdm lightdm swaylock waybar rofi wofi fuzzel mako swaync swww wlogout network-manager-applet blueman; do
         if pacman -Q -- "$name" >/dev/null 2>&1; then return 1; fi
     done
 }
@@ -58,7 +58,7 @@ for file in base desktop apps aur security; do
     check "$file manifest packages installed" manifest_installed "$ROOT/packages/$file.txt"
 done
 check 'no excluded desktop packages' excluded_absent
-check 'Hyprland responds to IPC' hyprctl version
+check 'Umbriel configuration validates' umbriel config validate
 check 'Noctalia running as current user' pgrep -u "$EUID" -x noctalia
 check 'Noctalia configuration validates' noctalia config validate
 for unit in greetd NetworkManager; do
@@ -95,7 +95,7 @@ check 'LazyVim plugin checkout exists' test -d "$HOME/.local/share/nvim/lazy/Laz
 check 'LazyVim lockfile exists' test -s "$HOME/.config/nvim/lazy-lock.json"
 expected=io.github.lgse.Strata.desktop
 check 'default file manager is Strata' value_is xdg-mime query default inode/directory
-check 'Strata preferred for Hyprland file chooser' grep -Eq '^org\.freedesktop\.impl\.portal\.FileChooser=strata(;|$)' "$HOME/.config/xdg-desktop-portal/hyprland-portals.conf"
+check 'Strata preferred for Umbriel file chooser' grep -Eq '^org\.freedesktop\.impl\.portal\.FileChooser=strata(;|$)' "$HOME/.config/xdg-desktop-portal/umbriel-portals.conf"
 check 'Strata portal metadata installed' test -s "$HOME/.local/share/xdg-desktop-portal/portals/strata.portal"
 check 'Strata portal D-Bus service installed' test -s "$HOME/.local/share/dbus-1/services/org.freedesktop.impl.portal.desktop.strata.service"
 realtimekit_available() { busctl --system list --no-pager --no-legend | grep -E '^org\.freedesktop\.RealtimeKit1[[:space:]]' >/dev/null; }

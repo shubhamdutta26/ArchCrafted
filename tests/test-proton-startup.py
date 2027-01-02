@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the exact Hyprland startup shell command with disposable mocks."""
+"""Exercise the exact personal startup shell command with disposable mocks."""
 import os
 from pathlib import Path
 import re
@@ -8,8 +8,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-LUA = (ROOT / 'dotfiles/hypr/.config/hypr/personal/environment.lua').read_text()
-COMMAND = re.search(r"hl\.exec_cmd\(\[\[sh -c '(.*?)'\]\]\)", LUA, re.S).group(1)
+COMMAND = (ROOT / 'systemd/user/archcrafted-proton').read_text()
 
 
 class ProtonStartup(unittest.TestCase):

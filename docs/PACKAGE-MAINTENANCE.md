@@ -11,7 +11,7 @@ that future installations use, not a mirror of Arch packages.
 | --- | --- | --- |
 | Official Arch packages | `bash install.sh --update` | `packages/*.txt` and `profiles/personal/packages/*.txt`; edit only for a selection or dependency change |
 | Yay and managed AUR apps | Same updater | `modules/aur.sh`, `packages/aur.txt`, `profiles/personal/packages/aur.txt`; review allowlist when adding apps |
-| Hyprland and Noctalia | Same updater | Config integration and dotfiles only if upstream changes require it |
+| Umbriel and Noctalia | Same updater | Config integration and dotfiles only if upstream changes require it |
 | Custom Noctalia Greeter | Same updater when official version matches | Reviewed recipe, patches and version guard; see section 3 |
 | Strata | Settings > Updates | Installer checks signed stable release metadata; review upstream verification/config changes, not each release number |
 | LazyVim | `:Lazy update` after lockfile backup | `sources/lazyvim-starter.commit` for the starter, optional reviewed plugin lockfile; these affect new installs, not the live editor |
@@ -19,7 +19,7 @@ that future installations use, not a mirror of Arch packages.
 | R libraries, Zettui and portable personal dotfiles | Separate workflows | Not managed by ArchCrafted |
 
 Check [Arch news](https://archlinux.org/news/) weekly and promptly for security
-fixes. Review upstream [Hyprland](https://github.com/hyprwm/Hyprland/releases),
+fixes. Review upstream [Umbriel](https://github.com/noctalia-dev/pollen/releases),
 [Noctalia](https://github.com/noctalia-dev/noctalia-shell/releases) and
 [Noctalia Greeter](https://github.com/noctalia-dev/noctalia-greeter/releases)
 release notes when updating. Keep a tested checkout for the main PC. Never
@@ -32,7 +32,7 @@ On the test PC, start a maintenance branch from the intended tested baseline.
 | File | Contents |
 | --- | --- |
 | `packages/base.txt` | Common command-line essentials and Git |
-| `packages/desktop.txt` | Hyprland, Noctalia, greeter, audio, networking and desktop integration |
+| `packages/desktop.txt` | Umbriel, Noctalia, greeter, audio, networking and desktop integration |
 | `packages/apps.txt` | Common official applications (including gThumb, Celluloid, Baobab, btop and Zathura) and dependencies |
 | `packages/aur.txt` | Required AUR applications (Brave) |
 | `packages/security.txt` | Firewall and fingerprint packages |
@@ -73,7 +73,7 @@ For a new AUR app, review the recipe, sources, dependencies and licensing at
 `modules/aur.sh` and tests must also be updated. Current AUR recipes run as the
 normal user with access to the user's files; ArchCrafted clears cached sudo
 credentials before building, but recipes are not vetted or sandboxed merely
-because Yay is used. See [AUR maintenance](MAINTENANCE.md#2-aur-applications-and-yay).
+because Yay is used. See [AUR maintenance](MAINTENANCE.md).
 
 ## 3. Custom Noctalia Greeter
 

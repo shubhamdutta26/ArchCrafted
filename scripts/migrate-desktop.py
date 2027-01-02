@@ -10,16 +10,12 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
 import tomllib
 
 from desktop_prompt import atomic_file, read_file, safe_path, write_changes, locked_state
-from hypr_stow import FILES, HYPR, owned, sources
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = '.local/state/arch-desktop/migrations/002-desktop.json'
-MAIN = HYPR + 'hyprland.lua'
-BOUNDARY = b'\n-- arch-desktop: phase 2 integration\n'
 
 
 def load_script(name):
@@ -46,41 +42,7 @@ def candidates(home, profile, root):
              desktop.AUTOSTART: (target, 0o644)}
     if profile == 'personal':
         files.update(desktop.bookmark_files(root))
-    if profile == 'personal' and owned(home, root):
-        print('Hyprland is linked to this checkout through Stow. Keeping links.')
-        return files
-    stock = sources(root)
-    if profile == 'personal':
-        files.update({name: (entry[0], 0o600) for name, entry in stock.items()})
-    else:
-        # Preserve the upstream template prefix. A changed tail always requires
-        # comparison with the recorded full file or an explicit manual decision.
-        old = desktop.current(home, MAIN)
-        if old and old[0].count(BOUNDARY) == 1:
-            tail = b''.join(stock[HYPR + 'arch-desktop/' + part + '.lua'][0]
-                            for part in ('integration', 'applications', 'services'))
-            files[MAIN] = (old[0].split(BOUNDARY)[0] + tail, old[1])
-        else:
-            print('Vanilla Hyprland template missing or unrecognized. Preserving it.')
     return files
-
-
-def validate(home, entries):
-    with tempfile.TemporaryDirectory(prefix='archcrafted-verify-') as tmp:
-        stage = Path(tmp)
-        for name, entry in entries.items():
-            if name in FILES and entry:
-                atomic_file(stage / name, entry)
-        for extra in ('local.lua', 'noctalia.lua'):
-            entry = desktop.current(home, HYPR + extra)
-            if entry:
-                atomic_file(stage / HYPR / extra, entry)
-        result = subprocess.run(['Hyprland', '--verify-config', '-c', str(stage / MAIN)],
-                                env=dict(os.environ, ARCH_DESKTOP_VERIFY_CONFIG='1'),
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=45)
-        if result.returncode or b'config ok' not in result.stdout.lower():
-            raise ValueError('Staged Hyprland verification failed. Live files unchanged.\n' +
-                             result.stdout.decode(errors='replace'))
 
 
 def ask(question):
@@ -149,7 +111,6 @@ def defaults_migration(home, mode):
 
 
 WAYLAND_STAMP = '.local/state/arch-desktop/migrations/005-native-wayland'
-WAYLAND_ENV = HYPR + 'personal/environment.lua'
 
 
 def wayland_migration(home, profile, mode):
@@ -185,17 +146,11 @@ def wayland_migration(home, profile, mode):
     for name in changes:
         print(f'Proposed native Wayland update: {name}')
     if mode == 'plan':
-        print('Fcitx5 and the updated personal environment.lua are required before switching launchers.')
+        print('Fcitx5 is required before switching launchers.')
         return
     if not app.fcitx_available():
         print('Native Wayland migration deferred: include fcitx5 in the full package upgrade.')
         return
-    if not owned(home, ROOT):
-        env = desktop.current(home, WAYLAND_ENV)
-        source = read_file(ROOT / 'dotfiles/hypr' / WAYLAND_ENV)
-        if not env or env[0] != source[0]:
-            print('Native Wayland migration deferred: deploy personal/environment.lua via archcrafted-update --finish.')
-            return
     if changes and not ask('Back up and switch selected apps to native Wayland with Fcitx5?'):
         return
     with locked_state(home, app.state_dir(home)):
@@ -270,134 +225,6 @@ def inspect_files(home, profile, root=ROOT):
     return path, saved, known, desired, before, changes, conflicts
 
 
-# One-time transition from the former community plugin. Do not manage plugins
-# the user chooses to install again after this migration.
-OLD_PLUGIN = 'kenn/keybind-cheatsheet'
-PICKER_REVIEW = '004-keyboard-shortcuts'
-INTEGRATION = HYPR + 'arch-desktop/integration.lua'
-
-
-def without_plugin(entry):
-    """Edit the two relevant TOML fields only. Reject ambiguous edits."""
-    data = desktop.toml_data(entry)
-    plugins = data.get('plugins', {})
-    if not isinstance(plugins, dict):
-        raise ValueError('Invalid Noctalia plugin configuration.')
-    enabled = plugins.get('enabled', [])
-    settings = data.get('plugin_settings', {})
-    if not isinstance(enabled, list) or not isinstance(settings, dict):
-        raise ValueError('Invalid Noctalia plugin settings.')
-    if OLD_PLUGIN not in enabled and OLD_PLUGIN not in settings:
-        return entry
-    if 'include' in data:
-        raise ValueError('Review custom Noctalia plugin configuration manually.')
-    text = entry[0].decode()
-    plugin = re.escape(OLD_PLUGIN)
-    if OLD_PLUGIN in enabled:
-        data['plugins']['enabled'] = [p for p in enabled if p != OLD_PLUGIN]
-        # Restrict removal to the enabled array and verify the complete TOML below.
-        pattern = r"""(?m)^[ \t]*["']?enabled["']?\s*=\s*\[[^\]]*\]"""
-        item = rf"""(["']){plugin}\1[ \t]*,?"""
-        text = re.sub(pattern, lambda match: re.sub(item, '', match[0]), text)
-    if OLD_PLUGIN in settings:
-        del settings[OLD_PLUGIN]
-        if not settings:
-            del data['plugin_settings']
-        section = rf"""(?m)^[ \t]*\[\s*["']?plugin_settings["']?\s*\.\s*["']{plugin}["']"""
-        text = re.sub(section + r'[^\n]*\n(?:^(?![ \t]*\[).*(?:\n|\Z))*', '', text)
-    actual = tomllib.loads(text)
-    if actual.get('plugin_settings') == {} and 'plugin_settings' not in data:
-        del actual['plugin_settings']
-    if actual != data:
-        raise ValueError('Unrecognized plugin settings. No cleanup performed.')
-    return text.encode(), entry[1]
-
-
-def legacy_files(home, known):
-    edits = {}
-    for name in (BAR_CONFIG, desktop.OVERRIDE):
-        old = desktop.current(home, name)
-        new = without_plugin(old)
-        if old != new:
-            edits[name] = (old, new)
-    for name in desktop.RETIRED_FILES:
-        old = desktop.current(home, name)
-        if not old:
-            continue
-        if digest(old) in {
-                '8be189a3e519f3025972012a647fea5a79b4b9ae35736b50358852f427102044',
-                'c45868b1aeed4ee72b09c8d0f25fd53fee332f8dfcd8147e5c320f782887d216',
-                '974a55fed4b84fd46a771427c9764b40223b0dad243bd0b8a20c676deb093cbe',
-                known.get(desktop.CATEGORY_FILE)}:
-            edits[name] = (old, None)
-        else:
-            print(f'Keeping modified legacy file: {name}')
-    # Never touch the shared git source cache or unrelated plugins.
-    base = '.local/state/noctalia/plugins/'
-    directories = []
-    for sub in ('materialized', 'data'):
-        parent = safe_path(home, base + sub)
-        # A source may add one directory above the author/plugin pair.
-        paths = [parent / OLD_PLUGIN]
-        if sub == 'materialized':
-            paths.extend(parent.glob('*/' + OLD_PLUGIN))
-        for path in paths:
-            name = str(path.relative_to(home))
-            if safe_path(home, name).is_dir():
-                directories.append(name)
-    return edits, sorted(directories)
-
-
-def retire_plugin(home, profile, root, mode, known, desired):
-    edits, directories = legacy_files(home, known)
-    if not edits and not directories:
-        return True
-    print('Retire old Keybind Cheatsheet after switching Super+K to Noctalia dmenu.')
-    if mode != 'finish':
-        print('After logging out, run archcrafted-update --finish to complete the switch.')
-        return False
-    name = MAIN if profile == 'vanilla' else INTEGRATION
-    if name in desired:
-        live = desktop.current(home, name)
-        ready = live and live[0] == desired[name][0]
-    else:
-        ready = profile == 'personal' and owned(home, root)
-    if not ready:
-        print('Keeping plugin until the managed Super+K binding is installed.')
-        return False
-    for item in [*edits, *directories]:
-        print(f'  {item}')
-    if not ask('Back up and remove the old shortcuts plugin and its settings?'):
-        return False
-    check_picker()
-    if legacy_files(home, known) != (edits, directories):
-        raise ValueError('Plugin files changed during review. Retry.')
-    backup = desktop.snapshot(desktop.backup_root(home), {n: pair[0] for n, pair in edits.items()})
-    print(f'Shortcuts backup: {backup}', flush=True)
-    moved = []
-    try:
-        for item in directories:
-            dest = backup / 'retired' / item
-            dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            safe_path(home, item).rename(dest)
-            moved.append((item, dest))
-        if edits:
-            write_changes(home, edits, backup)
-    except BaseException:
-        for item, dest in reversed(moved):
-            dest.rename(safe_path(home, item))
-        raise
-    print('Old plugin removed. Press Super+K after signing in.')
-    return True
-
-
-def check_picker():
-    result = subprocess.run(['noctalia', 'dmenu', '--help'], stdin=subprocess.DEVNULL,
-                            capture_output=True, timeout=10)
-    if result.returncode or b'--prompt' not in result.stdout + result.stderr:
-        raise ValueError('Update Noctalia for dmenu support before switching Super+K.')
-
-
 def reconcile(home, profile, mode, root=ROOT):
     if mode == 'finish':
         try:
@@ -406,7 +233,6 @@ def reconcile(home, profile, mode, root=ROOT):
             raise ValueError(f'{exc} Save your work, log out, press Ctrl+Alt+F3, '
                              'sign in and run archcrafted-update --finish again.') from exc
     path, saved, known, desired, before, changes, conflicts = inspect_files(home, profile, root)
-    retired = bool(saved and json.loads(saved[0]).get('shortcuts_v1') is True)
     pending = set(conflicts) | set(changes)
     for name in conflicts:
         print(f'Local or unknown version preserved by default: {name}')
@@ -418,10 +244,8 @@ def reconcile(home, profile, mode, root=ROOT):
     if not changes and not conflicts:
         print('Managed desktop files are current.')
     if mode == 'plan':
-        if not retired:
-            retire_plugin(home, profile, root, mode, known, desired)
         return
-    offline = set(changes).intersection((*FILES, BAR_CONFIG))
+    offline = set(changes).intersection((BAR_CONFIG,))
     if offline and mode != 'finish':
         try:
             desktop.require_offline()
@@ -437,10 +261,6 @@ def reconcile(home, profile, mode, root=ROOT):
     if changes:
         if desktop.PACKAGE_BROWSER in changes:
             subprocess.run(['bash', '-n'], input=changes[desktop.PACKAGE_BROWSER][0], check=True)
-        if set(changes) & set(FILES):
-            validate(home, {**before, **changes})
-            if INTEGRATION in changes or (profile == 'vanilla' and MAIN in changes):
-                check_picker()
         if BAR_CONFIG in changes and bar_update(home) != (before[BAR_CONFIG], changes[BAR_CONFIG]):
             raise ValueError('Bar configuration changed during review. Retry.')
         if any(desktop.current(home, name) != old for name, old in before.items()):
@@ -454,17 +274,8 @@ def reconcile(home, profile, mode, root=ROOT):
             if name != BAR_CONFIG:
                 known[name] = digest(new)
         print(f'Desktop files updated and verified: {len(changes)}.')
-    if not retired:
-        try:
-            retired = retire_plugin(home, profile, root, mode, known, desired)
-        except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            print(f'Shortcut cleanup deferred: {exc}')
-        if not retired:
-            pending.add(PICKER_REVIEW)
-    if retired:
-        known.pop(desktop.CATEGORY_FILE, None)
     pending = sorted(pending.difference(changes))
-    result = {'profile': profile, 'installed': known, 'pending': pending, 'shortcuts_v1': retired}
+    result = {'profile': profile, 'installed': known, 'pending': pending}
     if profile == 'personal' and BAR_CONFIG not in pending:
         result['bar_inset_v1'] = True
     entry = (json.dumps(result, sort_keys=True, indent=2).encode() + b'\n', 0o600)

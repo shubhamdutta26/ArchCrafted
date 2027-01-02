@@ -1,5 +1,5 @@
 [Unit]
-Description=ArchCrafted Hyprland XDG autostart
+Description=ArchCrafted Umbriel XDG autostart
 Documentation=man:systemd-xdg-autostart-generator(8)
 PartOf=graphical-session.target
 After=graphical-session.target

@@ -117,7 +117,7 @@ workflow_steps() {
         fi
     fi
     workflow_stage "$record" 'Stage 2: desktop configuration.'
-    desktop_install prepared
+    desktop_install prepared "$profile"
     # Neither the outer installer nor the applications stage may keep sudo
     # authorization alive across AUR recipes.
     sudo_keepalive_stop "$auth_slot"

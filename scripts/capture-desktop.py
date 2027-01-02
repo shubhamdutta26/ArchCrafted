@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture a reviewed subset of Noctalia and modular Hyprland settings."""
+"""Capture a reviewed subset of Noctalia settings."""
 import argparse
 import math
 import os
@@ -35,7 +35,6 @@ for section, defaults in EXTRA.items():
     PORTABLE[section] = ' '.join(dict.fromkeys(
         PORTABLE.get(section, '').split() + list(defaults)))
 
-MODULES = ('appearance', 'animations', 'environment', 'input', 'keybindings', 'layout', 'rules')
 
 
 def directory(base, name):
@@ -50,9 +49,6 @@ def regular(path):
         raise ValueError(f'Expected a regular file: {path}')
     return path
 
-
-def config_home():
-    return Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
 
 
 def table(data, dotted):
@@ -124,40 +120,10 @@ def capture_noctalia(destination, temporary):
     return candidate
 
 
-def capture_hyprland(config, profile, temporary):
-    live = directory(config, 'hypr')
-    expected = regular(profile / 'hyprland.lua').read_bytes()
-    if regular(live / 'hyprland.lua').read_bytes() != expected:
-        raise ValueError('Live Hyprland entry point is not the modular profile. Use --noctalia-only until it is deployed; migrate other changes manually.')
-    integration = directory(live, 'arch-desktop')
-    for name in ('integration', 'applications', 'services'):
-        if regular(integration / f'{name}.lua').read_bytes() != regular(directory(profile, 'arch-desktop') / f'{name}.lua').read_bytes():
-            raise ValueError('Live installer integration differs; refusing full capture.')
-    source = directory(live, 'personal')
-    dest = directory(profile, 'personal')
-    changes = {}
-    for name in MODULES:
-        filename = f'{name}.lua'
-        content = regular(source / filename).read_bytes()
-        if not content.strip():
-            raise ValueError(f'Empty portable module: {filename}')
-        text = content.decode()
-        # This is a guard against common mistakes, not a general Lua secret scanner.
-        if re.search(r'\bhl\.(?:monitor|device)\s*\(|/(?:home|Users|run/user)/', text):
-            raise ValueError(f'Move machine-specific settings out of {filename} and into local.lua.')
-        staged = temporary / filename
-        staged.write_bytes(content)
-        if shutil.which('luac'):
-            subprocess.run(['luac', '-p', str(staged)], check=True,
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        changes[regular(dest / filename)] = content
-    return changes
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--write', action='store_true', help='update the tracked profile; default is preview')
-    parser.add_argument('--noctalia-only', action='store_true', help='skip Hyprland until the modular profile is deployed')
+    parser.add_argument('--noctalia-only', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
         profile = directory(directory(ROOT, 'profiles'), 'personal')
@@ -167,11 +133,6 @@ def main():
         with tempfile.TemporaryDirectory(prefix='desktop-capture-') as temp:
             temporary = Path(temp)
             changes = {}
-            if not args.noctalia_only:
-                hypr = ROOT
-                for part in ('dotfiles', 'hypr', '.config', 'hypr'):
-                    hypr = directory(hypr, part)
-                changes.update(capture_hyprland(config_home(), hypr, temporary))
             changes[dest] = capture_noctalia(dest, temporary)
             changes = {p: b for p, b in changes.items() if p.read_bytes() != b}
             for path, content in changes.items():
@@ -179,14 +140,10 @@ def main():
                 if args.write:
                     atomic_file(path, (content, path.stat().st_mode & 0o777))
             print(f'{len(changes)} profile file(s) {"updated" if args.write else "would change"}.')
-            if args.noctalia_only:
-                print('Hyprland skipped by request.')
-            elif not shutil.which('luac'):
-                print('NOTICE: luac unavailable; verify staged Lua with Hyprland before committing.')
             print('Review the Git diff for private values and unsupported settings. No live files, Git commits or pushes changed.')
         return 0
     except subprocess.CalledProcessError as exc:
-        print(f'Capture failed: {exc.cmd[0]} returned {exc.returncode}. Check the local export/validator or Lua syntax.', file=sys.stderr)
+        print(f'Capture failed: {exc.cmd[0]} returned {exc.returncode}. Check the local export/validator.', file=sys.stderr)
     except (OSError, ValueError) as exc:
         print(f'Capture failed: {exc}', file=sys.stderr)
     return 1

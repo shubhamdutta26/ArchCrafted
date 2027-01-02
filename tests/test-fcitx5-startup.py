@@ -8,8 +8,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-LUA = (ROOT / 'dotfiles/hypr/.config/hypr/personal/environment.lua').read_text()
-COMMAND = re.search(r"hl\.exec_cmd\(\[=\[sh -c '(.*?)'\]=\]\)", LUA, re.S).group(1)
+COMMAND = (ROOT / 'systemd/user/archcrafted-compose').read_text()
 
 
 class ComposeStartup(unittest.TestCase):
@@ -82,9 +81,6 @@ fi
                       'Environment=XCOMPOSEFILE=%h/.XCompose', 'Restart=on-failure',
                       'StartLimitBurst=3', 'ExecStart=/usr/bin/fcitx5 -D --disable clipboard,notificationitem'):
             self.assertIn(value, unit)
-        self.assertIn('systemctl --user stop archcrafted-fcitx5.service', LUA)
-        for name in ('GTK_IM_MODULE', 'QT_IM_MODULE', 'OZONE_PLATFORM'):
-            self.assertNotIn('hl.env("' + name + '"', LUA)
 
 
 if __name__ == '__main__':

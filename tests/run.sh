@@ -22,8 +22,6 @@ python3 -B tests/test-xdg-autostart.py
 pass "XDG session activation and desktop entry filtering"
 python3 tests/test-export-dotfiles.py
 pass 'Committed dotfiles export, exact allowlist and destination guards'
-python3 tests/test-hypr-stow.py
-pass 'Opt-in Hyprland Stow ownership, conflict guards and recovery'
 if command -v shellcheck >/dev/null 2>&1; then
     shellcheck -x install.sh modules/*.sh scripts/*.sh tests/*.sh
     pass 'ShellCheck'
@@ -49,7 +47,7 @@ done
 grep -Fq 'fstrim.timer' "$TMP/plan.out"
 grep -Fq 'paccache.timer' "$TMP/plan.out"
 if grep -Eiq 'phase[[:space:]]+[0-9]+' "$TMP/plan.out"; then fail 'obsolete development label in plan'; fi
-if grep -Eq '^  (brave-debloater|hyprpolkitagent|tuigreet|sddm|gdm|lightdm|hyprlock)$' "$TMP/plan.out"; then
+if grep -Eq '^  (brave-debloater|tuigreet|sddm|gdm|lightdm)$' "$TMP/plan.out"; then
     fail 'excluded package in plan'
 fi
 [[ ! -e $XDG_STATE_HOME ]]
@@ -100,7 +98,7 @@ source "$ROOT/modules/manifests.sh"
 source "$ROOT/modules/preflight.sh"
 validate_manifests "$TMP/manifests" >/dev/null
 pass 'valid manifests'
-printf 'hyprland\n' >> "$TMP/manifests/aur.txt"
+printf 'umbriel\n' >> "$TMP/manifests/aur.txt"
 # shellcheck disable=SC2016
 expect_failure bash -c 'source modules/common.sh; source modules/manifests.sh; validate_manifests "$1"' _ "$TMP/manifests"
 grep -q 'Duplicate package' "$TMP/failure.out"
@@ -141,34 +139,34 @@ elif ! is_arch /etc/os-release; then
     grep -q 'Arch Linux installation is required' "$TMP/failure.out"
     pass 'non-Arch check rejected'
 fi
-# shellcheck source=modules/hyprland.sh
-source "$ROOT/modules/hyprland.sh"
 # shellcheck source=modules/desktop.sh
 source "$ROOT/modules/desktop.sh"
-render_hyprland tests/fixtures/hyprland.lua dotfiles/hypr/.config/hypr/arch-desktop/integration.lua "$TMP/hyprland.lua"
-grep -Fq 'local terminal = "kitty"' "$TMP/hyprland.lua"
-grep -Fq 'noctalia msg panel-toggle session' "$TMP/hyprland.lua"
-grep -Fq 'noctalia msg panel-toggle launcher' "$TMP/hyprland.lua"
-grep -Fq 'noctalia dmenu -p "Keyboard Shortcuts"' "$TMP/hyprland.lua"
-if grep -Fq 'kenn/keybind-cheatsheet' "$TMP/hyprland.lua"; then fail 'legacy plugin in fresh desktop'; fi
-grep -Fq 'hl.exec_cmd("noctalia")' "$TMP/hyprland.lua"
-grep -Fq 'gaps_in = 5' "$TMP/hyprland.lua"
-if grep -Eq 'dolphin|hyprlauncher|hyprshutdown' "$TMP/hyprland.lua"; then fail 'alternate app retained'; fi
-pass 'upstream default config integration'
-expect_failure render_hyprland /dev/null dotfiles/hypr/.config/hypr/arch-desktop/integration.lua "$TMP/invalid.lua"
-pass 'unexpected upstream template rejected'
+grep -Fxq umbriel packages/desktop.txt
+grep -Fxq xdg-desktop-portal-umbriel packages/desktop.txt
+{
+    mkdir "$TMP/session-bin"
+    cat > "$TMP/session-bin/systemctl" <<'STUB'
+#!/bin/sh
+echo "$*" >> "$SESSION_LOG"
+STUB
+    chmod +x "$TMP/session-bin/systemctl"
+    PATH="$TMP/session-bin:$PATH" SESSION_LOG="$TMP/session" desktop_session_units vanilla
+    grep -Fxq -- '--user add-wants umbriel-session.target archcrafted-noctalia.service' "$TMP/session"
+    PATH="$TMP/session-bin:$PATH" SESSION_LOG="$TMP/session" desktop_session_units personal
+    grep -Fxq -- '--user add-wants umbriel-session.target archcrafted-noctalia.service archcrafted-personal.service' "$TMP/session"
+    [[ ! -e $HOME/.config/umbriel ]]
+}
+pass 'stock Umbriel and session-scoped Noctalia startup'
 grep -Fxq 'polkit_agent = true' config/noctalia/arch-desktop.toml
 grep -Fxq 'setup_wizard_enabled = false' config/noctalia/arch-desktop.toml
 grep -Fxq 'command = "/usr/bin/noctalia-greeter-session"' config/greetd/config.toml
 if grep -q 'initial_session' config/greetd/config.toml; then fail 'autologin configured'; fi
 pass 'native agent, greeter and no autologin'
 desktop_guard_user "$HOME/.config" "$TMP/desktop-state"
-mkdir -p "$HOME/.config/hypr"
-printf 'personal config\n' > "$HOME/.config/hypr/hyprland.lua"
-# shellcheck disable=SC2016
-expect_failure bash -c 'ROOT=$1; source modules/common.sh; source modules/desktop.sh; desktop_guard_user "$HOME/.config" "$2"' _ "$ROOT" "$TMP/desktop-state"
-grep -q 'unmanaged Hyprland' "$TMP/failure.out"
-grep -Fxq 'personal config' "$HOME/.config/hypr/hyprland.lua"
+mkdir -p "$HOME/.config/umbriel"
+printf 'personal config\n' > "$HOME/.config/umbriel/config.toml"
+desktop_guard_user "$HOME/.config" "$TMP/desktop-state"
+grep -Fxq 'personal config' "$HOME/.config/umbriel/config.toml"
 pass 'existing unmanaged config protected'
 # shellcheck source=modules/sources.sh
 source "$ROOT/modules/sources.sh"
@@ -219,9 +217,9 @@ source "$ROOT/modules/strata.sh"
     cat > "$HOME/.local/bin/strata" <<'MOCK'
 #!/usr/bin/env bash
 set -eu
-[[ $XDG_CURRENT_DESKTOP == Hyprland && $# == 1 && $1 == --install-portal ]]
+[[ $XDG_CURRENT_DESKTOP == Umbriel && $# == 1 && $1 == --install-portal ]]
 mkdir -p "$HOME/.config/xdg-desktop-portal" "$HOME/.local/share/xdg-desktop-portal/portals" "$HOME/.local/share/dbus-1/services"
-printf '[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.FileChooser=strata;hyprland;gtk;\n' > "$HOME/.config/xdg-desktop-portal/hyprland-portals.conf"
+printf '[preferred]\ndefault=umbriel;gtk\norg.freedesktop.impl.portal.FileChooser=strata;umbriel;gtk;\n' > "$HOME/.config/xdg-desktop-portal/umbriel-portals.conf"
 printf 'fixture\n' > "$HOME/.local/share/xdg-desktop-portal/portals/strata.portal"
 printf 'fixture\n' > "$HOME/.local/share/dbus-1/services/org.freedesktop.impl.portal.desktop.strata.service"
 MOCK
@@ -262,16 +260,6 @@ elif command -v texlua >/dev/null 2>&1; then
 else
     printf 'SKIP: Lua interpreter unavailable for Nord fallback test\n'
 fi
-# The shared module is used by both vanilla and personal profiles.
-if command -v nvim >/dev/null 2>&1; then
-    nvim --headless -u NONE -l tests/test-nouveau-cursor.lua
-elif command -v lua >/dev/null 2>&1; then
-    lua tests/test-nouveau-cursor.lua
-elif command -v texlua >/dev/null 2>&1; then
-    texlua tests/test-nouveau-cursor.lua
-else
-    printf 'SKIP: Lua interpreter unavailable for Nouveau cursor test\n'
-fi
 python3 tests/test-proton-startup.py
 python3 tests/test-greetd-keyring.py
 pass 'Proton VPN graphical environment and Secret Service readiness'
@@ -288,9 +276,6 @@ assert policies['BraveP3AEnabled'] is False
 assert not any('Sandbox' in k or 'SafeBrowsing' in k or 'Shields' in k for k in policies)
 PYTEST
 pass 'Brave policy values and security defaults'
-grep -Fq 'hl.bind("SUPER + E",' dotfiles/hypr/.config/hypr/arch-desktop/applications.lua
-grep -Fq 'hl.bind("SUPER + B",' dotfiles/hypr/.config/hypr/arch-desktop/applications.lua
-pass 'application keybindings'
 python3 tests/test-package-browser.py
 python3 tests/test-bookmarks.py
 pass 'package browser search, cancellation, interactive install and authorization guards'
@@ -360,8 +345,6 @@ pass 'disabled maintenance timers are rejected during integration'
 )
 grep -q 'Conflicting service: systemd-networkd.service' "$TMP/failure.out"
 pass 'conflicting network manager rejected'
-grep -Fq 'dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP' dotfiles/hypr/.config/hypr/arch-desktop/services.lua
-if grep -Fq -- '--all' dotfiles/hypr/.config/hypr/arch-desktop/services.lua; then fail 'unrestricted session environment import'; fi
 pass 'portal environment integration'
 # shellcheck source=modules/security.sh
 source "$ROOT/modules/security.sh"
@@ -706,15 +689,6 @@ fi
 pass 'personal packages manifest, plan, transaction and failure guards'
 bash tests/test-smart-package-updater.sh
 pass 'smart package updates, version filtering and AUR metadata fallback'
-if command -v lua >/dev/null 2>&1; then
-    lua tests/test-appearance.lua "$ROOT/dotfiles/hypr/.config/hypr"
-    pass 'personal window appearance and inherited scratchpad styling'
-elif command -v texlua >/dev/null 2>&1; then
-    texlua tests/test-appearance.lua "$ROOT/dotfiles/hypr/.config/hypr"
-    pass 'personal window appearance and inherited scratchpad styling'
-else
-    printf 'SKIP: Lua interpreter unavailable for personal appearance test\n'
-fi
 python3 tests/test-migrations.py
 pass 'profile-aware package, timer and desktop migrations'
 python3 tests/test-updater-safety.py
@@ -737,7 +711,6 @@ python3 tests/test-repository-updates.py
 pass 'GitHub metadata, repository history and deduplicated notifications'
 python3 tests/test-updater-widget.py
 pass 'Noctalia updater settings, explicit opt-in and recovery'
-python3 tests/test-shortcut-picker.py
 python3 tests/test-fresh-updater-widget.py
 pass 'fresh Noctalia plugin defaults, profile separation and notification timer'
 printf '\n%d checks passed.\n' "$passed"

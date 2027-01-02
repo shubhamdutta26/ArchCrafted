@@ -1,0 +1,16 @@
+#!/bin/sh
+[ ! -e "$HOME/.config/archcrafted/disable-fcitx5" ] || exit 0
+[ -x /usr/bin/fcitx5 ] && [ -r "$HOME/.XCompose" ] &&
+    [ -f "$HOME/.config/systemd/user/archcrafted-fcitx5.service" ] || exit 0
+for attempt in 1 2 3 4 5; do
+    if [ -n "${WAYLAND_DISPLAY:-}" ] &&
+        timeout 5s dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP DISPLAY &&
+        timeout 5s systemctl --user daemon-reload &&
+        timeout 15s systemctl --user start archcrafted-fcitx5.service &&
+        timeout 5s systemctl --user is-active --quiet archcrafted-fcitx5.service; then
+        exit 0
+    fi
+    sleep 2
+done
+logger -t archcrafted-startup "Compose input method did not start; inspect archcrafted-fcitx5.service."
+exit 1

@@ -1,7 +1,7 @@
 """Explicit migration for the Arch Linux mkinitcpio + systemd-boot LUKS layout."""
 import fcntl
 import hashlib
-import importlib.util
+
 import json
 import os
 from pathlib import Path
@@ -12,33 +12,19 @@ import sys
 import tempfile
 
 ASSETS = Path(__file__).resolve().parents[1] / 'config/quiet-boot'
-spec = importlib.util.spec_from_file_location('quiet_session', ASSETS / 'session.py')
-session = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(session)
 CONF = Path('/etc/mkinitcpio.conf')
 PRESET = Path('/etc/mkinitcpio.d/linux.preset')
 CMD = Path('/etc/kernel/cmdline')
 PLY = Path('/etc/plymouth/plymouthd.conf')
 THEME = Path('/usr/share/plymouth/themes/quiet-lock')
-HOOK = Path('/etc/pacman.d/hooks/95-archcrafted-session.hook')
-HELPER = Path('/usr/local/lib/archcrafted/quiet-session.py')
 STATE = Path('/var/lib/archcrafted-quiet-boot')
 MARK = Path('/etc/archcrafted/quiet-boot.json')
 BOOT = Path('/boot')
 UKI = BOOT / 'EFI/Linux/arch-linux.efi'
 RECOVERY = UKI.with_name('archcrafted-recovery.efi')
 TEST = UKI.with_name('quiet-lock.efi')
-EXTRA = session.SESSION.with_name('hyprland-quiet.desktop')
 HOOKS = 'HOOKS=(base udev autodetect microcode modconf kms keyboard keymap consolefont block encrypt filesystems fsck)'
 SPLASH = 'default_options="--splash /usr/share/systemd/bootctl/splash-arch.bmp"'
-OLD = b"""[Desktop Entry]
-Name=Hyprland (Quiet)
-Comment=Hyprland with silent startup
-Exec=/usr/bin/systemd-cat -t hyprland /usr/bin/start-hyprland
-Type=Application
-DesktopNames=Hyprland
-Keywords=tiling;wayland;compositor;
-"""
 
 
 def require(ok, reason):
@@ -94,7 +80,7 @@ def settings(conf, preset, cmd):
 
 
 def assets():
-    files = {HOOK: (ASSETS / HOOK.name).read_bytes(), HELPER: (ASSETS / 'session.py').read_bytes()}
+    files = {}
     for name in ('field.png', 'lock.png', 'dot.png', 'quiet-lock.script', 'quiet-lock.plymouth'):
         files[THEME / name] = (ASSETS / 'quiet-lock' / name).read_bytes()
     return files
@@ -116,9 +102,6 @@ def plan():
                 '508c0f1fcd1d65a9a0db65484586347bb568b2c149e7204ebba37f1417ce8083'),
                 f'Unmanaged file: {p}')
         changes[p] = content
-    require(read(EXTRA) in (None, OLD), 'Custom quiet session found')
-    changes[EXTRA] = None
-    changes[session.SESSION] = session.transform(read(session.SESSION).decode()).encode()
     return changes
 
 
@@ -142,9 +125,6 @@ def status(root=Path('/')):
             continue
         if (actual != expected if expected is not None else digest(actual) != data[str(p)]):
             bad.append(p.name)
-    path = loc(session.SESSION)
-    if not path.is_file() or session.QUIET not in path.read_text().splitlines() or loc(EXTRA).exists():
-        bad.append('Hyprland session')
     if (overrides() if root == Path('/') else list((root / 'etc/mkinitcpio.conf.d').glob('*.conf'))):
         bad.append('mkinitcpio overrides')
     if bad:
@@ -223,7 +203,7 @@ def enable(changes):
         RECOVERY.unlink(missing_ok=True)
         shutil.rmtree(STATE)
         raise
-    print('Quiet Boot installed. Reboot arch-linux.efi and select Hyprland. Keep recovery until verified.')
+    print('Quiet Boot installed. Reboot arch-linux.efi and select Umbriel. Keep recovery until verified.')
 
 
 def rollback():
@@ -232,8 +212,6 @@ def rollback():
     manifest = json.loads((STATE / 'backup.json').read_text())
     saved = {Path(p): ((STATE / name).read_bytes() if name else None, mode)
              for p, (name, mode) in manifest.items()}
-    # Preserve any unrelated changes from newer Hyprland packages.
-    saved[session.SESSION] = (session.transform(session.SESSION.read_text(), False).encode(), 0o644)
     current = snapshot(saved)
     try:
         restore(saved)
@@ -272,7 +250,7 @@ def main(action):
             require(action in ('plan', 'enable'), 'Quiet Boot is not managed')
             changes = plan()
             if action == 'plan':
-                print('Would configure Plymouth and quiet Hyprland, pin arch-linux.efi as default,')
+                print('Would configure Plymouth, pin arch-linux.efi as default,')
                 print('save archcrafted-recovery.efi and replace arch-linux.efi after validation.')
                 print('Existing quiet-lock.efi stays available. No boot changes made.')
             else:

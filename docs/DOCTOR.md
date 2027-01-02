@@ -26,14 +26,14 @@ A missing launcher warning is expected before setup.
 |---|---|
 | `archcrafted-doctor --system` | Completed installation, profile, space, running kernel module directory, optional snapshot hooks |
 | `archcrafted-doctor --packages` | Required official packages for this profile, upgrade markers, Pacman lock, visible Pacman configuration leftovers and updater launchers |
-| `archcrafted-doctor --desktop` | Current managed desktop files, live Hyprland errors and Noctalia configuration validation |
+| `archcrafted-doctor --desktop` | Current managed desktop files, live Umbriel errors and Noctalia configuration validation |
 | `archcrafted-doctor --services` | Failed system and user units, NetworkManager and greetd activity |
 | `archcrafted-doctor --security` | Installer repository and signature policy, nftables loader, managed fingerprint PAM rules and helper |
 | `archcrafted-doctor --hardware` | PCI graphics vendor and device IDs, bound kernel drivers, connected display connectors, active display modes and scaling, lid and battery if exposed |
 
 Combine groups as needed, for example `archcrafted-doctor --desktop --hardware`.
 System, desktop and package checks share the installation record. Hardware-only
-checks work independently of this record. Use a Hyprland terminal for live
+checks work independently of this record. Use a Umbriel terminal for live
 display diagnostics. Connected connectors can include a disabled internal panel.
 
 The terminal groups identical root and home readings only when it can confirm

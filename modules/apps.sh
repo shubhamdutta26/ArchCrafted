@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 apps_plan() {
-    printf '\nApplications: Strata signed stable archive; Brave via Yay and reviewed LazyVim starter; MIME, native file chooser and keybindings.\n'
-    printf '  Package Manager: Super+Alt+P (Kitty, fzf and Yay; no extra dependencies).\n'
+    printf '\nApplications: Strata signed stable archive; Brave via Yay and reviewed LazyVim starter; MIME and native file chooser.\n'
+    printf '  Package Manager: archcrafted-packages (Kitty, fzf and Yay; no extra dependencies).\n'
     local value
     printf '  AUR: automatic Yay bootstrap (yay-bin if absent); current recipes, no per-app pins.\n'
     if value=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit"); then
@@ -103,7 +103,7 @@ apps_guard() {
 apps_install() (
     local mode=${1:-standalone}
     # shellcheck disable=SC2034 # Keeper is read and written via the shared nameref.
-    local lazy_commit work tool keeper='' hypr=$HOME/.config/hypr/hyprland.lua
+    local lazy_commit work tool keeper=''
     [[ -t 0 && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && ${XDG_SESSION_TYPE:-tty} == tty ]] || die 'Use a fresh Arch VM from a local text console.'
     lazy_commit=$(read_reviewed_commit "$ROOT/sources/lazyvim-starter.commit") || die 'Reviewed LazyVim starter pin required; see docs/APPLICATIONS.md.'
     apps_guard
@@ -111,9 +111,6 @@ apps_install() (
     trap 'sudo_keepalive_stop keeper; rm -rf -- "$work"; sudo -k >/dev/null 2>&1 || true' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    if [[ ! -f $hypr || -L $hypr ]]; then die 'Install the graphical desktop first, before reboot.'; fi
-    render_hyprland /usr/share/hypr/hyprland.lua "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/integration.lua" "$work/hyprland.lua" || die 'Upstream template changed.'
-    cmp -s "$hypr" "$work/hyprland.lua" || die 'Generated desktop Hyprland config differs; refusing to modify.'
     if [[ $mode != defer-lazyvim ]]; then lazyvim_prepare "$work/lazyvim" "$lazy_commit"; fi
     local package_mode=standalone
     if [[ $mode == defer-lazyvim ]]; then
@@ -141,7 +138,5 @@ apps_install() (
     fi
     python3 "$ROOT/scripts/setup-default-apps.py" --fresh || die 'Default application registration failed.'
     apps_install_package_browser
-    cat "$ROOT/dotfiles/hypr/.config/hypr/arch-desktop/applications.lua" >> "$work/hyprland.lua"
-    install -m 600 "$work/hyprland.lua" "$hypr"
     log 'Applications installed. See docs/APPLICATIONS.md for post-reboot checks.'
 )

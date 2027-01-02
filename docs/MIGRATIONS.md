@@ -25,37 +25,14 @@ launcher offer. A complete ArchCrafted installation record is required.
 
 ## Keyboard shortcuts
 
-Both fresh profiles include Super+K. No plugin setup is required. For an existing
-PC, first update its ArchCrafted checkout. Run `archcrafted-update --plan` to
-preview and `archcrafted-update` for the regular upgrade. The widget runs the
-same upgrade. The desktop review is separate because Noctalia writes settings
-while running.
-
-1. Save your work, log out, press Ctrl+Alt+F3 and sign in.
-2. Run `archcrafted-update --finish`. Review the shared integration file
-   (personal) or the appended section in `hyprland.lua` (vanilla). Accept
-   the new binding if offered. Keep local edits you still need.
-3. Accept the separate plugin removal prompt. The updater checks dmenu,
-   backs up both affected settings files and recognizes stock first-login
-   files by content. Plugin directories found under the standard author and
-   plugin names move to the printed backup under `retired/`. The shared
-   community source cache stays in place. Modified helpers are left alone.
-4. Run `exit`, return to the greeter and log in. Press Super+K and search for
-   Package Manager. Check that Super+Space still opens the application launcher.
-   Run `archcrafted-update --plan` to check for any remaining review.
-
-If you kept an older integration or the settings format is unsupported,
-review the reported files and retry `--finish`. The updater leaves the old
-plugin available until the managed integration is present. It does not remove
-a plugin you deliberately re-enable after the migration.
+ArchCrafted leaves Umbriel bindings untouched. See [shortcuts](KEYBINDINGS.md).
 
 ## Native Wayland and Compose
 
 Personal PCs can migrate Brave, Chromium, Zettlr, RStudio, Positron and
 Signal to native Wayland while retaining their existing private Compose rules.
 Include the missing `fcitx5` package in the normal full upgrade. After logging
-out, run `archcrafted-update --finish`, accept the updated
-`personal/environment.lua` and the separate application compatibility
+out, run `archcrafted-update --finish` and accept the native Wayland application
 review, then log in again. See [Native Wayland and XCompose compatibility](APP-COMPATIBILITY.md)
 for verification and per-application fallback. Vanilla is unaffected.
 
@@ -72,10 +49,8 @@ for verification and per-application fallback. Vanilla is unaffected.
 2. **Maintenance.** A one-time prompt offers disabled fstrim and paccache timers.
    Choose **y** to enable the listed timers, **n** to keep current settings or
    Enter to decide later. Masked timers are left alone.
-3. **Desktop.** The updater compares the copied package browser and Hyprland files. The first run recognizes exact matches.
-   Personal installations track the static Lua files. Vanilla keeps its
-   upstream template prefix and checks the appended integration section.
-   Exact Stow links stay linked. Unknown versions and local edits are
+3. **Desktop.** Review the package browser, autostart target and personal bookmarks.
+   Unknown versions and local edits are
    preserved by default. A missing file may be offered for installation.
    The previous safety patch still refreshes its known pre-lock browser.
    On personal desktops with the previous stock bar, a separate one-time
@@ -88,31 +63,6 @@ for verification and per-application fallback. Vanilla is unaffected.
    missing application associations and editor defaults. Existing explicit
    MIME choices are retained. Enter defers the defaults prompt. Answer **n**
    to skip this revision.
-
-## If Hyprland changes are pending
-
-A running desktop can reload Lua while several files are being updated.
-Save your work, log out, press Ctrl+Alt+F3 and sign in as your normal user.
-Run:
-
-```bash
-archcrafted-update --finish
-```
-
-This rechecks the current checkout, shows differences for unknown or edited
-files, and asks before replacing them. Press Enter to keep your own copy.
-Review the final list and approve only the files you want. It validates
-the staged Hyprland configuration and creates a private backup before
-writing. It does not run another system upgrade. Log back into the desktop.
-You can also run a normal update from a logged-out local TTY to apply known
-changes. A pending file is rechecked against current contents on each run.
-
-For example, if you changed the border in personal/appearance.lua, a newer
-copy of that file needs your review. Put machine-specific changes in
-`~/.config/hypr/local.lua` to keep future updates simple. The updater leaves
-that file, generated themes, wallpapers, Noctalia GUI preferences, PAM,
-firewall rules and GPU selection alone. Continue using the separate reviewed
-setup procedures for changes in those areas.
 
 ## Recovery and maintenance
 

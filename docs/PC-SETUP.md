@@ -55,7 +55,7 @@ with Super+Return and check the desktop.
 
 ```bash
 archcrafted-doctor --issues
-hyprctl configerrors
+umbriel config validate
 systemctl --user --failed --no-pager
 ```
 
@@ -127,7 +127,7 @@ updates. Run the updater once, review offers and read its final report.
 bash scripts/archcrafted-update.sh
 ```
 
-If asked to finish desktop changes, save work, log out of Hyprland, press
+If asked to finish desktop changes, save work, log out of Umbriel, press
 Ctrl+Alt+F3, sign in locally and run the following. Review proposed changes
 before accepting. Skip this step if no desktop work is pending.
 
@@ -138,8 +138,8 @@ bash scripts/archcrafted-update.sh --finish
 
 Exit the TTY, sign in graphically and check `archcrafted-update --plan`.
 See [migration details](MIGRATIONS.md) for declined changes. On Personal,
-check Super+K, Super+M and Super+B. See [tools menu](ARCHCRAFTED-MENU.md)
-and [bookmarks](KEYBINDINGS.md#browser-bookmarks) if needed. The optional
+run `archcrafted-menu`. See [tools menu](ARCHCRAFTED-MENU.md)
+and [bookmarks](KEYBINDINGS.md) if needed. The optional
 bookmark timer has separate enablement. A linked keymap alone cannot install
 the bookmark helper or user units.
 

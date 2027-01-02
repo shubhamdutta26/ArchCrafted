@@ -46,7 +46,7 @@ prerequisites (`base-devel`) are included; some dependencies are substantial. GV
 Strata stable archive is verified against a pinned upstream key; no checksum-only
 fallback. It is installed per-user, including its launcher and FileManager1
 service. Native file chooser setup uses the installed signed binary after sudo
-authorization is invalidated, targeting Hyprland even from the text console.
+authorization is invalidated, targeting Umbriel even from the text console.
 Existing portal preferences are retained by upstream setup; the previous backend
 remains a preference fallback, not live crash failover. A managed Bash PATH block and systemd user environment file add
 `~/.local/bin`; existing shell preferences are preserved. Log out and back in
@@ -89,9 +89,7 @@ packages, and `--install` only if needed (interactive full Arch upgrade).
 ## Acceptance
 
 - Log in through Noctalia Greeter. Test lock, logout and native Polkit prompt.
-- Vanilla: Super+Q opens Kitty; Super+E opens Strata; Super+B opens Brave.
-  Personal: Super+Return opens Kitty; Super+Shift+F opens Strata;
-  Super+Shift+B opens Brave.
+- Open Kitty with Super+Return. Launch Strata and Brave from Noctalia.
 - `xdg-mime query default inode/directory` returns `io.github.lgse.Strata.desktop`.
 - `xdg-mime query default x-scheme-handler/https` returns `brave-browser.desktop`.
 - `xdg-mime query default image/png` and `image/jpeg` queries return
@@ -101,8 +99,8 @@ packages, and `--install` only if needed (interactive full Arch upgrade).
   generated Noctalia theme. See [theme verification](DEFAULT-APPLICATIONS.md#theme-verification).
 - Use Brave's downloaded-file “Show in folder” and check Strata opens and selects the file.
 - Test Brave upload, Save As and cancellation in the Strata chooser. Check
-  `~/.config/xdg-desktop-portal/hyprland-portals.conf` and the portal journal.
-- Verify screen sharing still works through the Hyprland portal. Check
+  `~/.config/xdg-desktop-portal/umbriel-portals.conf` and the portal journal.
+- Verify screen sharing still works through the Umbriel portal. Check
   `systemctl status rtkit-daemon.service` and confirm no RealtimeKit portal warnings.
 - Inspect `brave://policy` and confirm every managed setting is recognized and OK.
 - Confirm Brave sandbox status at `brave://sandbox`; do not bypass it.
@@ -126,9 +124,9 @@ Test `smb://server/share` in Strata, a removable drive, and an unlocked MTP phon
 if available. MTP package installation alone does not prove Strata UI support.
 Fresh installs now configure the native chooser automatically. On existing
 installations only, if not already configured, close open file dialogs and run
-`strata --install-portal` as the normal user in Hyprland. The matching
+`strata --install-portal` as the normal user in Umbriel. The matching
 `strata --uninstall-portal` restores the previous chooser preferences. Keep the
-GTK and Hyprland portal packages installed. Strata's chooser handles local
+GTK and Umbriel portal packages installed. Strata's chooser handles local
 files only; apps that bypass XDG portals may use their own dialogs.
 See https://github.com/lgse/strata/blob/v1.3.1/docs/portal-file-chooser.md.
 

@@ -43,7 +43,7 @@ or a new clean install. Record actual results for each future revision.
 | CI | ShellCheck compatibility fixed; verify the green workflow for the exact final revision before merging. |
 | Native acceptance | 62 passed, 0 failed, 0 skipped before and after update on the working installation. |
 | Update (`732f139`) | Official/AUR packages already current, custom greeter rebuilt with 22/22 upstream tests; one sudo prompt recorded. Substantial upgrades and new Yay bootstrap not exercised. |
-| Reboot | No Hyprland config errors or failed system/user services. |
+| Reboot | No Umbriel config errors or failed system/user services. |
 | Authentication | Polkit success and cancellation, GNOME Keyring unlocked after reboot; greetd logs confirm login keyring unlocked. |
 | Recovery | Private user and root-owned system backups present; TTY login verified. Fixture rollback passed; live restoration and interrupted-install recovery pending. |
 | Firewall and GUI | Maintainer reported live firewall rules, LocalSend and desktop appearance working on earlier revision; repeat final checks. |
@@ -95,7 +95,7 @@ is optional. Confirm updates preserve the user's existing choices.
    changes; never move or replace a published tag. Keep the stable-signing
    guard until all stable gates below are resolved. Before publishing any
    archive or tag publicly, complete [licensing and asset review](LICENSING.md).
-   See [Maintenance](MAINTENANCE.md#8-test-and-publish-a-new-revision) for signing.
+   See [Maintenance](MAINTENANCE.md) for signing.
    Never publish signing secrets.
 
 ### Version numbers

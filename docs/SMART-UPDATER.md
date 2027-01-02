@@ -28,7 +28,7 @@ archcrafted-update       # installs pacman-contrib through a full upgrade if nee
 Fresh full installations already link the launchers. If they are not on PATH,
 log in again or invoke `~/.local/bin/archcrafted-update` directly. The links
 point to the checkout, so moving or deleting it breaks the commands. Follow
-[maintenance](MAINTENANCE.md#native-updater-commands) to relocate them safely.
+[maintenance](MAINTENANCE.md) to relocate them safely.
 
 | Command | Use |
 | --- | --- |
@@ -415,7 +415,7 @@ Then verify in the installed graphical session:
 | Notification daemon | Desktop test appears; actual upstream notice and deduplication tested when a genuine new event occurs (fixture coverage otherwise). |
 | User timer | Enabled if desired, next invocation listed, service logs successful, no automatic system writes. |
 | Network failure | On a disposable VM only, disconnect networking and confirm native checkers fail nonzero; restore connection and confirm recovery. Inspect widget error presentation separately. |
-| Reboot and graphical login | `bash tests/acceptance.sh`, `hyprctl configerrors`, `systemctl --failed --no-pager`, `systemctl --user --failed --no-pager`; verify greeter appearance/theme handoff, monitors, lock and app launches. |
+| Reboot and graphical login | `bash tests/acceptance.sh`, `umbriel config validate`, `systemctl --failed --no-pager`, `systemctl --user --failed --no-pager`; verify greeter appearance/theme handoff, monitors, lock and app launches. |
 | Disconnect integration | Restore original plugin commands/helper/settings in the UI, disable timer if desired, and verify ordinary plugin behavior. Re-enable only after review. |
 
 For new installations and actual package failures, use the broader

@@ -1,5 +1,5 @@
 # Official repository target; review on Arch before applying.
-hyprland
+umbriel
 noctalia
 noctalia-greeter
 greetd
@@ -18,7 +18,7 @@ bluez
 bluez-utils
 polkit
 xdg-desktop-portal
-xdg-desktop-portal-hyprland
+xdg-desktop-portal-umbriel
 xdg-desktop-portal-gtk
 power-profiles-daemon
 grim

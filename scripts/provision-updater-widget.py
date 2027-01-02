@@ -115,7 +115,7 @@ def main():
     home = Path.home()
     if (os.getuid() == 0 or not home.is_dir() or home.is_symlink()
             or any(os.environ.get(v) for v in ('WAYLAND_DISPLAY', 'DISPLAY', 'SSH_CONNECTION',
-                    'HYPRLAND_INSTANCE_SIGNATURE', 'NOCTALIA_CONFIG_HOME', 'NOCTALIA_STATE_HOME'))
+                    'NOCTALIA_CONFIG_HOME', 'NOCTALIA_STATE_HOME'))
             or os.environ.get('XDG_SESSION_TYPE', 'tty') != 'tty'
             or any(os.environ.get(v) and Path(os.environ[v]) != home / path for v, path in
                    (('XDG_CONFIG_HOME', '.config'), ('XDG_STATE_HOME', '.local/state')))):

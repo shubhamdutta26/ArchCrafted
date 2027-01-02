@@ -21,15 +21,11 @@ spec.loader.exec_module(m)
 
 class Migrations(unittest.TestCase):
     def setUp(self):
-        picker = patch.object(m, 'check_picker')
-        self.picker = picker.start()
-        self.addCleanup(picker.stop)
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.home = Path(work.name) / 'test home'
         self.home.mkdir()
         self.root = Path(work.name) / 'checkout'
-        shutil.copytree(ROOT / 'dotfiles/hypr', self.root / 'dotfiles/hypr')
         shutil.copytree(ROOT / 'systemd/user', self.root / 'systemd/user')
         (self.root / 'scripts').mkdir()
         shutil.copyfile(ROOT / 'scripts/archcrafted-bookmarks.py', self.root / 'scripts/archcrafted-bookmarks.py')
@@ -111,31 +107,6 @@ migration_timers apply "$HOME" """
         self.assertEqual(m.desktop.load_snapshot(backups, backup.name)[m.desktop.PACKAGE_BROWSER][0], old)
         self.assertFalse(json.loads(self.record.read_bytes())['pending'])
 
-    def test_preserve_conflict_and_defer_active_session(self):
-        self.seed()
-        name = m.HYPR + 'personal/appearance.lua'
-        old = (self.home / name).read_bytes()
-        (self.root / 'dotfiles/hypr' / name).write_bytes(old + b'\n-- new')
-        local = self.home / m.HYPR / 'local.lua'
-        local.write_text('-- local')
-        custom = self.home / m.desktop.PACKAGE_BROWSER
-        custom.write_text('custom')
-        with patch.object(m.desktop, 'require_offline', side_effect=ValueError):
-            m.reconcile(self.home, 'personal', 'apply', self.root)
-        self.assertEqual(set(json.loads(self.record.read_bytes())['pending']), {name, m.desktop.PACKAGE_BROWSER})
-        self.assertEqual((self.home / name).read_bytes(), old)
-        with patch.object(m.desktop, 'require_offline'), patch.object(m, 'review', return_value=False), \
-                patch.object(m, 'ask', return_value=True), patch.object(m, 'validate', side_effect=ValueError):
-            with self.assertRaises(ValueError):
-                m.reconcile(self.home, 'personal', 'finish', self.root)
-        self.assertEqual((self.home / name).read_bytes(), old)
-        with patch.object(m.desktop, 'require_offline'), patch.object(m, 'review', return_value=False), \
-                patch.object(m, 'ask', return_value=True), patch.object(m, 'validate'):
-            m.reconcile(self.home, 'personal', 'finish', self.root)
-        self.assertEqual((self.home / name).read_bytes(), old + b'\n-- new')
-        self.assertEqual(custom.read_text(), 'custom')
-        self.assertEqual(local.read_text(), '-- local')
-
     def previous_bar(self):
         bar = self.home / m.BAR_CONFIG
         data = (ROOT / 'profiles/personal/noctalia/config.toml').read_bytes()
@@ -169,7 +140,7 @@ migration_timers apply "$HOME" """
             m.reconcile(self.home, 'personal', 'apply', self.root)
         self.assertEqual(bar.read_bytes(), old)
         self.assertIn(m.BAR_CONFIG, json.loads(self.record.read_bytes())['pending'])
-        with patch.object(m.desktop, 'require_offline'), patch.object(m, 'validate'), patch.object(m, 'ask', return_value=True):
+        with patch.object(m.desktop, 'require_offline'), patch.object(m, 'ask', return_value=True):
             m.reconcile(self.home, 'personal', 'finish', self.root)
         self.assertEqual(bar.read_bytes(), expected)
         backups = self.home / m.desktop.BACKUPS
@@ -223,11 +194,8 @@ migration_timers apply "$HOME" """
             m.wayland_migration(self.home, 'vanilla', 'apply')
             self.assertFalse((self.home / '.config').exists())
             m.wayland_migration(self.home, 'personal', 'plan')
-            m.wayland_migration(self.home, 'personal', 'apply')
             consent.assert_not_called()
             self.assertFalse((self.home / '.config').exists())
-            env = self.home / m.WAYLAND_ENV
-            m.atomic_file(env, ((ROOT / 'dotfiles/hypr' / m.WAYLAND_ENV).read_bytes(), 0o600))
             m.wayland_migration(self.home, 'personal', 'finish')
             stamp = self.home / m.WAYLAND_STAMP
             self.assertTrue(stamp.exists())
@@ -265,95 +233,12 @@ migration_timers apply "$HOME" """
             m.reconcile(self.home, 'personal', 'apply', self.root)
         self.assertEqual(target.read_bytes(), b'changed by user')
 
-    def test_symlinks_and_stow(self):
-        for name in m.FILES:
-            link = self.home / name
-            link.parent.mkdir(parents=True, exist_ok=True)
-            link.symlink_to(self.root / 'dotfiles/hypr' / name)
-        self.assertFalse(set(m.candidates(self.home, 'personal', self.root)) & set(m.FILES))
-        (self.home / m.MAIN).unlink()
-        with self.assertRaises(ValueError):
-            m.candidates(self.home, 'personal', self.root)
-
-    def plugin_fixture(self):
-        data = (b'# keep this comment\n["plugins"]\n"enabled" = ["other", "kenn/keybind-cheatsheet"]\n'
-                b'["plugin_settings"."kenn/keybind-cheatsheet"]\n"hyprland_parser" = "lua"\n'
-                b'["plugin_settings"."other"]\n"color" = "blue"\n')
-        m.atomic_file(self.home / m.BAR_CONFIG, (data, 0o600))
-        m.atomic_file(self.home / m.desktop.OVERRIDE,
-                      (b"[plugins]\nenabled = [\n 'kenn/keybind-cheatsheet',\n 'custom',\n]\n", 0o600))
-        directory = self.home / '.local/state/noctalia/plugins/materialized/community' / m.OLD_PLUGIN
-        directory.mkdir(parents=True)
-        (directory / 'plugin.toml').write_text('test')
-        return directory
-
-    def upgrade_picker(self, profile):
-        directory = self.plugin_fixture()
-        name = m.MAIN if profile == 'vanilla' else m.INTEGRATION
-        old = b'-- template' + m.BOUNDARY + b'-- old binding'
-        m.atomic_file(self.home / name, (old, 0o600))
-        with patch.object(m.desktop, 'require_offline', side_effect=ValueError), patch.object(m, 'ask', return_value=True):
-            m.reconcile(self.home, profile, 'apply', self.root)
-        self.assertIn(m.PICKER_REVIEW, json.loads(self.record.read_text())['pending'])
-        self.assertTrue(directory.exists())
-        self.assertEqual((self.home / name).read_bytes(), old)
-        with patch.object(m.desktop, 'require_offline'), patch.object(m, 'validate'), \
-                patch.object(m, 'ask', return_value=True), patch.object(m, 'review', return_value=True):
-            m.reconcile(self.home, profile, 'finish', self.root)
-        self.assertIn(b'noctalia dmenu', (self.home / name).read_bytes())
-        self.assertFalse(directory.exists())
-        self.assertTrue(list((self.home / m.desktop.BACKUPS).rglob('plugin.toml')))
-        self.assertFalse(json.loads(self.record.read_text())['pending'])
-        self.assertIn('# keep this comment', (self.home / m.BAR_CONFIG).read_text())
-        for key, keep in [(m.BAR_CONFIG, 'other'), (m.desktop.OVERRIDE, 'custom')]:
-            data = m.desktop.toml_data(m.desktop.current(self.home, key))
-            self.assertEqual(data['plugins']['enabled'], [keep])
-            if keep == 'other':
-                self.assertEqual(data['plugin_settings'], {'other': {'color': 'blue'}})
-        self.plugin_fixture()
-        with patch.object(m, 'ask', side_effect=AssertionError):
-            m.reconcile(self.home, profile, 'apply', self.root)
-        self.assertTrue(directory.exists())
-
-    def test_personal_picker_upgrade(self):
-        self.upgrade_picker('personal')
-
-    def test_vanilla_picker_upgrade(self):
-        self.upgrade_picker('vanilla')
-
-    def test_keep_custom_binding_and_plugin(self):
-        directory = self.plugin_fixture()
-        m.atomic_file(self.home / m.INTEGRATION, (b'-- custom', 0o600))
-        with patch.object(m.desktop, 'require_offline'), patch.object(m, 'validate'), \
-                patch.object(m, 'ask', return_value=True), patch.object(m, 'review', return_value=False):
-            m.reconcile(self.home, 'personal', 'finish', self.root)
-        self.assertTrue(directory.exists())
-        self.assertIn(m.OLD_PLUGIN, (self.home / m.BAR_CONFIG).read_text())
-        self.assertIn(m.PICKER_REVIEW, json.loads(self.record.read_text())['pending'])
-
-    def test_picker_unavailable_keeps_old_setup(self):
-        directory = self.plugin_fixture()
-        self.picker.side_effect = ValueError('Missing dmenu')
-        with patch.object(m.desktop, 'require_offline'), patch.object(m, 'validate'), \
-                patch.object(m, 'ask', return_value=True), self.assertRaisesRegex(ValueError, 'Missing dmenu'):
-            m.reconcile(self.home, 'personal', 'finish', self.root)
-        self.assertTrue(directory.exists())
-        self.assertFalse((self.home / m.INTEGRATION).exists())
-
     def test_session_target_both_profiles(self):
         for profile in ('personal', 'vanilla'):
             data = m.candidates(self.home, profile, self.root)
             self.assertIn(b'Wants=xdg-desktop-autostart.target', data[m.desktop.AUTOSTART][0])
         m.atomic_file(self.home / m.desktop.AUTOSTART, (b'local', 0o600))
         self.assertIn(m.desktop.AUTOSTART, m.inspect_files(self.home, 'personal', self.root)[-1])
-
-    def test_vanilla_prefix(self):
-        path = self.home / m.MAIN
-        path.parent.mkdir(parents=True)
-        path.write_bytes(b'-- template' + m.BOUNDARY + b'-- old')
-        data = m.candidates(self.home, 'vanilla', self.root)
-        self.assertTrue(data[m.MAIN][0].startswith(b'-- template' + m.BOUNDARY))
-        self.assertEqual(set(data) & set(m.FILES), {m.MAIN})
 
     def test_cli_plan_is_read_only(self):
         run = self.state / 'install.test'
@@ -378,7 +263,7 @@ migration_timers apply "$HOME" """
                                 capture_output=True, text=True, env=self.env, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('qt6ct', result.stdout)
-        self.assertIn('personal/appearance.lua', result.stdout)
+        self.assertIn('archcrafted-autostart.target', result.stdout)
         self.assertIn('fstrim.timer', result.stdout)
         self.assertEqual(old, snapshot())
 

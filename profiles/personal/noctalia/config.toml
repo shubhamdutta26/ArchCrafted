@@ -89,7 +89,7 @@
 "sync_color_scheme" = true
 
 ["theme"."templates"]
-"builtin_ids" = ["gtk3", "gtk4", "hyprland", "kitty", "qt", "btop"]
+"builtin_ids" = ["gtk3", "gtk4", "kitty", "qt", "btop"]
 "community_ids" = ["lazyvim", "strata"]
 "enable_builtin_templates" = true
 "enable_community_templates" = true

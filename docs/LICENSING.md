@@ -5,7 +5,7 @@ whose copyright holders have authorized that license. It is not a blanket
 license for third-party materials or a grant of rights the contributors do not
 hold. Preserve upstream notices and terms. Installed packages keep their own
 licenses. ArchCrafted is an independent installer, not an official Arch Linux,
-Hyprland or Noctalia project.
+Umbriel or Noctalia project.
 
 ## What this means for you
 
@@ -21,7 +21,7 @@ must verify the copyright line and authorization from any other rights holders.
 | --- | --- | --- |
 | Custom Noctalia Greeter patches under `packages/custom/noctalia-greeter/` | [Upstream repository](https://github.com/noctalia-dev/noctalia-greeter) identifies MIT; exact v1.7.3 notice not independently verified | Check the pinned tag, preserve its exact license/copyright notices and check patch context for copied material. |
 | Arch-derived `PKGBUILD` in the same directory | [Arch package source policy](https://archlinux.org/news/providing-a-license-for-package-sources/) generally uses 0BSD; exact copied recipe revision not verified | Identify the original packaging revision and retain required notices and license text. Package `license=('MIT')` describes the built software, not necessarily the recipe. |
-| Hyprland and Noctalia-derived configuration templates, test fixtures and any copied snippets | See [sources](SOURCES.md); exact provenance needs review | Check origin and revision, preserve any required license text and notices. |
+| Umbriel and Noctalia-derived configuration templates, test fixtures and any copied snippets | See [sources](SOURCES.md); exact provenance needs review | Check origin and revision, preserve any required license text and notices. |
 | Installed Arch/AUR packages, LazyVim, Strata, Bibata and fonts | Downloaded separately; respective upstream terms apply | Retain notices, check exact version and licensing before bundling or redistributing any binaries or assets. |
 
 Do not infer permission from a project's name, from a downloaded image or from

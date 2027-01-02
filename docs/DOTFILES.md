@@ -10,13 +10,13 @@ managed by this installer.
 
 | Owner | Files |
 | --- | --- |
-| ArchCrafted | Hyprland, Noctalia, Kitty, GTK/Qt, app compatibility, Compose, base shell and Git defaults |
+| ArchCrafted | Noctalia, Kitty, GTK/Qt, app compatibility, Compose, base shell and Git defaults |
 | Dotfiles | `~/.config/nvim/lua/config/{autocmds,keymaps,options}.lua`, `~/.config/bash/personal.sh` |
 | Local user | `~/.config/bash/local.sh`, `~/.XCompose.local`, identity, credentials, plugin extras and live lockfiles |
 
 Fresh personal installs are usable without the separate repository. After first
 login, use the dotfiles repository's portable Stow instructions. Do not stow
-legacy Omarchy Bash, Kitty, Hyprland, Git or Compose over this desktop.
+legacy Omarchy Bash, Kitty, Git or Compose over this desktop.
 ArchCrafted does not clone or run a user's dotfiles repository automatically.
 
 For an existing regular `.bashrc`, stage the portable dotfiles first, then run
@@ -47,38 +47,7 @@ and file modes; recover any needed files privately and manually.
 
 ## Compose key and shortcuts
 
-The personal desktop profile sets `compose:ralt`, using Right Alt as Compose;
-Left Alt still acts as Alt. On an existing installation, the Compose-only
-command does not change Hyprland. Either log out and use the existing desktop
-profile apply command after reviewing its full preview, or edit just the
-`kb_options` field in `~/.config/hypr/personal/input.lua` to `"compose:ralt"`
-(preserve any other XKB options, comma-separated). Log out/in or reload the
-configuration and restart applications. A different keyboard option can be set
-in the existing `~/.config/hypr/local.lua` override, e.g.
-`hl.config({ input = { kb_options = "compose:menu" } })`.
-
-The table includes the standard locale Compose file (`%L`) instead of an
-Omarchy file. Scientific sequences override any conflicting locale sequences
-intentionally. Custom Omarchy emoji shortcuts are not reproduced; ordinary
-locale sequences remain available. Press and release Compose, then the listed
-keys. Examples:
-
-| Keys | Output |
-| --- | --- |
-| `a l` | α |
-| `Shift+A Shift+L` | Α |
-| `m u` | μ |
-| `p m` | ± |
-| `l e` | ≤ |
-| `s 4` | ⁴ |
-| `b 3` | ₃ |
-| `r a` | → |
-| `a a` | Å |
-
-See the tracked table for all sequences. Application input-method support
-varies; test Kitty, Brave and your GTK/Qt applications after login. The native
-libxkbcommon fixture checks every custom sequence and a standard locale sequence.
-
+Choose your Compose key in Umbriel. ArchCrafted does not set it.
 ### Private shortcuts
 
 The private source is `~/.XCompose.local` (mode 0600). The generated
@@ -135,71 +104,13 @@ python3 scripts/export-dotfiles.py ~/archcrafted-dotfiles-draft
 ```
 
 The destination must not exist. The export records the source commit and
-includes static Stow candidates for Hyprland, fontconfig and the LazyVim
+includes static Stow candidates for fontconfig and the LazyVim
 fallback, plus separate mutable Noctalia, Kitty, GTK/Qt, Strata and system
 Greeter seeds and wallpapers. It deliberately excludes generated themes,
 private Compose, credentials, live state and untracked files. Use the
-exported README for review. Use the opt-in Hyprland migration below. Other exported packages remain
+exported README for review. The exported packages remain
 review-only; the profile writer still rejects unmanaged symlinks.
 An existing `git archive --format=zip HEAD` can be supplied with `--archive`.
-
-### Canonical Hyprland package
-
-The twelve static Lua files now live in `dotfiles/hypr/.config/hypr/`.
-Both the personal profile and the vanilla integration read this single
-source; the vanilla profile still uses only the three shared integration
-modules. No Lua behavior changes in this migration.
-
-For a conflict-free Stow preview in a disposable directory (requires GNU Stow):
-
-```sh
-preview=$(mktemp -d)
-stow --simulate --verbose --no-folding --dir "$PWD/dotfiles" --target "$preview" hypr
-rmdir "$preview"
-```
-
-### Opt-in ownership transfer (existing personal desktop only)
-
-The normal fresh installer still copies the profile. After testing on a VM,
-commit reviewed configuration changes and keep the checkout at a stable path.
-Install GNU Stow if needed (`sudo pacman -Syu --needed stow`). From the checkout:
-
-```sh
-python3 scripts/stow-hypr.py
-```
-
-Preview must find twelve existing, byte-identical static files. Missing or
-modified files, foreign/partial links and extra package files are conflicts;
-never use `--adopt`. Log out to a local TTY before applying:
-
-```sh
-python3 scripts/stow-hypr.py --apply
-```
-
-The script shares the desktop apply lock, makes a private snapshot of original
-copies, runs Stow without directory folding, and restores original copies on
-ordinary failure. It does not manage `local.lua`, `noctalia.lua`, or any other
-configuration. In case of an uncatchable interruption, retain the printed
-snapshot path and review the affected twelve paths before manual recovery.
-
-The personal profile writer validates all Lua sources but skips the twelve
-Stow-owned live files. Full capture still expects regular files: edit the
-tracked Lua directly and use `bash scripts/capture-desktop.sh --noctalia-only`
-for Noctalia. Do not run vanilla desktop/application/integration setup stages
-against the linked personal profile. Do not move or delete the checkout, switch
-to an incompatible branch, or pull unreviewed changes while linked.
-
-To return to regular files, log out to a local TTY and run:
-
-```sh
-python3 scripts/stow-hypr.py --restore-copies
-```
-
-This copies current repository bytes (mode 0600), not the old snapshot. Restore
-copies before rolling back a desktop backup containing Hyprland paths. The
-ordinary desktop rollback command can then restore the original snapshot if
-needed. Do not Stow the font, LazyVim or other migration candidates yet.
-Real Stow migration and restoration are covered by the fixture suite; live graphical equivalence still requires a fresh Arch test.
 
 ### Noctalia ownership
 
@@ -236,13 +147,7 @@ copy-based deployment: it is self-contained and does not depend on a persistent
 checkout, unlike symlinked dotfiles. The signed release bootstrap also uses a
 temporary checkout, so it must never create links to that checkout.
 
-The optional Hyprland Stow migration above is for a persistent personal checkout
-only. Keep that checkout at the same path while linked. Use the separate portable
-editor/shell dotfiles as before; Noctalia and generated palettes remain writable
-local files. Do not run a second configuration installer over linked paths.
-
-The committed exporter and disposable working-tree staging helper now share the
-same Hyprland allowlist and seed definitions. `bash scripts/stage-desktop-profile.sh`
+The staging and export tools share their seed definitions. `bash scripts/stage-desktop-profile.sh`
 retains its original interface, including support for inspecting uncommitted
 profile changes; `python3 scripts/export-dotfiles.py DEST` still reads only Git
 HEAD. Neither deploys any live configuration. The capture writer uses the shared

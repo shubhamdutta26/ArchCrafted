@@ -8,10 +8,7 @@ logs local and redact identifying data before sharing. No result is assumed.
 For the installed updater CLI, GitHub notifications and default widget, also
 complete the [smart updater acceptance checklist](SMART-UPDATER.md#final-acceptance-checklist-test-pc).
 
-For the package browser, check Super+Alt+P on both profiles after login:
-verify the centered floating Kitty window, search for an installed package,
-confirm its marker and preview, then Esc without a transaction. Verify
-"Package Manager" in Super+K. On the disposable VM, select a reviewed
+Test `archcrafted-packages` after login. On a disposable VM, select a reviewed
 uninstalled package and check interactive approval and successful installation.
 Repeat the geometry check on a second monitor if available.
 
@@ -105,12 +102,12 @@ sudo reboot
 
 ## 4. Post-reboot checks
 
-Log in through Noctalia Greeter. Open Kitty (vanilla Super+Q, personal Super+Return), then:
+Log in to Umbriel through Noctalia Greeter. Open Kitty with Super+Return, then:
 
 ```bash
 cd ~/Projects/ArchCrafted
 bash tests/acceptance.sh
-hyprctl configerrors
+umbriel config validate
 systemctl --failed --no-pager
 systemctl --user --failed --no-pager
 ```
@@ -147,13 +144,13 @@ Mark PASS, FAIL, or N/A with a reason; never mark an unperformed test PASS.
 | Test | Expected behavior | Result |
 |---|---|---|
 | Boot/greeter | Noctalia Greeter only; password required; no auto-login | Pending |
-| Hyprland | No config errors; default layout, theme and animations | Pending |
+| Umbriel | No config errors; default layout, theme and animations | Pending |
 | Noctalia | Bar, launcher, notifications, wallpaper, clipboard work | Pending |
-| Lock and unlock | Vanilla Super+L / personal Super+Ctrl+L locks; wrong password rejected; correct password unlocks | Pending |
+| Lock and unlock | Noctalia locks; wrong password rejected; correct password unlocks | Pending |
 | Logout | Session menu logs out to Noctalia Greeter; login again | Pending |
 | Native Polkit | `pkexec /usr/bin/true` as desktop user opens Noctalia's agent; cancel then retry/authenticate | Pending |
-| Kitty | Vanilla Super+Q / personal Super+Return opens default terminal | Pending |
-| Strata | Vanilla Super+E / personal Super+Shift+F opens home; file operations and removable storage work | Pending |
+| Kitty | Super+Return opens default terminal | Pending |
+| Strata | Open the home directory; file operations and removable storage work | Pending |
 | gThumb | Open JPEG, PNG and WebP from Strata; crop, rotate, save a copy; check light/dark appearance | Pending |
 | Celluloid | Open MP4 from Strata; verify playback and GTK theme after palette and light/dark switches; reopen if required | Pending |
 | Baobab | Scan a disposable folder; verify GTK appearance after palette and light/dark switches | Pending |
@@ -161,9 +158,9 @@ Mark PASS, FAIL, or N/A with a reason; never mark an unperformed test PASS.
 | Strata theme | Noctalia light/dark updates Strata and chooser; no automatic greeter authentication | Pending |
 | Personal first graphical login | With no cached community themes, Strata and a newly opened LazyVim use the selected Noctalia palette during the first session; Proton VPN GUI launches once if installed. Repeat with delayed Wi-Fi; no second reboot required | Pending |
 | Strata updates | Stable channel, signed in-app update workflow; reveal and chooser still work after update | Pending |
-| Strata chooser | Brave upload, Save As, cancellation and downloaded-file reveal; Hyprland screen sharing remains functional | Pending |
+| Strata chooser | Brave upload, Save As, cancellation and downloaded-file reveal; Umbriel screen sharing remains functional | Pending |
 | RealtimeKit | D-Bus activation and no portal startup warnings | Pending |
-| Brave | Vanilla Super+B / personal Super+Shift+B opens stable Brave; HTTPS navigation works | Pending |
+| Brave | Open stable Brave; HTTPS navigation works | Pending |
 | Brave policies | `brave://policy` shows intended policies applied, no unknown/error entries; features absent | Pending |
 | Brave sandbox | `brave://sandbox` shows sandbox protections active; no disabling flags at `brave://version` | Pending |
 | Brave graphics | `brave://gpu` reports expected acceleration or documented VM fallback | Pending |
@@ -256,25 +253,7 @@ On the personal installation additionally check:
 - On the actual login screen, select Nord, Gruvbox and Catppuccin. Confirm square corners, 100% scale and immediate mapped wallpaper changes. Log in after each selection and verify the desktop palette and wallpaper match. Test Synced (retain desktop appearance), an unmapped scheme (retain desktop wallpaper), and ordinary login. Restart Noctalia after a manual desktop theme change and verify the login choice is not reapplied. Test an explicit nonzero greeter corner radius and restore zero afterward. Record the custom package version and `sudo pacman -Qkk noctalia-greeter` output.
 - A clean spare physical PC or disposable drive is an acceptable alternative to a clean VM for native installation testing; keep independent backups or a disk image for recovery. Do not run the combined installer over a working desktop.
 
-- Window gaps, corner rounding, keybindings, bar layout, global panel radius,
-  workspace indicators and active-window widget against the captured profile.
-- Test every phase 2.1 binding in the [personal keymap](KEYBINDINGS.md#essential-shortcuts-and-applications). Verify that each triggers exactly one action, including lock/unlock, private browsing and close-window on a disposable window.
-- Test [phase 2.2a window and workspace bindings](KEYBINDINGS.md#windows-and-workspaces) with multiple disposable windows and populated workspaces. Verify silent moves do not switch focus to the destination; test multi-monitor behavior separately.
-- Test [phase 2.2b resizing, groups and scratchpad](KEYBINDINGS.md#resizing-groups-and-scratchpad) with disposable windows; verify the old scratchpad move shortcut is retired and group tab selection works.
-- Test [phase 2.3 Noctalia panels](KEYBINDINGS.md#system-panels): open each tab from a closed panel, verify the expected tab and close it again; record unavailable hardware or services separately. Verify Super+T still toggles floating.
-- Test [phase 2.4 clipboard shortcuts](KEYBINDINGS.md#clipboard) with Brave, disposable Strata files and Kitty. Verify terminal Super+C does not interrupt a running command, Super+A/X do nothing, normal Ctrl+C still interrupts, and Noctalia history opens.
-- Test [phase 2.5 hardware and media keys](KEYBINDINGS.md#hardware-and-media): verify normal and fine increments, mute, brightness presets, media playback and player cycling; test locked-session volume and record unavailable hardware or MPRIS features as N/A.
-- Test [phase 2.6 capture and notification shortcuts](KEYBINDINGS.md#screenshots-and-notifications): region, fullscreen and window capture (if supported), annotation, saved output and clipboard, and color picker. Generate disposable test notifications, dismiss active toasts without deleting history, open history with Super+comma, verify Super+Ctrl+comma is unbound, confirm Super+Shift+Alt+comma is unbound, and toggle DND twice. Verify Super+T and the calendar shortcut still work.
-- Test [phase 2.7 appearance controls](KEYBINDINGS.md#appearance-and-toggles): open theme settings and wallpaper picker; toggle focused-window transparency twice, toggle bar and gaps twice, test combined hide/restore, and toggle caffeine twice (leave idle inhibition off). Verify Super+T remains functional.
-- Test [phase 2.8 optional shortcuts](KEYBINDINGS.md#calculator-and-activity-monitor): press Super+Shift+Q to open GNOME Calculator, enter `2+3` and verify the result; test the physical Calculator key if present; open the system/activity panel and verify CPU/memory information. Verify Super+Q and Super+T still perform their original window actions.
-- Test [phase 2.2c.1 multiple monitor management](KEYBINDINGS.md#multiple-monitor-management) with two or more enabled non-mirrored displays: move a disposable window and follow, move a workspace with multiple disposable windows, cycle focus both ways, and verify Super+T still toggles floating. Skip directions without neighboring displays. Disconnect external displays and verify ordinary window shortcuts still work.
-- Verify the live keymap has no duplicate chords (including modifier-order aliases), and deferred layout/scaling/zoom shortcuts and the disabled notification action are not registered. Inspect any local overrides separately.
-- Test [screen zoom and scaling](KEYBINDINGS.md#screen-zoom-and-scaling): zoom and reset, cycle focused scale both ways on a single output and a horizontal row, check monitor geometry and lid management, then reload to restore defaults.
-- On a docked laptop, close the lid and verify the internal panel disappears from `hyprctl monitors`, reopen it and verify restoration, and reload with the lid closed. With the lid open, disconnect external monitors and verify the internal panel stays usable. Test undocked suspend separately; the lid manager does not alter logind policy. During repeated lid changes and external-display hotplug, check that the Hyprland mascot and splash text do not flash, that Noctalia wallpaper returns, and that windows remain accessible. A brief neutral background or physical modeset flicker may still occur.
-- Verify personal window opening and closing with disposable Kitty and Strata windows: subtle scale/fade, no bounce, and responsive border color changes when switching focus. Verify centered Super+T floating, smooth resizing, and Super+S scratchpad transitions remain intact. Actual timing and compositor rendering require graphical testing.
-- Verify normal workspace transitions in both directions using Super+number and Super+Tab / Super+Shift+Tab, including an empty workspace, quick repeated switches and the Noctalia workspace widget. Check that the scratchpad still slides vertically, other monitors retain their workspaces during local switching, and window animations remain unchanged.
-- Verify launcher, Control Center, clipboard, calendar, notification history/toasts and brightness/volume OSD transitions; confirm no double-animation artifacts or input lag. Verify that ordinary window, scratchpad and workspace transitions remain intact. The personal profile defaults to Noctalia animation speed 1.2 and short compositor layer fades; GUI overrides can change the shell speed. Capture and restore the shell animation preferences.
-- Native `noctalia config validate` and `hyprctl configerrors`.
+- Native `noctalia config validate` and `umbriel config validate`.
 - Capture preview immediately after first login reports no unexpected changes;
   investigate GUI defaults or version differences rather than silently committing.
 - Preview and apply again from a local TTY; check repeatability. Save a known

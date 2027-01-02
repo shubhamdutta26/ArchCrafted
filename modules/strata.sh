@@ -29,12 +29,12 @@ strata_install() {
 # Use the signed installed binary, never a downloaded setup script. The full
 # installer invokes this only after its sudo timestamp has been invalidated.
 strata_configure_portal() {
-    local bin=$HOME/.local/bin/strata config=$HOME/.config/xdg-desktop-portal/hyprland-portals.conf
+    local bin=$HOME/.local/bin/strata config=$HOME/.config/xdg-desktop-portal/umbriel-portals.conf
     local share=$HOME/.local/share
     [[ -x $bin && ! -L $bin ]] || die 'Expected installed Strata executable.'
     # Fresh installs run from a TTY; target the intended graphical desktop.
-    XDG_CURRENT_DESKTOP=Hyprland "$bin" --install-portal || die 'Strata portal setup failed.'
+    XDG_CURRENT_DESKTOP=Umbriel "$bin" --install-portal || die 'Strata portal setup failed.'
     [[ -s $config && -s $share/xdg-desktop-portal/portals/strata.portal && -s $share/dbus-1/services/org.freedesktop.impl.portal.desktop.strata.service ]] || die 'Strata portal registration files missing.'
-    grep -Eq '^org\.freedesktop\.impl\.portal\.FileChooser=strata(;|$)' "$config" || die 'Strata is not the preferred Hyprland file chooser.'
+    grep -Eq '^org\.freedesktop\.impl\.portal\.FileChooser=strata(;|$)' "$config" || die 'Strata is not the preferred Umbriel file chooser.'
     log 'Strata file chooser configured; verify after graphical login.'
 }

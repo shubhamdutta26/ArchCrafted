@@ -20,7 +20,7 @@ how to export JSON for local analysis.
 | Installation stopped or a previous install was detected | [Check the installation record](INSTALLATION.md#check-installation-status) |
 | Login screen missing or desktop fails to load | [Use a text console](#use-a-text-console) |
 | Profile change broke the desktop | [Restore the right backup](#restore-the-right-backup) |
-| Display or lid behaves unexpectedly | Run `archcrafted-doctor --hardware` in Hyprland. Compare the connected outputs with `hyprctl monitors all`. |
+| Display or lid behaves unexpectedly | Run `archcrafted-doctor --hardware` in Umbriel. |
 | An app still uses the old colors | Reopen the app and follow [theme verification](DEFAULT-APPLICATIONS.md#theme-verification). |
 
 ## Check the launcher
@@ -46,7 +46,7 @@ bash scripts/archcrafted-doctor.sh --system
 On a completed installation, `bash install.sh --install-updater` adds
 missing commands and user unit files. It leaves the notification timer
 alone. If the tool reports an unmanaged file, inspect it and follow
-[launcher relocation](MAINTENANCE.md#native-updater-commands). Avoid deleting
+[launcher relocation](MAINTENANCE.md). Avoid deleting
 the entire bin directory. For a working terminal command but broken bar
 button, check [widget setup](SMART-UPDATER.md#existing-installations-optional-widget-migration).
 
@@ -77,7 +77,7 @@ For a previous run, use the terminal output and [logs](#find-the-right-log).
 | --- | --- |
 | Another package operation is running | Wait for it to finish. Leave Pacman's lock in place. |
 | Cancelled at the confirmation prompt before any package writes | Run `archcrafted-update` when ready. A successful full upgrade clears the pending marker. |
-| Exit 2 with a migration warning | Run `archcrafted-update --plan`. Review the warning and [migration options](MIGRATIONS.md#recovery-and-maintenance). |
+| Exit 2 with a migration warning | Run `archcrafted-update --plan`. Review the warning and [migration options](MIGRATIONS.md). |
 | Exit 2 with an optional package failure | Identify the package in the report. Resolve the specific problem and retry through the updater. |
 | Power loss or failure during package writes | Stop. Inspect the log and [interrupted update guidance](SMART-UPDATER.md#package-safety-and-interrupted-updates) before further changes. Keep the lock and pending marker. |
 | Official greeter fallback warning | Test ordinary login. Custom appearance may be unavailable. Review [greeter behavior](SMART-UPDATER.md#greeter-behavior) before attempting a rebuild. |
@@ -101,7 +101,7 @@ journalctl -b -u greetd -n 40 --no-pager
 If the launcher is available, run `archcrafted-doctor --services`. Some
 journal entries may be hidden from your account. Avoid restarting greetd
 while a graphical session is active because you could lose unsaved work.
-See [recovery steps](MAINTENANCE.md#7-troubleshooting-and-recovery).
+See [recovery steps](MAINTENANCE.md).
 Type `exit` when done. The graphical login is usually on **Ctrl+Alt+F1**.
 
 ## Restore the right backup
@@ -111,7 +111,7 @@ different set of paths. Save changes made after the backup before restoring.
 
 | Problem | Recovery path |
 | --- | --- |
-| Copied desktop file or app default changed by migration | After logging out, run `bash scripts/apply-desktop.sh --list-backups` in the checkout. Match the printed backup ID to the operation before following [desktop rollback](MIGRATIONS.md#recovery-and-maintenance). |
+| Copied desktop file or app default changed by migration | After logging out, run `bash scripts/apply-desktop.sh --list-backups` in the checkout. Match the printed backup ID to the operation before following [desktop rollback](MIGRATIONS.md). |
 | Configuration linked with GNU Stow | Inspect the linked source and its history using the [ownership guide](DOTFILES.md). |
 | Failed fresh installation | Preserve diagnostics and restore the verified pre-install backup or clean VM snapshot. |
 | Unbootable system with a configured Snapper layout | Read [snapshot coverage and recovery](SNAPSHOTS.md) from a working device. Confirm the layout and matching boot backup before restoring. |

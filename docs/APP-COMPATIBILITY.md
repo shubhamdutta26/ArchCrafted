@@ -5,7 +5,7 @@ Compose sequences to native Wayland apps. The reviewed launcher policy covers
 Brave, Chromium, Zettlr, RStudio Desktop, Positron (including new-window and URL
 actions) and Signal Desktop when installed. Applications that do not support
 native Wayland can still use XWayland. There is no global Ozone override, no
-global GTK/Qt/SDL input-method override, and no change to Hyprland blur or fonts.
+global GTK/Qt/SDL input-method override, and no change to Umbriel blur or fonts.
 The vanilla profile is unchanged.
 
 ## Existing installation
@@ -24,7 +24,7 @@ the affected apps, log out and sign into a local TTY (Ctrl+Alt+F3). Run:
 archcrafted-update --finish
 ```
 
-Accept the update to `personal/environment.lua` and the separate native
+Accept the native
 Wayland application migration. If Fcitx5 is already installed and there is no
 pending system upgrade, the TTY review can be run directly after updating the
 checkout, without an extra package upgrade. Log in again. Fresh personal
@@ -49,15 +49,14 @@ python3 scripts/app-compat.py
 python3 scripts/app-compat.py --apply
 ```
 
-This helper does not start or restart Fcitx5 live. Its startup requires the
-updated personal Hyprland environment module. Sign out and back in after
-deploying the module. Launcher overrides are not silently rebuilt after
+The personal session starts Fcitx5. Sign out and back in after
+deploying the service. Launcher overrides are not silently rebuilt after
 package upgrades; compare a stale local launcher with its system counterpart
 before replacing it, then rerun the helper.
 
 ## Service and verification
 
-The personal Hyprland startup imports the graphical environment before
+The personal session imports the graphical environment before
 starting `archcrafted-fcitx5.service`. It stops on session exit; systemd
 supervises failures with bounded retries. The packaged Fcitx5 XDG autostart
 entry is hidden for this account to avoid a second instance. The service uses
@@ -69,7 +68,6 @@ After login check:
 
 ```bash
 systemctl --user status archcrafted-fcitx5.service --no-pager
-hyprctl clients | grep -E 'class:|xwayland:'
 ```
 
 Launch each app from the usual launcher or keybinding, check `xwayland: 0`,

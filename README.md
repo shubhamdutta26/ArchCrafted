@@ -1,6 +1,6 @@
 # ArchCrafted
 
-ArchCrafted sets up a Hyprland desktop with Noctalia on a minimal Arch Linux
+ArchCrafted sets up a Umbriel desktop with Noctalia on a minimal Arch Linux
 installation. Choose the standard desktop (vanilla) or the customized Personal
 profile. Both use the same updater.
 
@@ -50,13 +50,13 @@ from a local text console. **Never repeat the full install for maintenance.**
 
 ## Target
 
-Arch x86_64, standard Linux kernel, Bash, Hyprland, Noctalia (including native
+Arch x86_64, standard Linux kernel, Bash, Umbriel, Noctalia (including native
 bar, launcher, notifications, locking, logout, wallpaper and clipboard), greetd
 with Noctalia Greeter, Strata, Brave Stable with managed policies, Kitty,
 Zathura (PDF viewer), gThumb/Thumbnails (photo viewer and basic editor),
 Celluloid (media player), Baobab (disk usage analyzer), btop (resource monitor),
 Neovim/LazyVim, Git and GitHub CLI, Starship (Bash prompt), PipeWire/WirePlumber, NetworkManager, BlueZ, Polkit with Noctalia's
-native agent, Hyprland/GTK portals, grim/slurp, wl-clipboard, power-profiles-daemon.
+native agent, Umbriel/GTK portals, grim/slurp, wl-clipboard, power-profiles-daemon.
 No alternate greeter, locker, authentication agent, shell, bar or app launcher.
 No brave-debloater or Brave Origin in the base install. An optional
 [personal desktop profile](profiles/personal/README.md) is maintained separately.
@@ -78,9 +78,8 @@ For the Personal preview, use `bash install.sh --plan --profile personal`.
 The installer needs an interactive local text console and a normal account
 with sudo access. Expect prompts for package review and authentication.
 
-For a dotfiles-first personal setup, keep the checkout at a stable path and
-use the optional, reversible Hyprland Stow migration after testing the normal
-installation. See [configuration ownership and dotfiles](docs/DOTFILES.md).
+Both profiles use stock Umbriel. ArchCrafted leaves its configuration untouched.
+See [configuration ownership](docs/DOTFILES.md).
 The fresh installer does not require Stow links to remain usable.
 
 The combined install retries required downloads up to three times, then performs
@@ -173,7 +172,7 @@ and verification are still pending.
 ## Personal desktop profile
 
 See [profile capture, restoration and rollback](profiles/personal/README.md) and the
-[complete personal keyboard shortcut reference](docs/KEYBINDINGS.md). The base
+[stock Umbriel shortcuts](docs/KEYBINDINGS.md). The base
 installer applies this profile only when requested with `--install --profile personal`. Use [migrations](docs/MIGRATIONS.md) for routine changes.
 Only for an intentional, broader Personal profile restore, preview with `bash scripts/apply-desktop.sh`;
 apply from a local TTY after logging out with `bash scripts/apply-desktop.sh --apply`.
@@ -181,8 +180,7 @@ Both combined installations create `~/Pictures/Screenshots`; the personal profil
 also manages supported Noctalia screenshot output and widget rounding preferences.
 Capture your customized live desktop before testing a fresh personal installation.
 
-To save subsequent customizations, edit `~/.config/hypr/personal/` and use the
-Noctalia settings UI, then run from the repository:
+Change Noctalia preferences in its settings UI, then run from the repository.
 
 ```bash
 bash scripts/capture-desktop.sh          # preview

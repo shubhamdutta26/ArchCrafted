@@ -70,7 +70,7 @@ class DefaultAppsTests(unittest.TestCase):
             home = Path(tmp)
             config = home / '.config'
             config.mkdir()
-            (config / 'hyprland-mimeapps.list').write_text('[Default Applications]\ntext/markdown=custom.desktop;\n')
+            (config / 'umbriel-mimeapps.list').write_text('[Default Applications]\ntext/markdown=custom.desktop;\n')
             (config / 'mimeapps.list').write_text('[Default Applications]\napplication/pdf=custom.desktop;\nimage/png=custom-viewer.desktop;\nvideo/mp4=custom-player.desktop;\n')
             share = home / '.local/share/applications'
             share.mkdir(parents=True)

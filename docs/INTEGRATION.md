@@ -37,8 +37,7 @@ are applied during installation. The packaged `paccache.timer` from
 entries on its default schedule, retaining the upstream default number of
 cached versions. No cache cleaning is run by the installer. User
 PipeWire sockets, WirePlumber and XDG user directories are enabled. UDisks,
-portals, RealtimeKit and power profiles use packaged D-Bus activation. Hyprland exports
-only WAYLAND_DISPLAY and XDG_CURRENT_DESKTOP for portal activation; the
+portals, RealtimeKit and power profiles use packaged D-Bus activation. The
 packaged backend selection remains unchanged. No custom audio or power tuning.
 
 ## Acceptance after reboot
@@ -53,8 +52,8 @@ packaged backend selection remains unchanged. No custom audio or power tuning.
 - Mount/unmount a removable drive in Strata; confirm Noctalia handles any
   Polkit password prompt. Do not format or erase a drive during testing.
 - Open a Brave file chooser; test screen sharing with explicit consent; check
-  `systemctl --user status xdg-desktop-portal xdg-desktop-portal-hyprland`.
-- Run `hyprctl systeminfo`, inspect `journalctl -b -p warning`, and check
+  `systemctl --user status xdg-desktop-portal xdg-desktop-portal-umbriel`.
+- Run `umbriel config validate`, inspect `journalctl -b -p warning`, and check
   hardware acceleration in `brave://gpu`. Test suspend/resume on real hardware.
 - Test `grim -g "$(slurp)" /tmp/arch-desktop-screenshot.png` and clipboard.
 
@@ -66,8 +65,7 @@ Bluetooth and graphical authentication testing remain pending.
 
 ## XDG autostart on both desktop profiles
 
-At Hyprland startup, ArchCrafted imports the display environment into D-Bus
-and systemd, reloads the user manager to regenerate desktop entries, and starts
+The packaged `umbriel-session.target` starts `archcrafted-noctalia.service` and
 `archcrafted-autostart.target`. This pulls in the passive systemd target
 `xdg-desktop-autostart.target`. Entries from /etc/xdg/autostart and
 ~/.config/autostart follow systemd's desktop filters and user overrides.
@@ -75,11 +73,6 @@ Review those directories for unwanted or duplicate entries before signing in.
 The personal profile already suppresses the packaged Fcitx5 entry when using
 its own supervised service. Avoid adding parallel launch commands for XDG apps.
 
-For existing PCs, run `archcrafted-update --plan` from the patched checkout.
-Log out, sign in on a TTY and run `archcrafted-update --finish`. Review the
-new target and the shared services.lua (the combined hyprland.lua on vanilla).
-Stow users already have the linked Lua changes and need the target installed.
-Sign in again. Reloading Hyprland alone does not emit the startup event.
 
 Before opening Pika, check the following as your desktop user.
 
